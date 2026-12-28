@@ -20,21 +20,25 @@
         <Border Grid.Column="1"
                 Background="#22FFFFFF"
                 CornerRadius="12"
-                Padding="16,12"
+                Padding="18,12"
                 VerticalAlignment="Center"
-                MinWidth="360">
+                MinWidth="520">
           <StackPanel Spacing="4">
             <TextBlock Text="CATEGORY SUBTOTAL" Classes="eyebrow" Foreground="#F4F7F8" />
-            <Grid ColumnDefinitions="Auto,Auto,Auto" ColumnSpacing="22">
-              <StackPanel MinWidth="88">
+            <Grid ColumnDefinitions="Auto,Auto,Auto,Auto" ColumnSpacing="20">
+              <StackPanel MinWidth="92">
                 <TextBlock Text="Weekly" Foreground="#F4F7F8" FontSize="11" />
                 <TextBlock Text="{Binding SubtotalWeeklyText}" FontWeight="SemiBold" Foreground="White" FontSize="16" />
               </StackPanel>
-              <StackPanel Grid.Column="1" MinWidth="96">
+              <StackPanel Grid.Column="1" MinWidth="104">
+                <TextBlock Text="Fortnightly" Foreground="#F4F7F8" FontSize="11" />
+                <TextBlock Text="{Binding SubtotalFortnightlyText}" FontWeight="SemiBold" Foreground="White" FontSize="16" />
+              </StackPanel>
+              <StackPanel Grid.Column="2" MinWidth="96">
                 <TextBlock Text="Monthly" Foreground="#F4F7F8" FontSize="11" />
                 <TextBlock Text="{Binding SubtotalMonthlyText}" FontWeight="SemiBold" Foreground="White" FontSize="16" />
               </StackPanel>
-              <StackPanel Grid.Column="2" MinWidth="104">
+              <StackPanel Grid.Column="3" MinWidth="108">
                 <TextBlock Text="Yearly" Foreground="#F4F7F8" FontSize="11" />
                 <TextBlock Text="{Binding SubtotalYearlyText}" FontWeight="SemiBold" Foreground="White" FontSize="16" />
               </StackPanel>
@@ -46,17 +50,17 @@
     </Border>
 
     <Border DockPanel.Dock="Top" Background="#FFFCF8" BorderBrush="#E4DDD0" BorderThickness="0,0,0,1" Padding="28,12">
-      <Grid ColumnDefinitions="*,Auto,Auto">
+      <Grid ColumnDefinitions="*,Auto">
         <TextBox Classes="search"
                  Watermark="{Binding SearchPlaceholder}"
                  Text="{Binding SearchText}"
                  VerticalAlignment="Center" />
-        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" Margin="12,0" VerticalAlignment="Center">
-          <Button Classes="period" Classes.selected="{Binding HighlightWeekly}" Content="Weekly" Command="{Binding SelectPeriodCommand}" CommandParameter="Weekly" />
-          <Button Classes="period" Classes.selected="{Binding HighlightMonthly}" Content="Monthly" Command="{Binding SelectPeriodCommand}" CommandParameter="Monthly" />
-          <Button Classes="period" Classes.selected="{Binding HighlightYearly}" Content="Yearly" Command="{Binding SelectPeriodCommand}" CommandParameter="Yearly" />
-        </StackPanel>
-        <Button Grid.Column="2" Classes="primary" Content="+ Add Item" Command="{Binding AddItemCommand}" VerticalAlignment="Center" />
+        <Button Grid.Column="1"
+                Classes="primary"
+                Content="+ Add Item"
+                Command="{Binding AddItemCommand}"
+                VerticalAlignment="Center"
+                Margin="12,0,0,0" />
       </Grid>
     </Border>
 
@@ -101,6 +105,10 @@
               <TextBlock Text="{Binding Editor.PreviewWeekly}" Classes="money" />
             </StackPanel>
             <StackPanel>
+              <TextBlock Text="Fortnightly" Classes="muted" />
+              <TextBlock Text="{Binding Editor.PreviewFortnightly}" Classes="money" />
+            </StackPanel>
+            <StackPanel>
               <TextBlock Text="Monthly" Classes="muted" />
               <TextBlock Text="{Binding Editor.PreviewMonthly}" Classes="money" />
             </StackPanel>
@@ -136,46 +144,54 @@
       <TextBlock Text="{Binding StatusMessage}" Classes="muted" TextWrapping="Wrap" />
     </Border>
 
-    <ScrollViewer>
+    <ScrollViewer x:Name="ListScrollViewer">
       <StackPanel Margin="28,18,28,24" Spacing="14">
         <Border Classes="card" Padding="0" IsVisible="{Binding HasSubcategories}">
           <StackPanel>
-            <Grid ColumnDefinitions="2.2*,*,*,*,Auto" Margin="18,14,18,8">
+            <Grid ColumnDefinitions="1.7*,0.85*,0.95*,0.9*,0.95*,Auto" Margin="18,14,18,8">
               <TextBlock Text="{Binding NameColumnHeader}" Classes="muted" FontWeight="SemiBold" />
               <TextBlock Grid.Column="1" Text="Weekly" Classes="muted" FontWeight="SemiBold" HorizontalAlignment="Right" />
-              <TextBlock Grid.Column="2" Text="Monthly" Classes="muted" FontWeight="SemiBold" HorizontalAlignment="Right" />
-              <TextBlock Grid.Column="3" Text="Yearly" Classes="muted" FontWeight="SemiBold" HorizontalAlignment="Right" />
-              <TextBlock Grid.Column="4" Text="" Width="132" />
+              <TextBlock Grid.Column="2" Text="Fortnightly" Classes="muted" FontWeight="SemiBold" HorizontalAlignment="Right" />
+              <TextBlock Grid.Column="3" Text="Monthly" Classes="muted" FontWeight="SemiBold" HorizontalAlignment="Right" />
+              <TextBlock Grid.Column="4" Text="Yearly" Classes="muted" FontWeight="SemiBold" HorizontalAlignment="Right" />
+              <TextBlock Grid.Column="5" Text="" Width="132" />
             </Grid>
 
             <ItemsControl ItemsSource="{Binding VisibleSections}">
               <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="vm:SubcategorySectionViewModel">
                   <StackPanel>
-                    <Border Background="{Binding FillBrush}" Padding="18,10">
-                      <Grid ColumnDefinitions="2.2*,*,*,*,Auto">
+                    <Border Classes="subcategory-header"
+                            Tag="{Binding Id}"
+                            Background="{Binding HeaderBackground}"
+                            BorderBrush="{Binding HeaderBorderBrush}"
+                            BorderThickness="{Binding HeaderBorderThickness}"
+                            Padding="18,10">
+                      <Grid ColumnDefinitions="1.7*,0.85*,0.95*,0.9*,0.95*,Auto">
                         <StackPanel>
                           <TextBlock Text="{Binding Name}" FontWeight="SemiBold" />
                           <TextBlock Text="{Binding ItemCountText}" Classes="muted" />
                         </StackPanel>
                         <TextBlock Grid.Column="1" Text="{Binding WeeklyText}" Classes="money" HorizontalAlignment="Right" VerticalAlignment="Center" />
-                        <TextBlock Grid.Column="2" Text="{Binding MonthlyText}" Classes="money" HorizontalAlignment="Right" VerticalAlignment="Center" />
-                        <TextBlock Grid.Column="3" Text="{Binding YearlyText}" Classes="money" HorizontalAlignment="Right" VerticalAlignment="Center" />
-                        <Border Grid.Column="4" Width="132" />
+                        <TextBlock Grid.Column="2" Text="{Binding FortnightlyText}" Classes="money" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                        <TextBlock Grid.Column="3" Text="{Binding MonthlyText}" Classes="money" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                        <TextBlock Grid.Column="4" Text="{Binding YearlyText}" Classes="money" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                        <Border Grid.Column="5" Width="132" />
                       </Grid>
                     </Border>
                     <ItemsControl ItemsSource="{Binding Lines}">
                       <ItemsControl.ItemTemplate>
                         <DataTemplate x:DataType="vm:BudgetLineViewModel">
                           <Border Padding="18,8" BorderBrush="#EFEAE0" BorderThickness="0,0,0,1">
-                            <Grid ColumnDefinitions="2.2*,*,*,*,Auto">
+                            <Grid ColumnDefinitions="1.7*,0.85*,0.95*,0.9*,0.95*,Auto">
                               <Border Background="{Binding NameFillBrush}" CornerRadius="6" Padding="8,4" HorizontalAlignment="Left">
                                 <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
                               </Border>
                               <TextBlock Grid.Column="1" Text="{Binding WeeklyText}" Classes="money" HorizontalAlignment="Right" VerticalAlignment="Center" />
-                              <TextBlock Grid.Column="2" Text="{Binding MonthlyText}" Classes="money" HorizontalAlignment="Right" VerticalAlignment="Center" />
-                              <TextBlock Grid.Column="3" Text="{Binding YearlyText}" Classes="money" HorizontalAlignment="Right" VerticalAlignment="Center" />
-                              <StackPanel Grid.Column="4" Orientation="Horizontal" Spacing="2" VerticalAlignment="Center" HorizontalAlignment="Right" Width="132">
+                              <TextBlock Grid.Column="2" Text="{Binding FortnightlyText}" Classes="money" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                              <TextBlock Grid.Column="3" Text="{Binding MonthlyText}" Classes="money" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                              <TextBlock Grid.Column="4" Text="{Binding YearlyText}" Classes="money" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                              <StackPanel Grid.Column="5" Orientation="Horizontal" Spacing="2" VerticalAlignment="Center" HorizontalAlignment="Right" Width="132">
                                 <Button Classes="row-action" Content="Edit" Command="{Binding EditCommand}" CommandParameter="{Binding Id}" />
                                 <Button Classes="danger-text" Content="Delete" Command="{Binding RequestDeleteCommand}" CommandParameter="{Binding Id}" />
                               </StackPanel>
@@ -193,23 +209,25 @@
 
         <Border Classes="card" Padding="0" IsVisible="{Binding IsFlatList}">
           <StackPanel>
-            <Grid ColumnDefinitions="2.2*,*,*,*,Auto" Margin="18,14,18,8">
+            <Grid ColumnDefinitions="1.7*,0.85*,0.95*,0.9*,0.95*,Auto" Margin="18,14,18,8">
               <TextBlock Text="{Binding NameColumnHeader}" Classes="muted" FontWeight="SemiBold" />
               <TextBlock Grid.Column="1" Text="Weekly" Classes="muted" FontWeight="SemiBold" HorizontalAlignment="Right" />
-              <TextBlock Grid.Column="2" Text="Monthly" Classes="muted" FontWeight="SemiBold" HorizontalAlignment="Right" />
-              <TextBlock Grid.Column="3" Text="Yearly" Classes="muted" FontWeight="SemiBold" HorizontalAlignment="Right" />
-              <TextBlock Grid.Column="4" Text="" Width="132" />
+              <TextBlock Grid.Column="2" Text="Fortnightly" Classes="muted" FontWeight="SemiBold" HorizontalAlignment="Right" />
+              <TextBlock Grid.Column="3" Text="Monthly" Classes="muted" FontWeight="SemiBold" HorizontalAlignment="Right" />
+              <TextBlock Grid.Column="4" Text="Yearly" Classes="muted" FontWeight="SemiBold" HorizontalAlignment="Right" />
+              <TextBlock Grid.Column="5" Text="" Width="132" />
             </Grid>
             <ItemsControl ItemsSource="{Binding VisibleLines}">
               <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="vm:BudgetLineViewModel">
                   <Border Padding="18,10" BorderBrush="#EFEAE0" BorderThickness="0,1,0,0">
-                    <Grid ColumnDefinitions="2.2*,*,*,*,Auto">
+                    <Grid ColumnDefinitions="1.7*,0.85*,0.95*,0.9*,0.95*,Auto">
                       <TextBlock Text="{Binding Name}" VerticalAlignment="Center" FontWeight="SemiBold" />
                       <TextBlock Grid.Column="1" Text="{Binding WeeklyText}" Classes="money" HorizontalAlignment="Right" VerticalAlignment="Center" />
-                      <TextBlock Grid.Column="2" Text="{Binding MonthlyText}" Classes="money" HorizontalAlignment="Right" VerticalAlignment="Center" />
-                      <TextBlock Grid.Column="3" Text="{Binding YearlyText}" Classes="money" HorizontalAlignment="Right" VerticalAlignment="Center" />
-                      <StackPanel Grid.Column="4" Orientation="Horizontal" Spacing="2" VerticalAlignment="Center" HorizontalAlignment="Right" Width="132">
+                      <TextBlock Grid.Column="2" Text="{Binding FortnightlyText}" Classes="money" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                      <TextBlock Grid.Column="3" Text="{Binding MonthlyText}" Classes="money" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                      <TextBlock Grid.Column="4" Text="{Binding YearlyText}" Classes="money" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                      <StackPanel Grid.Column="5" Orientation="Horizontal" Spacing="2" VerticalAlignment="Center" HorizontalAlignment="Right" Width="132">
                         <Button Classes="row-action" Content="Edit" Command="{Binding EditCommand}" CommandParameter="{Binding Id}" />
                         <Button Classes="danger-text" Content="Delete" Command="{Binding RequestDeleteCommand}" CommandParameter="{Binding Id}" />
                       </StackPanel>
@@ -219,12 +237,13 @@
               </ItemsControl.ItemTemplate>
             </ItemsControl>
             <Border Background="{Binding SoftFillBrush}" Padding="18,12" CornerRadius="0,0,14,14">
-              <Grid ColumnDefinitions="2.2*,*,*,*,Auto">
+              <Grid ColumnDefinitions="1.7*,0.85*,0.95*,0.9*,0.95*,Auto">
                 <TextBlock Text="Subtotal" FontWeight="SemiBold" />
                 <TextBlock Grid.Column="1" Text="{Binding SubtotalWeeklyText}" Classes="money" HorizontalAlignment="Right" />
-                <TextBlock Grid.Column="2" Text="{Binding SubtotalMonthlyText}" Classes="money" HorizontalAlignment="Right" />
-                <TextBlock Grid.Column="3" Text="{Binding SubtotalYearlyText}" Classes="money" HorizontalAlignment="Right" />
-                <Border Grid.Column="4" Width="132" />
+                <TextBlock Grid.Column="2" Text="{Binding SubtotalFortnightlyText}" Classes="money" HorizontalAlignment="Right" />
+                <TextBlock Grid.Column="3" Text="{Binding SubtotalMonthlyText}" Classes="money" HorizontalAlignment="Right" />
+                <TextBlock Grid.Column="4" Text="{Binding SubtotalYearlyText}" Classes="money" HorizontalAlignment="Right" />
+                <Border Grid.Column="5" Width="132" />
               </Grid>
             </Border>
           </StackPanel>

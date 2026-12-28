@@ -19,9 +19,11 @@ public sealed class BudgetLineViewModel : ViewModelBase
         SubcategoryId = subcategoryId;
         Name = item.Name;
         WeeklyAmount = item.WeeklyAmount;
+        FortnightlyAmount = item.FortnightlyAmount;
         MonthlyAmount = item.MonthlyAmount;
         YearlyAmount = item.YearlyAmount;
         WeeklyText = MoneyMath.Format(item.WeeklyAmount);
+        FortnightlyText = MoneyMath.Format(item.FortnightlyAmount);
         MonthlyText = MoneyMath.Format(item.MonthlyAmount);
         YearlyText = MoneyMath.Format(item.YearlyAmount);
         NameFillBrush = fillHex is null ? Brushes.Transparent : Brush.Parse(fillHex);
@@ -38,11 +40,15 @@ public sealed class BudgetLineViewModel : ViewModelBase
 
     public decimal WeeklyAmount { get; }
 
+    public decimal FortnightlyAmount { get; }
+
     public decimal MonthlyAmount { get; }
 
     public decimal YearlyAmount { get; }
 
     public string WeeklyText { get; }
+
+    public string FortnightlyText { get; }
 
     public string MonthlyText { get; }
 

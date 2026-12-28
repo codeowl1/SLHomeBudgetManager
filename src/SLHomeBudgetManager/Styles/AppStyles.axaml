@@ -210,6 +210,16 @@
     <Setter Property="MinWidth" Value="220" />
   </Style>
 
+  <Style Selector="Border.subcategory-header">
+    <Setter Property="Transitions">
+      <Transitions>
+        <BrushTransition Property="Background" Duration="0:0:0.16" />
+        <BrushTransition Property="BorderBrush" Duration="0:0:0.16" />
+      </Transitions>
+    </Setter>
+  </Style>
+
+
   <Style Selector="TextBox.search">
     <Setter Property="Background" Value="#FFFCF8" />
     <Setter Property="BorderBrush" Value="#E4DDD0" />

@@ -28,6 +28,8 @@ public sealed class BudgetSubcategory
 
     public decimal WeeklyAmount => MoneyMath.WeeklyFromYearly(YearlyAmount);
 
+    public decimal FortnightlyAmount => MoneyMath.FortnightlyFromYearly(YearlyAmount);
+
     public decimal MonthlyAmount => MoneyMath.MonthlyFromYearly(YearlyAmount);
 
     public int ItemCount => _items.Count;

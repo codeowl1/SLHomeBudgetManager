@@ -75,6 +75,8 @@ dotnet publish src/SLHomeBudgetManager/SLHomeBudgetManager.csproj -c Release -r 
 iscc /DMyAppVersion=0.1.12 installer/SLHomeBudgetManager.iss
 ```
 
+The Windows app, window chrome, installer, Start Menu shortcut, Desktop shortcut, and Apps list use `src/SLHomeBudgetManager/Assets/app-icon.ico`. The vector source is `Assets/app-icon.svg`.
+
 The script at `installer/SLHomeBudgetManager.iss` produces `SLHomeBudgetManager-Setup-<version>-win-x64.exe` and:
 
 - Installs per-user by default (`PrivilegesRequired=lowest`, with `PrivilegesRequiredOverridesAllowed=dialog`)

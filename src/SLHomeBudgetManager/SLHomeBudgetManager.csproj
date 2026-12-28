@@ -18,6 +18,7 @@
     <AssemblyName>SLHomeBudgetManager</AssemblyName>
     <ApplicationTitle>SL Home Budget Manager</ApplicationTitle>
     <NeutralLanguage>en-US</NeutralLanguage>
+    <ApplicationIcon>Assets\app-icon.ico</ApplicationIcon>
   </PropertyGroup>
 
   <ItemGroup>

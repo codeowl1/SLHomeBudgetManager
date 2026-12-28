@@ -12,9 +12,6 @@ public sealed class CategoryDetailViewModel : ViewModelBase
     private readonly Action _onBudgetChanged;
     private string _searchText = string.Empty;
     private string _statusMessage = "Add, edit, or delete items. Changes save automatically.";
-    private bool _highlightWeekly = true;
-    private bool _highlightMonthly;
-    private bool _highlightYearly;
     private string _subtotalWeeklyText = string.Empty;
     private string _subtotalMonthlyText = string.Empty;
     private string _subtotalYearlyText = string.Empty;
@@ -33,6 +30,11 @@ public sealed class CategoryDetailViewModel : ViewModelBase
         _goBack = goBack;
         _onBudgetChanged = onBudgetChanged;
         FocusSubcategoryId = focusSubcategoryId;
+        if (!string.IsNullOrWhiteSpace(focusSubcategoryId))
+        {
+            _searchText = string.Empty;
+        }
+
         Title = category.Name;
         Breadcrumb = "Dashboard  /  " + category.Name;
         NameColumnHeader = category.IsIncome ? "Source" : "Item";
@@ -44,7 +46,6 @@ public sealed class CategoryDetailViewModel : ViewModelBase
         SearchPlaceholder = category.IsIncome ? "Filter income sources" : "Filter items";
         GoBackCommand = new RelayCommand(GoBack);
         AddItemCommand = new RelayCommand(BeginAdd);
-        SelectPeriodCommand = new RelayCommand(SelectPeriod);
         EditItemCommand = new RelayCommand(BeginEdit);
         RequestDeleteCommand = new RelayCommand(RequestDelete);
         ConfirmDeleteCommand = new RelayCommand(ConfirmDelete);
@@ -82,8 +83,6 @@ public sealed class CategoryDetailViewModel : ViewModelBase
     public ICommand GoBackCommand { get; }
 
     public ICommand AddItemCommand { get; }
-
-    public ICommand SelectPeriodCommand { get; }
 
     public ICommand EditItemCommand { get; }
 
@@ -141,24 +140,6 @@ public sealed class CategoryDetailViewModel : ViewModelBase
         private set => SetProperty(ref _statusMessage, value);
     }
 
-    public bool HighlightWeekly
-    {
-        get => _highlightWeekly;
-        private set => SetProperty(ref _highlightWeekly, value);
-    }
-
-    public bool HighlightMonthly
-    {
-        get => _highlightMonthly;
-        private set => SetProperty(ref _highlightMonthly, value);
-    }
-
-    public bool HighlightYearly
-    {
-        get => _highlightYearly;
-        private set => SetProperty(ref _highlightYearly, value);
-    }
-
     public bool IsDeleteConfirmVisible => !string.IsNullOrWhiteSpace(_pendingDeleteItemId);
 
     public string DeleteConfirmText
@@ -181,6 +162,37 @@ public sealed class CategoryDetailViewModel : ViewModelBase
         CancelDelete();
         Editor.OpenAdd(_category);
         StatusMessage = "Enter the new item details, then save.";
+    }
+
+    public void ClearSearchFilter()
+    {
+        if (!string.IsNullOrEmpty(SearchText))
+        {
+            SearchText = string.Empty;
+        }
+    }
+
+    public SubcategorySectionViewModel? FindVisibleSection(string subcategoryId)
+    {
+        for (var i = 0; i < VisibleSections.Count; i++)
+        {
+            if (string.Equals(VisibleSections[i].Id, subcategoryId, StringComparison.Ordinal))
+            {
+                return VisibleSections[i];
+            }
+        }
+
+        return null;
+    }
+
+    public void SetPulseHighlight(string? subcategoryId, bool highlighted)
+    {
+        for (var i = 0; i < VisibleSections.Count; i++)
+        {
+            var match = subcategoryId is not null
+                && string.Equals(VisibleSections[i].Id, subcategoryId, StringComparison.Ordinal);
+            VisibleSections[i].IsPulseHighlighted = highlighted && match;
+        }
     }
 
     private void BeginEdit(object? parameter)
@@ -289,15 +301,6 @@ public sealed class CategoryDetailViewModel : ViewModelBase
     }
 
     private void GoBack() => _goBack();
-
-    private void SelectPeriod(object? parameter)
-    {
-        var period = parameter as string;
-        HighlightWeekly = string.Equals(period, "Weekly", StringComparison.Ordinal);
-        HighlightMonthly = string.Equals(period, "Monthly", StringComparison.Ordinal);
-        HighlightYearly = string.Equals(period, "Yearly", StringComparison.Ordinal);
-        StatusMessage = "Highlighting " + period + " amounts. Weekly, monthly, and yearly columns stay visible.";
-    }
 
     private void RebuildVisibleRows()
     {

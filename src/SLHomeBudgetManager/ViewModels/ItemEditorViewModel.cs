@@ -18,6 +18,7 @@ public sealed class ItemEditorViewModel : ViewModelBase
     private bool _showSubcategoryPicker;
     private SubcategoryOptionViewModel? _selectedSubcategory;
     private string _previewWeekly = MoneyMath.Format(0m);
+    private string _previewFortnightly = MoneyMath.Format(0m);
     private string _previewMonthly = MoneyMath.Format(0m);
     private string _previewYearly = MoneyMath.Format(0m);
     private string _validationMessage = string.Empty;
@@ -117,6 +118,12 @@ public sealed class ItemEditorViewModel : ViewModelBase
     {
         get => _previewWeekly;
         private set => SetProperty(ref _previewWeekly, value);
+    }
+
+    public string PreviewFortnightly
+    {
+        get => _previewFortnightly;
+        private set => SetProperty(ref _previewFortnightly, value);
     }
 
     public string PreviewMonthly
@@ -294,12 +301,14 @@ public sealed class ItemEditorViewModel : ViewModelBase
         {
             var yearly = MoneyMath.YearlyFromPeriod(amount, Period);
             PreviewWeekly = MoneyMath.Format(MoneyMath.WeeklyFromYearly(yearly));
+            PreviewFortnightly = MoneyMath.Format(MoneyMath.FortnightlyFromYearly(yearly));
             PreviewMonthly = MoneyMath.Format(MoneyMath.MonthlyFromYearly(yearly));
             PreviewYearly = MoneyMath.Format(yearly);
         }
         else
         {
             PreviewWeekly = "—";
+            PreviewFortnightly = "—";
             PreviewMonthly = "—";
             PreviewYearly = "—";
         }

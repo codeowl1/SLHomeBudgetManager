@@ -360,6 +360,18 @@ public sealed class MainWindowViewModel : ViewModelBase
         ApplyAvailableUpdate(release, latestDisplay);
     }
 
+    internal void ShowPreviewChecking()
+    {
+        IsCheckingForUpdates = true;
+        UpdateStatusText = "Checking…";
+    }
+
+    internal void ShowPreviewDownloading()
+    {
+        IsInstallingUpdate = true;
+        UpdateStatusText = "Downloading…";
+    }
+
     private static BudgetSnapshot LoadDefaultSnapshot(out BudgetStore store)
     {
         store = BudgetStore.CreateDefault();

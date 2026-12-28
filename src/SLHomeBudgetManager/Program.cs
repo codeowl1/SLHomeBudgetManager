@@ -26,6 +26,7 @@ internal static class Program
             return CrudVerifier.Run();
         }
 
+        AppInstanceMutex.Acquire();
         BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
         return 0;
     }

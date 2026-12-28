@@ -75,6 +75,7 @@ internal static class ScreenshotRunner
         CaptureSubcategoryJump(outputDir, "supplements", "subcategory-jump-supplements.png", 1440, 900);
         Capture(outputDir, "dashboard", "sidebar-update-available.png", 1440, 980, ShowPreviewUpdate);
         Capture(outputDir, "dashboard", "sidebar-update-available-min.png", 1180, 760, ShowPreviewUpdate);
+        CaptureSidebarUpdateHover(outputDir, "sidebar_update_hover.png", 1440, 980);
         Capture(outputDir, "dashboard", "release-notes-modal.png", 1440, 980, window =>
         {
             ShowPreviewUpdate(window);
@@ -248,6 +249,70 @@ internal static class ScreenshotRunner
 
         SaveFrame(window, outputDir, fileName, pageId);
         window.Close();
+    }
+
+    private static void CaptureSidebarUpdateHover(
+        string outputDir,
+        string fileName,
+        double width,
+        double height)
+    {
+        var window = App.CreateMainWindow("dashboard", checkForUpdatesOnStartup: false);
+        window.Width = width;
+        window.Height = height;
+        window.WindowState = WindowState.Normal;
+        window.Show();
+        Pump();
+        ShowPreviewUpdate(window);
+        Pump();
+        Pump();
+
+        Button? downloadButton = null;
+        for (var attempt = 0; attempt < 8 && downloadButton is null; attempt++)
+        {
+            Pump();
+            downloadButton = FindButtonByContent(window, "Download & Install");
+        }
+
+        if (downloadButton is null)
+        {
+            throw new InvalidOperationException("Could not find the Download & Install button to hover.");
+        }
+
+        var origin = downloadButton.TranslatePoint(new Point(0, 0), window)
+            ?? throw new InvalidOperationException("Could not map the Download & Install button into window coordinates.");
+        var hoverPoint = new Point(
+            origin.X + (downloadButton.Bounds.Width / 2),
+            origin.Y + (downloadButton.Bounds.Height / 2));
+        window.MouseMove(hoverPoint, RawInputModifiers.None);
+        Pump();
+        Thread.Sleep(180);
+        Pump();
+        Pump();
+
+        if (!downloadButton.IsPointerOver)
+        {
+            throw new InvalidOperationException("Headless pointer hover did not activate Download & Install.");
+        }
+
+        SaveFrame(window, outputDir, fileName, "sidebar-update-hover");
+        window.Close();
+    }
+
+    private static Button? FindButtonByContent(MainWindow window, string content)
+    {
+        foreach (var visual in window.GetVisualDescendants())
+        {
+            if (visual is Button button
+                && button.Content is string text
+                && string.Equals(text, content, StringComparison.Ordinal)
+                && button.Bounds.Height > 0)
+            {
+                return button;
+            }
+        }
+
+        return null;
     }
 
     private static void CaptureLivingExpensesRowHover(

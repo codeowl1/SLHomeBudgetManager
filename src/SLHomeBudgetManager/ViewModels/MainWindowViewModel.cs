@@ -499,7 +499,7 @@ public sealed class MainWindowViewModel : ViewModelBase
         {
             using var installer = new UpdateInstaller();
             var progress = new Progress<string>(text => UpdateStatusText = text);
-            var result = await installer.InstallAsync(_availableRelease, progress).ConfigureAwait(true);
+            var result = await installer.InstallAsync(_availableRelease, progress, flushPendingState: FlushPendingState).ConfigureAwait(true);
             UpdateStatusText = result.Message;
             if (result.Status == UpdateInstallStatus.FallbackToReleasePage)
             {
@@ -514,6 +514,12 @@ public sealed class MainWindowViewModel : ViewModelBase
         {
             IsInstallingUpdate = false;
         }
+    }
+
+    private void FlushPendingState()
+    {
+        _snapshot.Recalculate();
+        _store?.Save(_snapshot);
     }
 
     private void ApplyAvailableUpdate(GitHubRelease release, string? latestDisplay)

@@ -3,6 +3,7 @@ using System.Net;
 using System.Net.Http.Headers;
 using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
+using Avalonia.Threading;
 
 namespace SLHomeBudgetManager.Updates;
 
@@ -42,7 +43,8 @@ internal sealed class UpdateInstaller : IDisposable
     public async Task<UpdateInstallResult> InstallAsync(
         GitHubRelease release,
         IProgress<string>? progress = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        Action? flushPendingState = null)
     {
         if (!OperatingSystem.IsWindows())
         {
@@ -88,10 +90,16 @@ internal sealed class UpdateInstaller : IDisposable
             }
 
             progress?.Report("Starting installer…");
-            Process.Start(new ProcessStartInfo(installerPath)
+            flushPendingState?.Invoke();
+            var started = Process.Start(new ProcessStartInfo(installerPath)
             {
                 UseShellExecute = true
             });
+            if (started is null)
+            {
+                return Fail("Could not start the downloaded installer.");
+            }
+
             ShutdownApp();
             return new UpdateInstallResult
             {
@@ -202,10 +210,24 @@ internal sealed class UpdateInstaller : IDisposable
 
     private static void ShutdownApp()
     {
-        if (Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
+        void ShutdownCore()
         {
-            desktop.Shutdown();
+            if (Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
+            {
+                desktop.Shutdown();
+                return;
+            }
+
+            Environment.Exit(0);
         }
+
+        if (Dispatcher.UIThread.CheckAccess())
+        {
+            ShutdownCore();
+            return;
+        }
+
+        Dispatcher.UIThread.Invoke(ShutdownCore);
     }
 
     private static UpdateInstallResult Fallback(string message) => new()

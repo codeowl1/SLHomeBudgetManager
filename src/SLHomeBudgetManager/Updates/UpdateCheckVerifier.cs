@@ -75,6 +75,8 @@ internal static class UpdateCheckVerifier
         failures += Expect(selected.Installer?.Name == "SLHomeBudgetManager-Setup-0.1.10-win-x64.exe", "select windows installer asset");
         failures += Expect(selected.Checksums?.Name == "SHA256SUMS.txt", "select SHA256SUMS asset");
         failures += Expect(ReleaseAssetSelector.IsWindowsInstallerName("SLHomeBudgetManager-Setup-0.1.8-win-x64.exe"), "installer name pattern");
+        failures += Expect(AppInstanceMutex.Name == "SLHomeBudgetManager_SingleInstance", "app mutex name stays stable for the installer");
+        failures += Expect(AppInstanceMutex.LocalName == @"Local\SLHomeBudgetManager_SingleInstance", "local app mutex name stays stable for the installer");
         failures += Expect(!ReleaseAssetSelector.IsWindowsInstallerName("SLHomeBudgetManager.exe"), "reject non-setup exe");
         failures += Expect(ReleaseAssetSelector.IsAllowedDownloadUrl("https://github.com/codeowl1/SLHomeBudgetManager/releases/download/v0.1.10/SHA256SUMS.txt"), "allow github.com https");
         failures += Expect(ReleaseAssetSelector.IsAllowedDownloadUrl("https://objects.githubusercontent.com/github-production-release-asset/file"), "allow objects.githubusercontent.com");

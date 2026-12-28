@@ -83,6 +83,9 @@ The script at `installer/SLHomeBudgetManager.iss` produces `SLHomeBudgetManager-
 - Adds a Start Menu shortcut and an optional Desktop shortcut
 - Registers a clean Add/Remove Programs entry and uninstaller
 - Upgrades in place over an older install of the same application
+- Detects a running `SLHomeBudgetManager` instance through the `SLHomeBudgetManager_SingleInstance` mutex, force-closes it before replacing `SLHomeBudgetManager.exe`, and restarts the app after a successful upgrade
+
+On Windows, **Download & Install** starts the verified installer and then shuts the running app down on the UI thread so the executable lock is released before Setup copies files.
 
 ## GitHub Releases
 

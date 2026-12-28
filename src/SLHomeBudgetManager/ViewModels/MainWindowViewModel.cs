@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.Windows.Input;
+using Avalonia.Media;
 using Avalonia.Threading;
 using SLHomeBudgetManager.Data;
 using SLHomeBudgetManager.Models;
@@ -10,6 +11,8 @@ namespace SLHomeBudgetManager.ViewModels;
 public sealed class MainWindowViewModel : ViewModelBase
 {
     public const string DashboardPageId = "dashboard";
+    private static readonly IBrush IdleUpdatePanelBorder = Brush.Parse("#24343D");
+    private static readonly IBrush AvailableUpdatePanelBorder = Brush.Parse("#3DDC84");
 
     private readonly BudgetSnapshot _snapshot;
     private readonly BudgetStore? _store;
@@ -24,11 +27,18 @@ public sealed class MainWindowViewModel : ViewModelBase
     private bool _isDashboardVisible;
     private bool _isCategoryVisible;
     private CategoryDetailViewModel? _categoryPage;
-    private bool _isUpdateBannerVisible;
-    private string _updateBannerText = string.Empty;
+    private bool _isUpdateAvailable;
+    private string _availableUpdateLabel = string.Empty;
+    private IBrush _updatePanelBorderBrush = IdleUpdatePanelBorder;
     private string? _updateReleaseUrl;
+    private GitHubRelease? _availableRelease;
     private string _updateStatusText = string.Empty;
     private bool _isCheckingForUpdates;
+    private bool _isInstallingUpdate;
+    private bool _isReleaseNotesVisible;
+    private string _releaseNotesTitle = string.Empty;
+    private string _releaseNotesMeta = string.Empty;
+    private string _releaseNotesBody = ReleaseNotesFormatter.EmptyFallback;
 
     public MainWindowViewModel()
         : this(LoadDefaultSnapshot(out var store), store, checkForUpdatesOnStartup: true)
@@ -53,9 +63,12 @@ public sealed class MainWindowViewModel : ViewModelBase
         OpenCategoryCommand = new RelayCommand(OpenCategory);
         OpenSubcategoryCommand = new RelayCommand(OpenSubcategory);
         SelectPeriodCommand = new RelayCommand(SelectPeriod);
-        CheckForUpdatesCommand = new RelayCommand(_ => _ = CheckForUpdatesAsync(manual: true), _ => !_isCheckingForUpdates);
-        OpenReleaseCommand = new RelayCommand(OpenRelease, _ => !string.IsNullOrWhiteSpace(_updateReleaseUrl));
-        DismissUpdateCommand = new RelayCommand(DismissUpdate);
+        CheckForUpdatesCommand = new RelayCommand(_ => _ = CheckForUpdatesAsync(manual: true), _ => !_isCheckingForUpdates && !_isInstallingUpdate);
+        OpenReleaseCommand = new RelayCommand(OpenRelease, _ => !string.IsNullOrWhiteSpace(_updateReleaseUrl) && !_isInstallingUpdate);
+        DownloadAndInstallCommand = new RelayCommand(_ => _ = DownloadAndInstallAsync(), _ => _isUpdateAvailable && !_isInstallingUpdate);
+        OpenReleaseNotesCommand = new RelayCommand(OpenReleaseNotes, _ => _isUpdateAvailable && !_isInstallingUpdate);
+        CloseReleaseNotesCommand = new RelayCommand(CloseReleaseNotes);
+        DismissUpdateCommand = new RelayCommand(DismissUpdate, _ => !_isInstallingUpdate);
 
         NavItems =
         [
@@ -90,7 +103,7 @@ public sealed class MainWindowViewModel : ViewModelBase
 
     public string HouseholdLabel { get; } = "2022 household budget";
 
-    public string AppVersionDisplay { get; } = AppVersion.Display;
+    public string AppVersionDisplay { get; } = "Installed: " + AppVersion.Display;
 
     public ObservableCollection<NavItemViewModel> NavItems { get; }
 
@@ -109,6 +122,12 @@ public sealed class MainWindowViewModel : ViewModelBase
     public ICommand CheckForUpdatesCommand { get; }
 
     public ICommand OpenReleaseCommand { get; }
+
+    public ICommand DownloadAndInstallCommand { get; }
+
+    public ICommand OpenReleaseNotesCommand { get; }
+
+    public ICommand CloseReleaseNotesCommand { get; }
 
     public ICommand DismissUpdateCommand { get; }
 
@@ -187,16 +206,29 @@ public sealed class MainWindowViewModel : ViewModelBase
         private set => SetProperty(ref _categoryPage, value);
     }
 
-    public bool IsUpdateBannerVisible
+    public bool IsUpdateAvailable
     {
-        get => _isUpdateBannerVisible;
-        private set => SetProperty(ref _isUpdateBannerVisible, value);
+        get => _isUpdateAvailable;
+        private set
+        {
+            if (SetProperty(ref _isUpdateAvailable, value))
+            {
+                UpdatePanelBorderBrush = value ? AvailableUpdatePanelBorder : IdleUpdatePanelBorder;
+                RaiseUpdateCommands();
+            }
+        }
     }
 
-    public string UpdateBannerText
+    public string AvailableUpdateLabel
     {
-        get => _updateBannerText;
-        private set => SetProperty(ref _updateBannerText, value);
+        get => _availableUpdateLabel;
+        private set => SetProperty(ref _availableUpdateLabel, value);
+    }
+
+    public IBrush UpdatePanelBorderBrush
+    {
+        get => _updatePanelBorderBrush;
+        private set => SetProperty(ref _updatePanelBorderBrush, value);
     }
 
     public string UpdateStatusText
@@ -218,11 +250,55 @@ public sealed class MainWindowViewModel : ViewModelBase
         get => _isCheckingForUpdates;
         private set
         {
-            if (SetProperty(ref _isCheckingForUpdates, value) && CheckForUpdatesCommand is RelayCommand command)
+            if (SetProperty(ref _isCheckingForUpdates, value))
             {
-                command.RaiseCanExecuteChanged();
+                RaiseCommand(CheckForUpdatesCommand);
             }
         }
+    }
+
+    public bool IsInstallingUpdate
+    {
+        get => _isInstallingUpdate;
+        private set
+        {
+            if (SetProperty(ref _isInstallingUpdate, value))
+            {
+                RaiseUpdateCommands();
+            }
+        }
+    }
+
+    public bool IsReleaseNotesVisible
+    {
+        get => _isReleaseNotesVisible;
+        private set => SetProperty(ref _isReleaseNotesVisible, value);
+    }
+
+    public string ReleaseNotesTitle
+    {
+        get => _releaseNotesTitle;
+        private set => SetProperty(ref _releaseNotesTitle, value);
+    }
+
+    public string ReleaseNotesMeta
+    {
+        get => _releaseNotesMeta;
+        private set
+        {
+            if (SetProperty(ref _releaseNotesMeta, value))
+            {
+                OnPropertyChanged(nameof(HasReleaseNotesMeta));
+            }
+        }
+    }
+
+    public bool HasReleaseNotesMeta => !string.IsNullOrWhiteSpace(_releaseNotesMeta);
+
+    public string ReleaseNotesBody
+    {
+        get => _releaseNotesBody;
+        private set => SetProperty(ref _releaseNotesBody, value);
     }
 
     public void ShowPage(string pageId, string? focusSubcategoryId = null)
@@ -249,6 +325,11 @@ public sealed class MainWindowViewModel : ViewModelBase
         UpdateHeaderSubtitle();
     }
 
+    internal void ShowPreviewUpdate(GitHubRelease release, string latestDisplay)
+    {
+        ApplyAvailableUpdate(release, latestDisplay);
+    }
+
     private static BudgetSnapshot LoadDefaultSnapshot(out BudgetStore store)
     {
         store = BudgetStore.CreateDefault();
@@ -266,16 +347,13 @@ public sealed class MainWindowViewModel : ViewModelBase
 
     private async Task CheckForUpdatesAsync(bool manual)
     {
-        if (IsCheckingForUpdates)
+        if (IsCheckingForUpdates || IsInstallingUpdate)
         {
             return;
         }
 
         IsCheckingForUpdates = true;
-        if (manual)
-        {
-            UpdateStatusText = "Checking…";
-        }
+        UpdateStatusText = "Checking…";
 
         try
         {
@@ -289,6 +367,10 @@ public sealed class MainWindowViewModel : ViewModelBase
             {
                 UpdateStatusText = "Could not check for updates";
             }
+            else
+            {
+                UpdateStatusText = string.Empty;
+            }
         }
         finally
         {
@@ -300,20 +382,13 @@ public sealed class MainWindowViewModel : ViewModelBase
     {
         if (result.Status == UpdateCheckStatus.UpdateAvailable && result.Release is not null)
         {
-            _updateReleaseUrl = result.Release.HtmlUrl;
-            UpdateBannerText = "Version " + (result.LatestDisplay ?? "a newer release") + " is available.";
-            IsUpdateBannerVisible = true;
-            UpdateStatusText = string.Empty;
-            if (OpenReleaseCommand is RelayCommand openCommand)
-            {
-                openCommand.RaiseCanExecuteChanged();
-            }
-
+            ApplyAvailableUpdate(result.Release, result.LatestDisplay);
             return;
         }
 
         if (!manual)
         {
+            UpdateStatusText = string.Empty;
             return;
         }
 
@@ -326,14 +401,91 @@ public sealed class MainWindowViewModel : ViewModelBase
         UpdateStatusText = "Could not check for updates";
     }
 
+    private async Task DownloadAndInstallAsync()
+    {
+        if (IsInstallingUpdate || _availableRelease is null)
+        {
+            return;
+        }
+
+        IsInstallingUpdate = true;
+        IsReleaseNotesVisible = false;
+        UpdateStatusText = "Downloading…";
+
+        try
+        {
+            using var installer = new UpdateInstaller();
+            var progress = new Progress<string>(text => UpdateStatusText = text);
+            var result = await installer.InstallAsync(_availableRelease, progress).ConfigureAwait(true);
+            UpdateStatusText = result.Message;
+            if (result.Status == UpdateInstallStatus.FallbackToReleasePage)
+            {
+                BrowserLauncher.Open(_updateReleaseUrl);
+            }
+        }
+        catch (Exception)
+        {
+            UpdateStatusText = "Could not download or verify the installer.";
+        }
+        finally
+        {
+            IsInstallingUpdate = false;
+        }
+    }
+
+    private void ApplyAvailableUpdate(GitHubRelease release, string? latestDisplay)
+    {
+        _availableRelease = release;
+        _updateReleaseUrl = release.HtmlUrl;
+        AvailableUpdateLabel = (latestDisplay ?? "A newer release") + " available";
+        ReleaseNotesTitle = string.IsNullOrWhiteSpace(release.Name)
+            ? AvailableUpdateLabel
+            : release.Name.Trim();
+        ReleaseNotesMeta = ReleaseNotesFormatter.FormatPublishedAt(release.PublishedAt);
+        ReleaseNotesBody = ReleaseNotesFormatter.ToDisplayText(release.Body);
+        UpdateStatusText = string.Empty;
+        IsUpdateAvailable = true;
+        RaiseUpdateCommands();
+    }
+
     private void OpenRelease(object? parameter)
     {
         BrowserLauncher.Open(_updateReleaseUrl);
     }
 
+    private void OpenReleaseNotes(object? parameter)
+    {
+        if (!_isUpdateAvailable)
+        {
+            return;
+        }
+
+        IsReleaseNotesVisible = true;
+    }
+
+    private void CloseReleaseNotes(object? parameter)
+    {
+        IsReleaseNotesVisible = false;
+    }
+
     private void DismissUpdate(object? parameter)
     {
-        IsUpdateBannerVisible = false;
+        IsReleaseNotesVisible = false;
+        IsUpdateAvailable = false;
+        AvailableUpdateLabel = string.Empty;
+        UpdateStatusText = string.Empty;
+        _availableRelease = null;
+        _updateReleaseUrl = null;
+        RaiseUpdateCommands();
+    }
+
+    private void RaiseUpdateCommands()
+    {
+        RaiseCommand(CheckForUpdatesCommand);
+        RaiseCommand(OpenReleaseCommand);
+        RaiseCommand(DownloadAndInstallCommand);
+        RaiseCommand(OpenReleaseNotesCommand);
+        RaiseCommand(DismissUpdateCommand);
     }
 
     private void OpenCategory(object? parameter)
@@ -410,6 +562,14 @@ public sealed class MainWindowViewModel : ViewModelBase
         for (var i = 0; i < NavItems.Count; i++)
         {
             NavItems[i].IsSelected = string.Equals(NavItems[i].Id, CurrentPageId, StringComparison.Ordinal);
+        }
+    }
+
+    private static void RaiseCommand(ICommand command)
+    {
+        if (command is RelayCommand relay)
+        {
+            relay.RaiseCanExecuteChanged();
         }
     }
 }

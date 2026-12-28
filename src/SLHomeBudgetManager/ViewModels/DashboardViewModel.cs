@@ -40,9 +40,9 @@ public sealed class DashboardViewModel : ViewModelBase
             "#D97706",
             "#FFF4E5");
 
-        IncomeRow = new PeriodTotalsRowViewModel("Total Income", snapshot.IncomeYearly, "#1F8A4C", "#1C2830", "#E5F6EB");
-        OutgoingRow = new PeriodTotalsRowViewModel("Total Outgoing", snapshot.OutgoingYearly, "#C23B3B", "#1C2830", "#FDECEC");
-        RemainingRow = new PeriodTotalsRowViewModel("Total Remaining", snapshot.RemainingYearly, "#D97706", "#1C2830", "#FFF4E5");
+        IncomeRow = new PeriodTotalsRowViewModel("Total Income", snapshot.IncomeYearly, "#1F8A4C", "#1F8A4C", "#E5F6EB");
+        OutgoingRow = new PeriodTotalsRowViewModel("Total Outgoing", snapshot.OutgoingYearly, "#C23B3B", "#C23B3B", "#FDECEC");
+        RemainingRow = new PeriodTotalsRowViewModel("Total Remaining", snapshot.RemainingYearly, "#D97706", "#D97706", "#FFF4E5");
 
         var outgoingRows = new List<OutgoingCategoryRowViewModel>(snapshot.OutgoingCategories.Count);
         for (var i = 0; i < snapshot.OutgoingCategories.Count; i++)

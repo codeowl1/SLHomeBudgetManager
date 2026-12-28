@@ -18,10 +18,16 @@ internal static class UpdateCheckVerifier
               "tag_name": "v0.1.10",
               "name": "SL Home Budget Manager 0.1.10",
               "html_url": "https://github.com/codeowl1/SLHomeBudgetManager/releases/tag/v0.1.10",
+              "body": "## What's Changed\n* Soften dashboard totals",
+              "published_at": "2026-12-28T04:59:30Z",
               "assets": [
                 {
                   "name": "SLHomeBudgetManager-Setup-0.1.10-win-x64.exe",
                   "browser_download_url": "https://github.com/codeowl1/SLHomeBudgetManager/releases/download/v0.1.10/SLHomeBudgetManager-Setup-0.1.10-win-x64.exe"
+                },
+                {
+                  "name": "SHA256SUMS.txt",
+                  "browser_download_url": "https://github.com/codeowl1/SLHomeBudgetManager/releases/download/v0.1.10/SHA256SUMS.txt"
                 }
               ]
             }
@@ -32,8 +38,14 @@ internal static class UpdateCheckVerifier
         failures += Expect(release?.TagName == "v0.1.10", "tag_name");
         failures += Expect(release?.Name == "SL Home Budget Manager 0.1.10", "name");
         failures += Expect(release?.HtmlUrl == "https://github.com/codeowl1/SLHomeBudgetManager/releases/tag/v0.1.10", "html_url");
-        failures += Expect(release?.Assets is { Length: 1 }, "assets length");
+        failures += Expect(release?.Body == "## What's Changed\n* Soften dashboard totals", "body");
+        failures += Expect(release?.PublishedAt == "2026-12-28T04:59:30Z", "published_at");
+        failures += Expect(release?.Assets is { Length: 2 }, "assets length");
         failures += Expect(release?.Assets?[0].Name == "SLHomeBudgetManager-Setup-0.1.10-win-x64.exe", "asset name");
+        failures += VerifyInstallAssets(release);
+        failures += Expect(ReleaseNotesFormatter.ToDisplayText(null) == ReleaseNotesFormatter.EmptyFallback, "empty notes fallback");
+        failures += Expect(ReleaseNotesFormatter.ToDisplayText("## What's Changed\n* Soften dashboard totals") == "What's Changed\n• Soften dashboard totals", "plain-text notes");
+        failures += Expect(ReleaseNotesFormatter.FormatPublishedAt("2026-12-28T04:59:30Z") == "Published 28 December 2026", "published date");
 
         var newer = UpdateChecker.Evaluate(release, new Version(0, 1, 9));
         failures += Expect(newer.Status == UpdateCheckStatus.UpdateAvailable, "newer release is detected");
@@ -54,6 +66,42 @@ internal static class UpdateCheckVerifier
 
         Console.Error.WriteLine(failures + " update checker verification check(s) failed.");
         return 1;
+    }
+
+    private static int VerifyInstallAssets(GitHubRelease? release)
+    {
+        var failures = 0;
+        var selected = ReleaseAssetSelector.Select(release);
+        failures += Expect(selected.Installer?.Name == "SLHomeBudgetManager-Setup-0.1.10-win-x64.exe", "select windows installer asset");
+        failures += Expect(selected.Checksums?.Name == "SHA256SUMS.txt", "select SHA256SUMS asset");
+        failures += Expect(ReleaseAssetSelector.IsWindowsInstallerName("SLHomeBudgetManager-Setup-0.1.8-win-x64.exe"), "installer name pattern");
+        failures += Expect(!ReleaseAssetSelector.IsWindowsInstallerName("SLHomeBudgetManager.exe"), "reject non-setup exe");
+        failures += Expect(ReleaseAssetSelector.IsAllowedDownloadUrl("https://github.com/codeowl1/SLHomeBudgetManager/releases/download/v0.1.10/SHA256SUMS.txt"), "allow github.com https");
+        failures += Expect(ReleaseAssetSelector.IsAllowedDownloadUrl("https://objects.githubusercontent.com/github-production-release-asset/file"), "allow objects.githubusercontent.com");
+        failures += Expect(ReleaseAssetSelector.IsAllowedDownloadUrl("https://release-assets.githubusercontent.com/github-production-release-asset/file"), "allow release-assets.githubusercontent.com");
+        failures += Expect(!ReleaseAssetSelector.IsAllowedDownloadUrl("http://github.com/codeowl1/SLHomeBudgetManager/releases/download/v0.1.10/SHA256SUMS.txt"), "reject http download");
+        failures += Expect(!ReleaseAssetSelector.IsAllowedDownloadUrl("https://example.invalid/SHA256SUMS.txt"), "reject untrusted host");
+
+        var tempPath = Path.Combine(Path.GetTempPath(), "slhbm-sha256-verify.bin");
+        try
+        {
+            File.WriteAllBytes(tempPath, "sl-home-budget-update"u8.ToArray());
+            var hash = ReleaseAssetSelector.ComputeSha256Hex(tempPath);
+            var sums = hash + "  SLHomeBudgetManager-Setup-0.1.10-win-x64.exe\n";
+            failures += Expect(ReleaseAssetSelector.TryGetExpectedHash(sums, "SLHomeBudgetManager-Setup-0.1.10-win-x64.exe", out var expected) && expected == hash, "parse SHA256SUMS line");
+            failures += Expect(ReleaseAssetSelector.FileMatchesHash(tempPath, hash), "matching SHA-256 hash");
+            failures += Expect(!ReleaseAssetSelector.FileMatchesHash(tempPath, new string('0', 64)), "mismatched SHA-256 hash");
+            failures += Expect(!ReleaseAssetSelector.TryGetExpectedHash(sums, "other.exe", out _), "missing SHA256SUMS filename");
+        }
+        finally
+        {
+            if (File.Exists(tempPath))
+            {
+                File.Delete(tempPath);
+            }
+        }
+
+        return failures;
     }
 
     private static int Expect(bool condition, string name)

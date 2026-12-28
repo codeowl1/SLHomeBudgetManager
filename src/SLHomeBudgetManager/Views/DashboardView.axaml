@@ -101,7 +101,7 @@
           </Grid>
 
           <Button Classes="row-hit" Command="{Binding OpenIncomeCommand}" CommandParameter="income">
-            <Border Background="{Binding IncomeRow.FillBrush}" BorderBrush="{Binding IncomeRow.AccentBrush}" BorderThickness="4,0,0,0" Padding="14,12,18,12">
+            <Border Background="{Binding IncomeRow.FillBrush}" BorderBrush="{Binding IncomeRow.AccentBrush}" BorderThickness="4,0,0,1" Padding="14,12,18,12">
               <Grid ColumnDefinitions="2.2*,*,*,*,*">
                 <TextBlock Text="{Binding IncomeRow.Label}" FontWeight="SemiBold" Foreground="{Binding IncomeRow.LabelForeground}" VerticalAlignment="Center" />
                 <TextBlock Grid.Column="1" Text="{Binding IncomeRow.WeeklyText}" Classes="money" HorizontalAlignment="Right" />
@@ -112,7 +112,7 @@
             </Border>
           </Button>
 
-          <Border Background="{Binding OutgoingRow.FillBrush}" BorderBrush="{Binding OutgoingRow.AccentBrush}" BorderThickness="4,0,0,0" Padding="14,12,18,12">
+          <Border Background="{Binding OutgoingRow.FillBrush}" BorderBrush="{Binding OutgoingRow.AccentBrush}" BorderThickness="4,0,0,1" Padding="14,12,18,12">
             <Grid ColumnDefinitions="2.2*,*,*,*,*">
               <TextBlock Text="{Binding OutgoingRow.Label}" FontWeight="SemiBold" Foreground="{Binding OutgoingRow.LabelForeground}" VerticalAlignment="Center" />
               <TextBlock Grid.Column="1" Text="{Binding OutgoingRow.WeeklyText}" Classes="money" HorizontalAlignment="Right" />
@@ -122,7 +122,7 @@
             </Grid>
           </Border>
 
-          <Border Background="{Binding RemainingRow.FillBrush}" BorderBrush="{Binding RemainingRow.AccentBrush}" BorderThickness="4,0,0,0" Padding="14,12,18,12" CornerRadius="0,0,14,14">
+          <Border Background="{Binding RemainingRow.FillBrush}" BorderBrush="{Binding RemainingRow.AccentBrush}" BorderThickness="4,0,0,1" Padding="14,12,18,12" CornerRadius="0,0,14,14">
             <Grid ColumnDefinitions="2.2*,*,*,*,*">
               <TextBlock Text="{Binding RemainingRow.Label}" FontWeight="SemiBold" Foreground="{Binding RemainingRow.LabelForeground}" VerticalAlignment="Center" />
               <TextBlock Grid.Column="1" Text="{Binding RemainingRow.WeeklyText}" Classes="money" HorizontalAlignment="Right" />

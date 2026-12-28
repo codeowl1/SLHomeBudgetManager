@@ -48,7 +48,7 @@ Pass an explicit override from CI or a local publish:
 dotnet publish src/SLHomeBudgetManager/SLHomeBudgetManager.csproj -c Release -p:Version=0.1.12
 ```
 
-If `.git` is absent, the version falls back to `0.1.0`. The running version is shown in the sidebar footer (for example `v0.1.1`).
+If `.git` is absent, the version falls back to `0.1.0`. The running version is shown in the sidebar updates panel (for example `v0.1.1`).
 
 ## Native AOT publish
 
@@ -109,9 +109,11 @@ User-Agent: SLHomeBudgetManager/<version>
 
 The checker uses only `HttpClient` and source-generated `System.Text.Json`. It times out after about 8 seconds and stays silent when the machine is offline or GitHub cannot be reached.
 
-The response `tag_name` is stripped of a leading `v` and compared with `System.Version` against the running version, so `0.1.10` is newer than `0.1.9`. When a newer release exists, a banner at the top of the main window shows the new version with **Open Release** (opens `html_url` in the system browser) and **Dismiss**.
+The response `tag_name` is stripped of a leading `v` and compared with `System.Version` against the running version, so `0.1.10` is newer than `0.1.9`. The same JSON payload also supplies `name`, `body`, `published_at`, and `html_url`.
 
-Use **Check for updates** in the sidebar footer to run the same check manually. A manual check reports **Up to date** or shows the update banner.
+The Updates card at the bottom of the left sidebar shows **Installed: vX.Y.Z** and **Check for updates**. A manual check always reports status directly under the button: **Checking…**, then **Up to date** or a short error. When a newer release exists, that card expands in place with the available version, **Download & Install**, **Release Notes**, **View Release Page** (opens `html_url` in the system browser), and **Dismiss**. Release notes open in a scrollable overlay and use the GitHub `body` already returned by `/releases/latest`. Empty notes show **No release notes provided.** Escape, **Close**, or the dimmed backdrop dismiss the overlay.
+
+On Windows, **Download & Install** reads the installer (`SLHomeBudgetManager-Setup-*-win-x64.exe`) and `SHA256SUMS.txt` assets from the same `/releases/latest` payload, downloads the installer to `%TEMP%\SLHomeBudgetManager-Updates\`, verifies the SHA-256 hash, then launches the installer and shuts down the app so Setup can replace the executable. Download URLs must be HTTPS on `github.com`, `objects.githubusercontent.com`, or `release-assets.githubusercontent.com`. A failed hash check deletes the file and leaves the app running. On non-Windows machines, or when the Windows installer asset is missing, the app opens the release page instead.
 
 Verify parsing and comparison without launching the UI:
 

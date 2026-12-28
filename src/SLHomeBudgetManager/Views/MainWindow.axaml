@@ -10,27 +10,7 @@
         MinWidth="1180"
         MinHeight="760"
         WindowStartupLocation="CenterScreen">
-  <DockPanel>
-    <Border DockPanel.Dock="Top"
-            IsVisible="{Binding IsUpdateBannerVisible}"
-            Background="#1F4E3D"
-            Padding="16,10">
-      <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
-        <TextBlock Text="{Binding UpdateBannerText}"
-                   Foreground="#F7F4EE"
-                   VerticalAlignment="Center"
-                   TextWrapping="Wrap" />
-        <Button Grid.Column="1"
-                Classes="banner-primary"
-                Content="Open Release"
-                Command="{Binding OpenReleaseCommand}" />
-        <Button Grid.Column="2"
-                Classes="banner-ghost"
-                Content="Dismiss"
-                Command="{Binding DismissUpdateCommand}" />
-      </Grid>
-    </Border>
-
+  <Grid>
     <Grid ColumnDefinitions="248,*">
       <Border Grid.Column="0" Background="{StaticResource SidebarBrush}" Padding="18,22">
         <DockPanel>
@@ -49,28 +29,72 @@
             <TextBlock Text="{Binding HouseholdLabel}" FontSize="12" Foreground="#9AADB8" Margin="38,0,0,0" />
           </StackPanel>
 
-          <Border DockPanel.Dock="Bottom" Background="#24343D" CornerRadius="12" Padding="12" Margin="0,16,0,0">
-            <StackPanel Spacing="4">
-              <TextBlock Text="SAMPLE DATA" Classes="eyebrow" Foreground="#9AADB8" />
-              <TextBlock Text="Budget Template 1.1" Foreground="#F7F4EE" FontWeight="SemiBold" />
-              <TextBlock Text="Figures match the 2022 spreadsheet, including the $12.63 weekly surplus."
-                         TextWrapping="Wrap"
-                         Foreground="#9AADB8"
-                         FontSize="12" />
-              <TextBlock Text="{Binding AppVersionDisplay}"
-                         Foreground="#C5D2D8"
-                         FontSize="12"
-                         Margin="0,8,0,0" />
-              <Button Classes="footer-link"
-                      Content="Check for updates"
-                      Command="{Binding CheckForUpdatesCommand}"
-                      HorizontalAlignment="Left" />
-              <TextBlock Text="{Binding UpdateStatusText}"
-                         IsVisible="{Binding HasUpdateStatusText}"
-                         Foreground="#9AADB8"
-                         FontSize="12" />
-            </StackPanel>
-          </Border>
+          <StackPanel DockPanel.Dock="Bottom" Spacing="10" Margin="0,16,0,0">
+            <Border Background="#24343D" CornerRadius="12" Padding="12">
+              <StackPanel Spacing="4">
+                <TextBlock Text="SAMPLE DATA" Classes="eyebrow" Foreground="#9AADB8" />
+                <TextBlock Text="Budget Template 1.1" Foreground="#F7F4EE" FontWeight="SemiBold" />
+                <TextBlock Text="Figures match the 2022 spreadsheet, including the $12.63 weekly surplus."
+                           TextWrapping="Wrap"
+                           Foreground="#9AADB8"
+                           FontSize="12" />
+              </StackPanel>
+            </Border>
+
+            <Border Background="#24343D"
+                    CornerRadius="12"
+                    Padding="12"
+                    BorderThickness="1"
+                    BorderBrush="{Binding UpdatePanelBorderBrush}">
+              <StackPanel Spacing="6">
+                <Grid ColumnDefinitions="*,Auto">
+                  <TextBlock Text="UPDATES" Classes="eyebrow" Foreground="#9AADB8" VerticalAlignment="Center" />
+                  <Border Grid.Column="1"
+                          Width="8"
+                          Height="8"
+                          CornerRadius="4"
+                          Background="#3DDC84"
+                          IsVisible="{Binding IsUpdateAvailable}"
+                          VerticalAlignment="Center" />
+                </Grid>
+                <TextBlock Text="{Binding AppVersionDisplay}"
+                           Foreground="#C5D2D8"
+                           FontSize="12" />
+                <Button Classes="sidebar-check"
+                        Content="Check for updates"
+                        Command="{Binding CheckForUpdatesCommand}"
+                        HorizontalAlignment="Stretch" />
+                <TextBlock Text="{Binding UpdateStatusText}"
+                           IsVisible="{Binding HasUpdateStatusText}"
+                           Foreground="#9AADB8"
+                           FontSize="12"
+                           TextWrapping="Wrap" />
+                <StackPanel IsVisible="{Binding IsUpdateAvailable}" Spacing="6" Margin="0,2,0,0">
+                  <TextBlock Text="{Binding AvailableUpdateLabel}"
+                             Foreground="#F7F4EE"
+                             FontWeight="SemiBold"
+                             FontSize="13"
+                             TextWrapping="Wrap" />
+                  <Button Classes="sidebar-update-primary"
+                          Content="Download &amp; Install"
+                          Command="{Binding DownloadAndInstallCommand}"
+                          HorizontalAlignment="Stretch" />
+                  <Button Classes="sidebar-update-secondary"
+                          Content="Release Notes"
+                          Command="{Binding OpenReleaseNotesCommand}"
+                          HorizontalAlignment="Stretch" />
+                  <Button Classes="sidebar-update-secondary"
+                          Content="View Release Page"
+                          Command="{Binding OpenReleaseCommand}"
+                          HorizontalAlignment="Stretch" />
+                  <Button Classes="sidebar-update-ghost"
+                          Content="Dismiss"
+                          Command="{Binding DismissUpdateCommand}"
+                          HorizontalAlignment="Stretch" />
+                </StackPanel>
+              </StackPanel>
+            </Border>
+          </StackPanel>
 
           <ItemsControl ItemsSource="{Binding NavItems}">
             <ItemsControl.ItemTemplate>
@@ -123,5 +147,58 @@
         <ContentControl Content="{Binding CurrentPage}" Margin="0" />
       </DockPanel>
     </Grid>
-  </DockPanel>
+
+    <Border IsVisible="{Binding IsReleaseNotesVisible}"
+            Background="#990E1519"
+            PointerPressed="OnReleaseNotesBackdropPressed">
+      <Border Width="560"
+              MaxWidth="560"
+              MaxHeight="640"
+              Margin="32"
+              Background="#FFFCF8"
+              BorderBrush="#E4DDD0"
+              BorderThickness="1"
+              CornerRadius="16"
+              Padding="24"
+              HorizontalAlignment="Center"
+              VerticalAlignment="Center"
+              PointerPressed="OnReleaseNotesModalPressed">
+        <DockPanel>
+          <StackPanel DockPanel.Dock="Top" Spacing="4">
+            <TextBlock Text="RELEASE NOTES" Classes="eyebrow" />
+            <TextBlock Text="{Binding ReleaseNotesTitle}"
+                       FontSize="22"
+                       FontWeight="SemiBold"
+                       Foreground="#1C2830"
+                       TextWrapping="Wrap" />
+            <TextBlock Text="{Binding ReleaseNotesMeta}"
+                       Classes="muted"
+                       IsVisible="{Binding HasReleaseNotesMeta}" />
+          </StackPanel>
+          <StackPanel DockPanel.Dock="Bottom"
+                      Orientation="Horizontal"
+                      HorizontalAlignment="Right"
+                      Spacing="8"
+                      Margin="0,16,0,0">
+            <Button Classes="ghost"
+                    Content="Close"
+                    Command="{Binding CloseReleaseNotesCommand}" />
+            <Button Classes="ghost"
+                    Content="View Release Page"
+                    Command="{Binding OpenReleaseCommand}" />
+            <Button Classes="primary"
+                    Content="Download &amp; Install"
+                    Command="{Binding DownloadAndInstallCommand}" />
+          </StackPanel>
+          <ScrollViewer Margin="0,16,0,0" VerticalScrollBarVisibility="Auto">
+            <TextBlock Text="{Binding ReleaseNotesBody}"
+                       TextWrapping="Wrap"
+                       FontSize="13"
+                       LineHeight="20"
+                       Foreground="#1C2830" />
+          </ScrollViewer>
+        </DockPanel>
+      </Border>
+    </Border>
+  </Grid>
 </Window>

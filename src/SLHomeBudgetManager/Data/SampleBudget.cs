@@ -1,0 +1,153 @@
+using SLHomeBudgetManager.Models;
+
+namespace SLHomeBudgetManager.Data;
+
+/// <summary>
+/// Sample figures transcribed from Scotty's "Budget Template 1.1" workbook.
+/// Living Expenses yearly amounts are the typed inputs; weekly and monthly values are derived.
+/// </summary>
+public static class SampleBudget
+{
+    public const string IncomeId = "income";
+    public const string LivingExpensesId = "living-expenses";
+    public const string DebtId = "debt";
+    public const string SavingsId = "savings";
+    public const string CharityId = "charity";
+    public const string EntertainmentId = "entertainment";
+
+    public static BudgetSnapshot Create()
+    {
+        var income = new BudgetCategory(
+            IncomeId,
+            "Income",
+            titleBarHex: "#1F8A4C",
+            accentHex: "#1F8A4C",
+            softFillHex: "#E5F6EB",
+            isIncome: true,
+            items:
+            [
+                new BudgetItem("John Doe Wage", 88_400.00m),
+                new BudgetItem("Jane Doe Wage", 31_200.00m)
+            ],
+            subcategories: []);
+
+        var living = new BudgetCategory(
+            LivingExpensesId,
+            "Living Expenses",
+            titleBarHex: "#C24B4B",
+            accentHex: "#C45C3E",
+            softFillHex: "#F8EBE6",
+            isIncome: false,
+            items: [],
+            subcategories:
+            [
+                Sub("house-utilities", "House & Utilities", "#D9EAD3", "#5B8A4A",
+                [
+                    new BudgetItem("Rates", 2_632.00m),
+                    new BudgetItem("Electricity", 4_800.00m),
+                    new BudgetItem("Phone - Land Line/Mobiles", 840.00m),
+                    new BudgetItem("Water", 350.00m),
+                    new BudgetItem("Gas", 500.00m),
+                    new BudgetItem("General House Expenses", 2_000.00m)
+                ]),
+                Sub("insurance", "Insurance", "#CFE2F3", "#4F7FA8",
+                [
+                    new BudgetItem("Car Insurance (Jane Doe)", 700.00m),
+                    new BudgetItem("Car Insurance (John Doe)", 750.00m),
+                    new BudgetItem("Road Side Assist (Jane Doe)", 100.30m),
+                    new BudgetItem("Road Side Assist (John Doe)", 100.30m),
+                    new BudgetItem("House Insurance", 1_335.44m),
+                    new BudgetItem("Contents Insurance", 528.70m),
+                    new BudgetItem("Health Care", 1_648.20m)
+                ]),
+                Sub("vehicles", "Vehicles", "#D0E0E3", "#4F7C84",
+                [
+                    new BudgetItem("Car Registration (Jane Doe)", 694.00m),
+                    new BudgetItem("Car Registration (John Doe)", 726.00m),
+                    new BudgetItem("Trailor Rego", 65.00m),
+                    new BudgetItem("Petrol (Jane Doe)", 2_900.00m),
+                    new BudgetItem("Petrol (John Doe)", 5_200.00m),
+                    new BudgetItem("Car Service (Jane Doe)", 2_000.00m),
+                    new BudgetItem("Car Service (John Doe)", 2_600.00m)
+                ]),
+                Sub("internet", "Internet", "#D9EAD3", "#5B8A4A",
+                [
+                    new BudgetItem("Internet", 948.00m),
+                    new BudgetItem("Astraweb", 100.11m)
+                ]),
+                Sub("food", "Food", "#FCE5CD", "#C4843A",
+                [
+                    new BudgetItem("Shopping (Jane Doe)", 5_200.00m),
+                    new BudgetItem("Shopping (John Doe)", 7_800.00m)
+                ]),
+                Sub("dogs", "Dogs", "#E6B8AF", "#B56A5C",
+                [
+                    new BudgetItem("Nood Dry Food", 2_080.00m),
+                    new BudgetItem("Chicken Necks", 480.00m),
+                    new BudgetItem("Denta Stix", 341.00m),
+                    new BudgetItem("Vet", 0.00m)
+                ]),
+                Sub("dental-medical", "Dental / Medical", "#D9D2E9", "#7A6BA8",
+                [
+                    new BudgetItem("Dental - Jane Doe", 2_600.00m),
+                    new BudgetItem("Dental - John Doe", 600.00m),
+                    new BudgetItem("Medical", 0.00m)
+                ]),
+                Sub("supplements", "Supplements", "#C9DAF8", "#4F73B5",
+                [
+                    new BudgetItem("BrocElite", 2_166.00m),
+                    new BudgetItem("Kion Aminos Essential Amino Acids Powder Supplement", 2_208.00m),
+                    new BudgetItem("CBD", 3_180.00m),
+                    new BudgetItem("Magnesium Glycinate 500mg Capsules", 400.00m),
+                    new BudgetItem("Ubiquinol 100mg 90 Softgels", 960.00m),
+                    new BudgetItem("BioCeuticals D3 + K2 Spray", 150.00m),
+                    new BudgetItem("Probiotics", 1_900.00m),
+                    new BudgetItem("Best of Bone Broth", 680.00m)
+                ])
+            ]);
+
+        var debt = Flat(DebtId, "Debt", "#C24B4B", "#C24B4B", "#F8E8E8",
+        [
+            new BudgetItem("Mortgage", 52_000.00m)
+        ]);
+
+        var savings = Flat(SavingsId, "Savings", "#5E9A4A", "#5E9A4A", "#E8F3E4",
+        [
+            new BudgetItem("Christmas", 2_080.00m),
+            new BudgetItem("Emergency", 0.00m)
+        ]);
+
+        var charity = Flat(CharityId, "Charity", "#7A68B0", "#7A68B0", "#EEEAF6",
+        [
+            new BudgetItem("Tithe", 2_600.00m)
+        ]);
+
+        var entertainment = Flat(EntertainmentId, "Entertainment", "#4F8A96", "#4F8A96", "#E6F1F3",
+        [
+            new BudgetItem("Jane Doe", 0.00m),
+            new BudgetItem("John Doe", 0.00m)
+        ]);
+
+        return new BudgetSnapshot(
+            "2022 Budget Summary",
+            income,
+            [living, debt, savings, charity, entertainment]);
+    }
+
+    private static BudgetCategory Flat(
+        string id,
+        string name,
+        string titleBarHex,
+        string accentHex,
+        string softFillHex,
+        IReadOnlyList<BudgetItem> items)
+        => new(id, name, titleBarHex, accentHex, softFillHex, isIncome: false, items, subcategories: []);
+
+    private static BudgetSubcategory Sub(
+        string id,
+        string name,
+        string fillHex,
+        string accentHex,
+        IReadOnlyList<BudgetItem> items)
+        => new(id, name, fillHex, accentHex, items);
+}

@@ -1,0 +1,113 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:SLHomeBudgetManager.ViewModels"
+        x:Class="SLHomeBudgetManager.Views.MainWindow"
+        x:DataType="vm:MainWindowViewModel"
+        Title="SL Home Budget Manager"
+        Width="1440"
+        Height="960"
+        MinWidth="1180"
+        MinHeight="760"
+        WindowStartupLocation="CenterScreen">
+  <DockPanel>
+    <Border DockPanel.Dock="Top"
+            IsVisible="{Binding IsUpdateBannerVisible}"
+            Background="#1F4E3D"
+            Padding="16,10">
+      <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+        <TextBlock Text="{Binding UpdateBannerText}"
+                   Foreground="#F7F4EE"
+                   VerticalAlignment="Center"
+                   TextWrapping="Wrap" />
+        <Button Grid.Column="1"
+                Classes="banner-primary"
+                Content="Open Release"
+                Command="{Binding OpenReleaseCommand}" />
+        <Button Grid.Column="2"
+                Classes="banner-ghost"
+                Content="Dismiss"
+                Command="{Binding DismissUpdateCommand}" />
+      </Grid>
+    </Border>
+
+    <Grid ColumnDefinitions="248,*">
+      <Border Grid.Column="0" Background="{StaticResource SidebarBrush}" Padding="18,22">
+        <DockPanel>
+          <StackPanel DockPanel.Dock="Top" Spacing="4" Margin="6,0,6,22">
+            <TextBlock Text="{Binding AppTitle}" FontSize="20" FontWeight="SemiBold" Foreground="#F7F4EE" />
+            <TextBlock Text="{Binding HouseholdLabel}" FontSize="12" Foreground="#9AADB8" />
+          </StackPanel>
+
+          <Border DockPanel.Dock="Bottom" Background="#24343D" CornerRadius="12" Padding="12" Margin="0,16,0,0">
+            <StackPanel Spacing="4">
+              <TextBlock Text="SAMPLE DATA" Classes="eyebrow" Foreground="#9AADB8" />
+              <TextBlock Text="Budget Template 1.1" Foreground="#F7F4EE" FontWeight="SemiBold" />
+              <TextBlock Text="Figures match the 2022 spreadsheet, including the $12.63 weekly surplus."
+                         TextWrapping="Wrap"
+                         Foreground="#9AADB8"
+                         FontSize="12" />
+              <TextBlock Text="{Binding AppVersionDisplay}"
+                         Foreground="#C5D2D8"
+                         FontSize="12"
+                         Margin="0,8,0,0" />
+              <Button Classes="footer-link"
+                      Content="Check for updates"
+                      Command="{Binding CheckForUpdatesCommand}"
+                      HorizontalAlignment="Left" />
+              <TextBlock Text="{Binding UpdateStatusText}"
+                         IsVisible="{Binding HasUpdateStatusText}"
+                         Foreground="#9AADB8"
+                         FontSize="12" />
+            </StackPanel>
+          </Border>
+
+          <ItemsControl ItemsSource="{Binding NavItems}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:NavItemViewModel">
+                <Button Classes="nav"
+                        Classes.selected="{Binding IsSelected}"
+                        Command="{Binding NavigateCommand}"
+                        CommandParameter="{Binding Id}"
+                        Margin="0,0,0,4">
+                  <StackPanel Orientation="Horizontal" Spacing="10">
+                    <Border Width="8" Height="8" CornerRadius="4" Background="{Binding AccentBrush}" VerticalAlignment="Center" />
+                    <TextBlock Text="{Binding Title}" VerticalAlignment="Center" />
+                  </StackPanel>
+                </Button>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </DockPanel>
+      </Border>
+
+      <DockPanel Grid.Column="1">
+        <Border DockPanel.Dock="Top" Background="#FFFCF8" BorderBrush="#E4DDD0" BorderThickness="0,0,0,1" Padding="28,16">
+          <Grid ColumnDefinitions="*,Auto">
+            <StackPanel Spacing="2">
+              <TextBlock Text="HOUSEHOLD BUDGET" Classes="eyebrow" />
+              <TextBlock Text="{Binding SelectedPeriodLabel, StringFormat='{}{0} view'}" FontSize="14" Foreground="#5C6B73" />
+            </StackPanel>
+            <ItemsControl Grid.Column="1" ItemsSource="{Binding PeriodOptions}" VerticalAlignment="Center">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <StackPanel Orientation="Horizontal" Spacing="8" />
+                </ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:PeriodOptionViewModel">
+                  <Button Classes="period"
+                          Classes.selected="{Binding IsSelected}"
+                          Content="{Binding Label}"
+                          Command="{Binding SelectCommand}"
+                          CommandParameter="{Binding Label}" />
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </Grid>
+        </Border>
+
+        <ContentControl Content="{Binding CurrentPage}" Margin="0" />
+      </DockPanel>
+    </Grid>
+  </DockPanel>
+</Window>

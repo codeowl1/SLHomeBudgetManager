@@ -1,0 +1,226 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:SLHomeBudgetManager.ViewModels"
+             x:Class="SLHomeBudgetManager.Views.DashboardView"
+             x:DataType="vm:DashboardViewModel">
+  <ScrollViewer>
+    <StackPanel Margin="24,16,24,18" Spacing="12">
+      <Grid ColumnDefinitions="*,Auto">
+        <StackPanel Spacing="4">
+          <TextBlock Text="BUDGET SUMMARY" Classes="eyebrow" />
+          <TextBlock Text="{Binding Title}" Classes="page-title" />
+          <TextBlock Text="{Binding SurplusNote}" Classes="muted" TextWrapping="Wrap" />
+        </StackPanel>
+        <Button Grid.Column="1"
+                Classes="ghost"
+                Content="View income sources"
+                VerticalAlignment="Center"
+                Command="{Binding OpenIncomeCommand}"
+                CommandParameter="income" />
+      </Grid>
+
+      <Grid ColumnDefinitions="*,*,*" ColumnSpacing="14">
+        <Border Classes="card" Background="{Binding Income.SoftFillBrush}" BorderBrush="{Binding Income.AccentBrush}">
+          <StackPanel Spacing="8">
+            <TextBlock Text="{Binding Income.Title}" FontWeight="SemiBold" Foreground="{Binding Income.AccentBrush}" />
+            <TextBlock Text="{Binding Income.Caption}" Classes="muted" />
+            <TextBlock Text="{Binding IncomeHero}" FontSize="28" Classes="money" />
+            <TextBlock Text="{Binding HeroPeriodLabel}" Classes="muted" />
+            <Grid ColumnDefinitions="*,*,*" Margin="0,6,0,0">
+              <StackPanel>
+                <TextBlock Text="Fortnightly" Classes="muted" />
+                <TextBlock Text="{Binding Income.FortnightlyText}" Classes="money" />
+              </StackPanel>
+              <StackPanel Grid.Column="1">
+                <TextBlock Text="Monthly" Classes="muted" />
+                <TextBlock Text="{Binding Income.MonthlyText}" Classes="money" />
+              </StackPanel>
+              <StackPanel Grid.Column="2">
+                <TextBlock Text="Yearly" Classes="muted" />
+                <TextBlock Text="{Binding Income.YearlyText}" Classes="money" />
+              </StackPanel>
+            </Grid>
+          </StackPanel>
+        </Border>
+
+        <Border Grid.Column="1" Classes="card" Background="{Binding Outgoing.SoftFillBrush}" BorderBrush="{Binding Outgoing.AccentBrush}">
+          <StackPanel Spacing="8">
+            <TextBlock Text="{Binding Outgoing.Title}" FontWeight="SemiBold" Foreground="{Binding Outgoing.AccentBrush}" />
+            <TextBlock Text="{Binding Outgoing.Caption}" Classes="muted" />
+            <TextBlock Text="{Binding OutgoingHero}" FontSize="28" Classes="money" />
+            <TextBlock Text="{Binding HeroPeriodLabel}" Classes="muted" />
+            <Grid ColumnDefinitions="*,*,*" Margin="0,6,0,0">
+              <StackPanel>
+                <TextBlock Text="Fortnightly" Classes="muted" />
+                <TextBlock Text="{Binding Outgoing.FortnightlyText}" Classes="money" />
+              </StackPanel>
+              <StackPanel Grid.Column="1">
+                <TextBlock Text="Monthly" Classes="muted" />
+                <TextBlock Text="{Binding Outgoing.MonthlyText}" Classes="money" />
+              </StackPanel>
+              <StackPanel Grid.Column="2">
+                <TextBlock Text="Yearly" Classes="muted" />
+                <TextBlock Text="{Binding Outgoing.YearlyText}" Classes="money" />
+              </StackPanel>
+            </Grid>
+          </StackPanel>
+        </Border>
+
+        <Border Grid.Column="2" Classes="card" Background="{Binding Remaining.SoftFillBrush}" BorderBrush="{Binding Remaining.AccentBrush}">
+          <StackPanel Spacing="8">
+            <TextBlock Text="{Binding Remaining.Title}" FontWeight="SemiBold" Foreground="{Binding Remaining.AccentBrush}" />
+            <TextBlock Text="{Binding Remaining.Caption}" Classes="muted" />
+            <TextBlock Text="{Binding RemainingHero}" FontSize="28" Classes="money" />
+            <TextBlock Text="{Binding HeroPeriodLabel}" Classes="muted" />
+            <Grid ColumnDefinitions="*,*,*" Margin="0,6,0,0">
+              <StackPanel>
+                <TextBlock Text="Fortnightly" Classes="muted" />
+                <TextBlock Text="{Binding Remaining.FortnightlyText}" Classes="money" />
+              </StackPanel>
+              <StackPanel Grid.Column="1">
+                <TextBlock Text="Monthly" Classes="muted" />
+                <TextBlock Text="{Binding Remaining.MonthlyText}" Classes="money" />
+              </StackPanel>
+              <StackPanel Grid.Column="2">
+                <TextBlock Text="Yearly" Classes="muted" />
+                <TextBlock Text="{Binding Remaining.YearlyText}" Classes="money" />
+              </StackPanel>
+            </Grid>
+          </StackPanel>
+        </Border>
+      </Grid>
+
+      <Border Classes="card" Padding="0">
+        <StackPanel>
+          <Grid ColumnDefinitions="2.2*,*,*,*,*" Margin="18,14,18,8">
+            <TextBlock Text="Source" Classes="muted" FontWeight="SemiBold" />
+            <TextBlock Grid.Column="1" Text="Weekly" Classes="muted" FontWeight="SemiBold" HorizontalAlignment="Right" />
+            <TextBlock Grid.Column="2" Text="Fortnightly" Classes="muted" FontWeight="SemiBold" HorizontalAlignment="Right" />
+            <TextBlock Grid.Column="3" Text="Monthly" Classes="muted" FontWeight="SemiBold" HorizontalAlignment="Right" />
+            <TextBlock Grid.Column="4" Text="Yearly" Classes="muted" FontWeight="SemiBold" HorizontalAlignment="Right" />
+          </Grid>
+
+          <Button Classes="row-hit" Command="{Binding OpenIncomeCommand}" CommandParameter="income">
+            <Border Background="{Binding IncomeRow.AccentBrush}" Padding="18,12">
+              <Grid ColumnDefinitions="2.2*,*,*,*,*">
+                <TextBlock Text="{Binding IncomeRow.Label}" FontWeight="SemiBold" Foreground="White" VerticalAlignment="Center" />
+                <TextBlock Grid.Column="1" Text="{Binding IncomeRow.WeeklyText}" Classes="money" HorizontalAlignment="Right" />
+                <TextBlock Grid.Column="2" Text="{Binding IncomeRow.FortnightlyText}" Classes="money" HorizontalAlignment="Right" />
+                <TextBlock Grid.Column="3" Text="{Binding IncomeRow.MonthlyText}" Classes="money" HorizontalAlignment="Right" />
+                <TextBlock Grid.Column="4" Text="{Binding IncomeRow.YearlyText}" Classes="money" HorizontalAlignment="Right" />
+              </Grid>
+            </Border>
+          </Button>
+
+          <Border Background="{Binding OutgoingRow.AccentBrush}" Padding="18,12">
+            <Grid ColumnDefinitions="2.2*,*,*,*,*">
+              <TextBlock Text="{Binding OutgoingRow.Label}" FontWeight="SemiBold" Foreground="White" VerticalAlignment="Center" />
+              <TextBlock Grid.Column="1" Text="{Binding OutgoingRow.WeeklyText}" Classes="money" HorizontalAlignment="Right" />
+              <TextBlock Grid.Column="2" Text="{Binding OutgoingRow.FortnightlyText}" Classes="money" HorizontalAlignment="Right" />
+              <TextBlock Grid.Column="3" Text="{Binding OutgoingRow.MonthlyText}" Classes="money" HorizontalAlignment="Right" />
+              <TextBlock Grid.Column="4" Text="{Binding OutgoingRow.YearlyText}" Classes="money" HorizontalAlignment="Right" />
+            </Grid>
+          </Border>
+
+          <Border Background="{Binding RemainingRow.AccentBrush}" Padding="18,12" CornerRadius="0,0,14,14">
+            <Grid ColumnDefinitions="2.2*,*,*,*,*">
+              <TextBlock Text="{Binding RemainingRow.Label}" FontWeight="SemiBold" Foreground="White" VerticalAlignment="Center" />
+              <TextBlock Grid.Column="1" Text="{Binding RemainingRow.WeeklyText}" Classes="money" HorizontalAlignment="Right" />
+              <TextBlock Grid.Column="2" Text="{Binding RemainingRow.FortnightlyText}" Classes="money" HorizontalAlignment="Right" />
+              <TextBlock Grid.Column="3" Text="{Binding RemainingRow.MonthlyText}" Classes="money" HorizontalAlignment="Right" />
+              <TextBlock Grid.Column="4" Text="{Binding RemainingRow.YearlyText}" Classes="money" HorizontalAlignment="Right" />
+            </Grid>
+          </Border>
+        </StackPanel>
+      </Border>
+
+      <Grid ColumnDefinitions="1.35*,*" ColumnSpacing="14">
+        <Border Classes="card" Padding="0">
+          <StackPanel>
+            <StackPanel Margin="18,16,18,10" Spacing="4">
+              <TextBlock Text="Outgoings by category" Classes="section-title" />
+              <TextBlock Text="Click a category to open its itemised view. Share is the yearly proportion of total outgoing."
+                         Classes="muted"
+                         TextWrapping="Wrap" />
+            </StackPanel>
+
+            <Grid ColumnDefinitions="1.6*,*,*,*,1.1*" Margin="18,0,18,8">
+              <TextBlock Text="Category" Classes="muted" FontWeight="SemiBold" />
+              <TextBlock Grid.Column="1" Text="Weekly" Classes="muted" FontWeight="SemiBold" HorizontalAlignment="Right" />
+              <TextBlock Grid.Column="2" Text="Monthly" Classes="muted" FontWeight="SemiBold" HorizontalAlignment="Right" />
+              <TextBlock Grid.Column="3" Text="Yearly" Classes="muted" FontWeight="SemiBold" HorizontalAlignment="Right" />
+              <TextBlock Grid.Column="4" Text="Share" Classes="muted" FontWeight="SemiBold" HorizontalAlignment="Right" />
+            </Grid>
+
+            <ItemsControl ItemsSource="{Binding OutgoingCategories}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:OutgoingCategoryRowViewModel">
+                  <Button Classes="row-hit" Command="{Binding OpenCommand}" CommandParameter="{Binding Id}">
+                    <Border Padding="18,10" BorderBrush="#EFEAE0" BorderThickness="0,1,0,0">
+                      <StackPanel Spacing="8">
+                        <Grid ColumnDefinitions="1.6*,*,*,*,1.1*">
+                          <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                            <Border Width="10" Height="28" CornerRadius="4" Background="{Binding AccentBrush}" />
+                            <StackPanel>
+                              <TextBlock Text="{Binding Name}" FontWeight="SemiBold" />
+                              <TextBlock Text="{Binding ItemCountText}" Classes="muted" />
+                            </StackPanel>
+                          </StackPanel>
+                          <TextBlock Grid.Column="1" Text="{Binding WeeklyText}" Classes="money" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                          <TextBlock Grid.Column="2" Text="{Binding MonthlyText}" Classes="money" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                          <TextBlock Grid.Column="3" Text="{Binding YearlyText}" Classes="money" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                          <TextBlock Grid.Column="4" Text="{Binding ShareText}" Classes="money" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                        </Grid>
+                        <ProgressBar Classes="share"
+                                     Minimum="0"
+                                     Maximum="100"
+                                     Value="{Binding ShareBarWidth}"
+                                     Foreground="{Binding AccentBrush}" />
+                      </StackPanel>
+                    </Border>
+                  </Button>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+        </Border>
+
+        <Border Grid.Column="1" Classes="card" Padding="0">
+          <StackPanel>
+            <StackPanel Margin="18,16,18,10" Spacing="4">
+              <TextBlock Text="Living Expenses subcategories" Classes="section-title" />
+              <TextBlock Text="{Binding LivingYearlyText, StringFormat='Yearly living costs {0}. Click a colour group to drill in.'}"
+                         Classes="muted"
+                         TextWrapping="Wrap" />
+            </StackPanel>
+
+            <ItemsControl ItemsSource="{Binding LivingSubcategories}" Margin="12,0,12,12">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <UniformGrid Columns="2" />
+                </ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:SubcategoryCardViewModel">
+                  <Button Classes="row-hit" Command="{Binding OpenCommand}" CommandParameter="{Binding Id}" Margin="4">
+                    <Border Background="{Binding FillBrush}" CornerRadius="10" Padding="10,8">
+                      <StackPanel Spacing="2">
+                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                        <TextBlock Text="{Binding YearlyText}" Classes="money" />
+                        <TextBlock Classes="muted">
+                          <Run Text="{Binding ItemCountText}" />
+                          <Run Text=" · " />
+                          <Run Text="{Binding ShareText}" />
+                        </TextBlock>
+                      </StackPanel>
+                    </Border>
+                  </Button>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+        </Border>
+      </Grid>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

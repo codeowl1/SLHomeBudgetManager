@@ -1,0 +1,53 @@
+<Project>
+  <PropertyGroup>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+  </PropertyGroup>
+
+  <!--
+    Derive 0.1.<git-commit-count> on every build.
+    An explicit -p:Version=... from CI is a global MSBuild property and is preserved.
+    If .git is absent or git fails, fall back to 0.1.0.
+  -->
+  <Target Name="SetAutomaticGitVersion"
+          BeforeTargets="GetAssemblyVersion;GenerateAssemblyInfo;InitializeSourceControlInformation;CoreCompile">
+    <PropertyGroup>
+      <_GitCommitCount>0</_GitCommitCount>
+      <_GitShortSha>unknown</_GitShortSha>
+      <_ComputedVersion>0.1.0</_ComputedVersion>
+    </PropertyGroup>
+
+    <Exec Command="git rev-list --count HEAD"
+          WorkingDirectory="$(MSBuildThisFileDirectory)"
+          ConsoleToMSBuild="true"
+          IgnoreExitCode="true"
+          EchoOff="true"
+          StandardOutputImportance="Low"
+          StandardErrorImportance="Low">
+      <Output TaskParameter="ConsoleOutput" PropertyName="_GitCommitCountRaw" />
+      <Output TaskParameter="ExitCode" PropertyName="_GitCountExitCode" />
+    </Exec>
+
+    <Exec Command="git rev-parse --short HEAD"
+          WorkingDirectory="$(MSBuildThisFileDirectory)"
+          ConsoleToMSBuild="true"
+          IgnoreExitCode="true"
+          EchoOff="true"
+          StandardOutputImportance="Low"
+          StandardErrorImportance="Low">
+      <Output TaskParameter="ConsoleOutput" PropertyName="_GitShortShaRaw" />
+      <Output TaskParameter="ExitCode" PropertyName="_GitShaExitCode" />
+    </Exec>
+
+    <PropertyGroup>
+      <_GitCommitCount Condition="'$(_GitCountExitCode)' == '0' AND '$(_GitCommitCountRaw)' != ''">$(_GitCommitCountRaw.Trim())</_GitCommitCount>
+      <_GitShortSha Condition="'$(_GitShaExitCode)' == '0' AND '$(_GitShortShaRaw)' != ''">$(_GitShortShaRaw.Trim())</_GitShortSha>
+      <_ComputedVersion Condition="'$(_GitCountExitCode)' == '0' AND '$(_GitCommitCount)' != '' AND '$(_GitCommitCount)' != '0'">0.1.$(_GitCommitCount)</_ComputedVersion>
+      <Version Condition="'$(Version)' == '' OR '$(Version)' == '1.0.0' OR '$(Version)' == '0.1.0'">$(_ComputedVersion)</Version>
+      <AssemblyVersion>$(Version).0</AssemblyVersion>
+      <FileVersion>$(Version).0</FileVersion>
+      <InformationalVersion>$(Version)+$(_GitShortSha)</InformationalVersion>
+    </PropertyGroup>
+
+    <Message Importance="High" Text="SLHomeBudgetManager version $(Version) ($(InformationalVersion))" />
+  </Target>
+</Project>

@@ -1,0 +1,70 @@
+namespace SLHomeBudgetManager.Updates;
+
+internal static class UpdateCheckVerifier
+{
+    public static int Run()
+    {
+        var failures = 0;
+        failures += Expect(VersionParser.TryParse("v0.1.9", out var v019) && v019 == new Version(0, 1, 9), "parse v0.1.9");
+        failures += Expect(VersionParser.TryParse("0.1.10", out var v0110) && v0110 == new Version(0, 1, 10), "parse 0.1.10");
+        failures += Expect(VersionParser.TryParse("v0.1.10+abc1234", out var v0110Meta) && v0110Meta == new Version(0, 1, 10), "parse informational suffix");
+        failures += Expect(VersionParser.IsNewer(v0110, v019), "0.1.10 > 0.1.9");
+        failures += Expect(!VersionParser.IsNewer(v019, v0110), "0.1.9 is not newer than 0.1.10");
+        failures += Expect(!VersionParser.IsNewer(v019, v019), "equal versions are not newer");
+        failures += Expect(!VersionParser.TryParse("not-a-version", out _), "reject invalid version");
+
+        const string json = """
+            {
+              "tag_name": "v0.1.10",
+              "name": "SL Home Budget Manager 0.1.10",
+              "html_url": "https://github.com/codeowl1/SLHomeBudgetManager/releases/tag/v0.1.10",
+              "assets": [
+                {
+                  "name": "SLHomeBudgetManager-Setup-0.1.10-win-x64.exe",
+                  "browser_download_url": "https://github.com/codeowl1/SLHomeBudgetManager/releases/download/v0.1.10/SLHomeBudgetManager-Setup-0.1.10-win-x64.exe"
+                }
+              ]
+            }
+            """;
+
+        var release = UpdateChecker.ParseReleaseJson(json);
+        failures += Expect(release is not null, "deserialize release");
+        failures += Expect(release?.TagName == "v0.1.10", "tag_name");
+        failures += Expect(release?.Name == "SL Home Budget Manager 0.1.10", "name");
+        failures += Expect(release?.HtmlUrl == "https://github.com/codeowl1/SLHomeBudgetManager/releases/tag/v0.1.10", "html_url");
+        failures += Expect(release?.Assets is { Length: 1 }, "assets length");
+        failures += Expect(release?.Assets?[0].Name == "SLHomeBudgetManager-Setup-0.1.10-win-x64.exe", "asset name");
+
+        var newer = UpdateChecker.Evaluate(release, new Version(0, 1, 9));
+        failures += Expect(newer.Status == UpdateCheckStatus.UpdateAvailable, "newer release is detected");
+        failures += Expect(newer.LatestDisplay == "v0.1.10", "latest display");
+
+        var current = UpdateChecker.Evaluate(release, new Version(0, 1, 10));
+        failures += Expect(current.Status == UpdateCheckStatus.UpToDate, "matching release is up to date");
+
+        var olderRemote = UpdateChecker.ParseReleaseJson("""{"tag_name":"v0.1.9","name":"old","html_url":"https://example.invalid","assets":[]}""");
+        var upToDate = UpdateChecker.Evaluate(olderRemote, new Version(0, 1, 10));
+        failures += Expect(upToDate.Status == UpdateCheckStatus.UpToDate, "older remote release is not an update");
+
+        if (failures == 0)
+        {
+            Console.WriteLine("Update checker verification passed.");
+            return 0;
+        }
+
+        Console.Error.WriteLine(failures + " update checker verification check(s) failed.");
+        return 1;
+    }
+
+    private static int Expect(bool condition, string name)
+    {
+        if (condition)
+        {
+            Console.WriteLine("PASS " + name);
+            return 0;
+        }
+
+        Console.Error.WriteLine("FAIL " + name);
+        return 1;
+    }
+}

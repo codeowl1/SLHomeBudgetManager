@@ -1,0 +1,48 @@
+using Avalonia;
+using Avalonia.Controls.ApplicationLifetimes;
+using Avalonia.Markup.Xaml;
+using SLHomeBudgetManager.Data;
+using SLHomeBudgetManager.ViewModels;
+using SLHomeBudgetManager.Views;
+
+namespace SLHomeBudgetManager;
+
+public partial class App : Application
+{
+    public string? InitialPageId { get; set; }
+
+    public override void Initialize()
+    {
+        AvaloniaXamlLoader.Load(this);
+    }
+
+    public override void OnFrameworkInitializationCompleted()
+    {
+        if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
+        {
+            desktop.MainWindow = CreateMainWindow(InitialPageId);
+        }
+        else if (ApplicationLifetime is ISingleViewApplicationLifetime singleView)
+        {
+            singleView.MainView = CreateShell(InitialPageId);
+        }
+
+        base.OnFrameworkInitializationCompleted();
+    }
+
+    public static MainWindow CreateMainWindow(string? initialPageId, bool checkForUpdatesOnStartup = true)
+    {
+        var vm = new MainWindowViewModel(SampleBudget.Create(), checkForUpdatesOnStartup);
+        if (!string.IsNullOrWhiteSpace(initialPageId))
+        {
+            vm.ShowPage(initialPageId);
+        }
+
+        return new MainWindow
+        {
+            DataContext = vm
+        };
+    }
+
+    public static MainWindow CreateShell(string? initialPageId) => CreateMainWindow(initialPageId);
+}

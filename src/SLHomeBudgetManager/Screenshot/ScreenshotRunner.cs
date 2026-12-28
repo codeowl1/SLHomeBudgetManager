@@ -77,6 +77,21 @@ internal static class ScreenshotRunner
         Capture(outputDir, "dashboard", "sidebar-update-available.png", 1440, 980, ShowPreviewUpdate);
         Capture(outputDir, "dashboard", "sidebar-update-available-min.png", 1180, 760, ShowPreviewUpdate);
         CaptureSidebarUpdateHover(outputDir, "sidebar_update_hover.png", 1440, 980);
+        Capture(outputDir, "dashboard", "sidebar-update-checking.png", 1440, 980, window =>
+        {
+            if (window.DataContext is MainWindowViewModel vm)
+            {
+                vm.ShowPreviewChecking();
+            }
+        });
+        Capture(outputDir, "dashboard", "sidebar-update-downloading.png", 1440, 980, window =>
+        {
+            ShowPreviewUpdate(window);
+            if (window.DataContext is MainWindowViewModel vm)
+            {
+                vm.ShowPreviewDownloading();
+            }
+        });
         Capture(outputDir, "dashboard", "release-notes-modal.png", 1440, 980, window =>
         {
             ShowPreviewUpdate(window);

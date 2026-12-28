@@ -5,19 +5,11 @@
              x:DataType="vm:DashboardViewModel">
   <ScrollViewer>
     <StackPanel Margin="24,16,24,18" Spacing="12">
-      <Grid ColumnDefinitions="*,Auto">
-        <StackPanel Spacing="4">
-          <TextBlock Text="BUDGET SUMMARY" Classes="eyebrow" />
-          <TextBlock Text="{Binding Title}" Classes="page-title" />
-          <TextBlock Text="{Binding SurplusNote}" Classes="muted" TextWrapping="Wrap" />
-        </StackPanel>
-        <Button Grid.Column="1"
-                Classes="ghost"
-                Content="View income sources"
-                VerticalAlignment="Center"
-                Command="{Binding OpenIncomeCommand}"
-                CommandParameter="income" />
-      </Grid>
+      <StackPanel Spacing="4">
+        <TextBlock Text="BUDGET SUMMARY" Classes="eyebrow" />
+        <TextBlock Text="{Binding Title}" Classes="page-title" />
+        <TextBlock Text="{Binding SurplusNote}" Classes="muted" TextWrapping="Wrap" />
+      </StackPanel>
 
       <Grid ColumnDefinitions="*,*,*" ColumnSpacing="14">
         <Border Classes="card" Background="{Binding Income.SoftFillBrush}" BorderBrush="{Binding Income.AccentBrush}">

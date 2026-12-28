@@ -85,9 +85,12 @@
           <Grid ColumnDefinitions="*,Auto">
             <StackPanel Spacing="2">
               <TextBlock Text="HOUSEHOLD BUDGET" Classes="eyebrow" />
-              <TextBlock Text="{Binding SelectedPeriodLabel, StringFormat='{}{0} view'}" FontSize="14" Foreground="#5C6B73" />
+              <TextBlock Text="{Binding HeaderSubtitle}" FontSize="14" Foreground="#5C6B73" />
             </StackPanel>
-            <ItemsControl Grid.Column="1" ItemsSource="{Binding PeriodOptions}" VerticalAlignment="Center">
+            <ItemsControl Grid.Column="1"
+                          ItemsSource="{Binding PeriodOptions}"
+                          VerticalAlignment="Center"
+                          IsVisible="{Binding IsPeriodSwitcherVisible}">
               <ItemsControl.ItemsPanel>
                 <ItemsPanelTemplate>
                   <StackPanel Orientation="Horizontal" Spacing="8" />

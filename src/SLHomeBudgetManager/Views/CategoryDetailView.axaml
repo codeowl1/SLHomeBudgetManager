@@ -60,6 +60,78 @@
       </Grid>
     </Border>
 
+    <Border DockPanel.Dock="Top" Classes="editor" IsVisible="{Binding Editor.IsOpen}">
+      <StackPanel Spacing="12">
+        <TextBlock Text="{Binding Editor.Title}" Classes="section-title" />
+        <Grid ColumnDefinitions="2*,*,Auto,Auto" ColumnSpacing="12">
+          <StackPanel Spacing="4">
+            <TextBlock Text="Item name" Classes="muted" />
+            <TextBox Classes="search" Text="{Binding Editor.Name}" Watermark="Item name" MinWidth="0" />
+          </StackPanel>
+          <StackPanel Grid.Column="1" Spacing="4">
+            <TextBlock Text="Amount" Classes="muted" />
+            <TextBox Classes="search" Text="{Binding Editor.AmountText}" Watermark="0.00" MinWidth="0" />
+          </StackPanel>
+          <StackPanel Grid.Column="2" Spacing="4">
+            <TextBlock Text="Input period" Classes="muted" />
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <Button Classes="period" Classes.selected="{Binding Editor.HighlightWeekly}" Content="Weekly" Command="{Binding Editor.SelectPeriodCommand}" CommandParameter="Weekly" />
+              <Button Classes="period" Classes.selected="{Binding Editor.HighlightFortnightly}" Content="Fortnightly" Command="{Binding Editor.SelectPeriodCommand}" CommandParameter="Fortnightly" />
+              <Button Classes="period" Classes.selected="{Binding Editor.HighlightMonthly}" Content="Monthly" Command="{Binding Editor.SelectPeriodCommand}" CommandParameter="Monthly" />
+              <Button Classes="period" Classes.selected="{Binding Editor.HighlightYearly}" Content="Yearly" Command="{Binding Editor.SelectPeriodCommand}" CommandParameter="Yearly" />
+            </StackPanel>
+          </StackPanel>
+          <StackPanel Grid.Column="3" Spacing="4" IsVisible="{Binding Editor.ShowSubcategoryPicker}">
+            <TextBlock Text="Subcategory" Classes="muted" />
+            <ComboBox Classes="editor"
+                      ItemsSource="{Binding Editor.Subcategories}"
+                      SelectedItem="{Binding Editor.SelectedSubcategory}">
+              <ComboBox.ItemTemplate>
+                <DataTemplate x:DataType="vm:SubcategoryOptionViewModel">
+                  <TextBlock Text="{Binding Name}" />
+                </DataTemplate>
+              </ComboBox.ItemTemplate>
+            </ComboBox>
+          </StackPanel>
+        </Grid>
+        <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+          <StackPanel Orientation="Horizontal" Spacing="18" VerticalAlignment="Center">
+            <StackPanel>
+              <TextBlock Text="Weekly" Classes="muted" />
+              <TextBlock Text="{Binding Editor.PreviewWeekly}" Classes="money" />
+            </StackPanel>
+            <StackPanel>
+              <TextBlock Text="Monthly" Classes="muted" />
+              <TextBlock Text="{Binding Editor.PreviewMonthly}" Classes="money" />
+            </StackPanel>
+            <StackPanel>
+              <TextBlock Text="Yearly" Classes="muted" />
+              <TextBlock Text="{Binding Editor.PreviewYearly}" Classes="money" />
+            </StackPanel>
+            <TextBlock Text="{Binding Editor.ValidationMessage}"
+                       IsVisible="{Binding Editor.HasValidationMessage}"
+                       Foreground="#C23B3B"
+                       VerticalAlignment="Center" />
+          </StackPanel>
+          <Button Grid.Column="1" Classes="ghost" Content="Cancel" Command="{Binding Editor.CancelCommand}" VerticalAlignment="Center" />
+          <Button Grid.Column="2" Classes="primary" Content="Save" Command="{Binding Editor.SaveCommand}" VerticalAlignment="Center" />
+        </Grid>
+      </StackPanel>
+    </Border>
+
+    <Border DockPanel.Dock="Top"
+            IsVisible="{Binding IsDeleteConfirmVisible}"
+            Background="#FDECEC"
+            BorderBrush="#E4DDD0"
+            BorderThickness="0,0,0,1"
+            Padding="28,10">
+      <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+        <TextBlock Text="{Binding DeleteConfirmText}" VerticalAlignment="Center" FontWeight="SemiBold" Foreground="#1C2830" />
+        <Button Grid.Column="1" Classes="ghost" Content="Cancel" Command="{Binding CancelDeleteCommand}" />
+        <Button Grid.Column="2" Classes="danger" Content="Delete" Command="{Binding ConfirmDeleteCommand}" />
+      </Grid>
+    </Border>
+
     <Border DockPanel.Dock="Bottom" Background="#FFFCF8" BorderBrush="#E4DDD0" BorderThickness="0,1,0,0" Padding="28,10">
       <TextBlock Text="{Binding StatusMessage}" Classes="muted" TextWrapping="Wrap" />
     </Border>
@@ -68,11 +140,12 @@
       <StackPanel Margin="28,18,28,24" Spacing="14">
         <Border Classes="card" Padding="0" IsVisible="{Binding HasSubcategories}">
           <StackPanel>
-            <Grid ColumnDefinitions="2.4*,*,*,*" Margin="18,14,18,8">
+            <Grid ColumnDefinitions="2.2*,*,*,*,Auto" Margin="18,14,18,8">
               <TextBlock Text="{Binding NameColumnHeader}" Classes="muted" FontWeight="SemiBold" />
               <TextBlock Grid.Column="1" Text="Weekly" Classes="muted" FontWeight="SemiBold" HorizontalAlignment="Right" />
               <TextBlock Grid.Column="2" Text="Monthly" Classes="muted" FontWeight="SemiBold" HorizontalAlignment="Right" />
               <TextBlock Grid.Column="3" Text="Yearly" Classes="muted" FontWeight="SemiBold" HorizontalAlignment="Right" />
+              <TextBlock Grid.Column="4" Text="" Width="132" />
             </Grid>
 
             <ItemsControl ItemsSource="{Binding VisibleSections}">
@@ -80,7 +153,7 @@
                 <DataTemplate x:DataType="vm:SubcategorySectionViewModel">
                   <StackPanel>
                     <Border Background="{Binding FillBrush}" Padding="18,10">
-                      <Grid ColumnDefinitions="2.4*,*,*,*">
+                      <Grid ColumnDefinitions="2.2*,*,*,*,Auto">
                         <StackPanel>
                           <TextBlock Text="{Binding Name}" FontWeight="SemiBold" />
                           <TextBlock Text="{Binding ItemCountText}" Classes="muted" />
@@ -88,19 +161,24 @@
                         <TextBlock Grid.Column="1" Text="{Binding WeeklyText}" Classes="money" HorizontalAlignment="Right" VerticalAlignment="Center" />
                         <TextBlock Grid.Column="2" Text="{Binding MonthlyText}" Classes="money" HorizontalAlignment="Right" VerticalAlignment="Center" />
                         <TextBlock Grid.Column="3" Text="{Binding YearlyText}" Classes="money" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                        <Border Grid.Column="4" Width="132" />
                       </Grid>
                     </Border>
                     <ItemsControl ItemsSource="{Binding Lines}">
                       <ItemsControl.ItemTemplate>
                         <DataTemplate x:DataType="vm:BudgetLineViewModel">
                           <Border Padding="18,8" BorderBrush="#EFEAE0" BorderThickness="0,0,0,1">
-                            <Grid ColumnDefinitions="2.4*,*,*,*">
+                            <Grid ColumnDefinitions="2.2*,*,*,*,Auto">
                               <Border Background="{Binding NameFillBrush}" CornerRadius="6" Padding="8,4" HorizontalAlignment="Left">
                                 <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
                               </Border>
                               <TextBlock Grid.Column="1" Text="{Binding WeeklyText}" Classes="money" HorizontalAlignment="Right" VerticalAlignment="Center" />
                               <TextBlock Grid.Column="2" Text="{Binding MonthlyText}" Classes="money" HorizontalAlignment="Right" VerticalAlignment="Center" />
                               <TextBlock Grid.Column="3" Text="{Binding YearlyText}" Classes="money" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                              <StackPanel Grid.Column="4" Orientation="Horizontal" Spacing="2" VerticalAlignment="Center" HorizontalAlignment="Right" Width="132">
+                                <Button Classes="row-action" Content="Edit" Command="{Binding EditCommand}" CommandParameter="{Binding Id}" />
+                                <Button Classes="danger-text" Content="Delete" Command="{Binding RequestDeleteCommand}" CommandParameter="{Binding Id}" />
+                              </StackPanel>
                             </Grid>
                           </Border>
                         </DataTemplate>
@@ -115,32 +193,38 @@
 
         <Border Classes="card" Padding="0" IsVisible="{Binding IsFlatList}">
           <StackPanel>
-            <Grid ColumnDefinitions="2.4*,*,*,*" Margin="18,14,18,8">
+            <Grid ColumnDefinitions="2.2*,*,*,*,Auto" Margin="18,14,18,8">
               <TextBlock Text="{Binding NameColumnHeader}" Classes="muted" FontWeight="SemiBold" />
               <TextBlock Grid.Column="1" Text="Weekly" Classes="muted" FontWeight="SemiBold" HorizontalAlignment="Right" />
               <TextBlock Grid.Column="2" Text="Monthly" Classes="muted" FontWeight="SemiBold" HorizontalAlignment="Right" />
               <TextBlock Grid.Column="3" Text="Yearly" Classes="muted" FontWeight="SemiBold" HorizontalAlignment="Right" />
+              <TextBlock Grid.Column="4" Text="" Width="132" />
             </Grid>
             <ItemsControl ItemsSource="{Binding VisibleLines}">
               <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="vm:BudgetLineViewModel">
                   <Border Padding="18,10" BorderBrush="#EFEAE0" BorderThickness="0,1,0,0">
-                    <Grid ColumnDefinitions="2.4*,*,*,*">
+                    <Grid ColumnDefinitions="2.2*,*,*,*,Auto">
                       <TextBlock Text="{Binding Name}" VerticalAlignment="Center" FontWeight="SemiBold" />
                       <TextBlock Grid.Column="1" Text="{Binding WeeklyText}" Classes="money" HorizontalAlignment="Right" VerticalAlignment="Center" />
                       <TextBlock Grid.Column="2" Text="{Binding MonthlyText}" Classes="money" HorizontalAlignment="Right" VerticalAlignment="Center" />
                       <TextBlock Grid.Column="3" Text="{Binding YearlyText}" Classes="money" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                      <StackPanel Grid.Column="4" Orientation="Horizontal" Spacing="2" VerticalAlignment="Center" HorizontalAlignment="Right" Width="132">
+                        <Button Classes="row-action" Content="Edit" Command="{Binding EditCommand}" CommandParameter="{Binding Id}" />
+                        <Button Classes="danger-text" Content="Delete" Command="{Binding RequestDeleteCommand}" CommandParameter="{Binding Id}" />
+                      </StackPanel>
                     </Grid>
                   </Border>
                 </DataTemplate>
               </ItemsControl.ItemTemplate>
             </ItemsControl>
             <Border Background="{Binding SoftFillBrush}" Padding="18,12" CornerRadius="0,0,14,14">
-              <Grid ColumnDefinitions="2.4*,*,*,*">
+              <Grid ColumnDefinitions="2.2*,*,*,*,Auto">
                 <TextBlock Text="Subtotal" FontWeight="SemiBold" />
                 <TextBlock Grid.Column="1" Text="{Binding SubtotalWeeklyText}" Classes="money" HorizontalAlignment="Right" />
                 <TextBlock Grid.Column="2" Text="{Binding SubtotalMonthlyText}" Classes="money" HorizontalAlignment="Right" />
                 <TextBlock Grid.Column="3" Text="{Binding SubtotalYearlyText}" Classes="money" HorizontalAlignment="Right" />
+                <Border Grid.Column="4" Width="132" />
               </Grid>
             </Border>
           </StackPanel>

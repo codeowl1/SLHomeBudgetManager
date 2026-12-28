@@ -2,14 +2,16 @@ namespace SLHomeBudgetManager.Models;
 
 public sealed class BudgetSubcategory
 {
+    private readonly List<BudgetItem> _items;
+
     public BudgetSubcategory(string id, string name, string fillHex, string accentHex, IReadOnlyList<BudgetItem> items)
     {
         Id = id;
         Name = name;
         FillHex = fillHex;
         AccentHex = accentHex;
-        Items = items;
-        YearlyAmount = SumYearly(items);
+        _items = [.. items];
+        YearlyAmount = SumYearly(_items);
     }
 
     public string Id { get; }
@@ -20,15 +22,62 @@ public sealed class BudgetSubcategory
 
     public string AccentHex { get; }
 
-    public IReadOnlyList<BudgetItem> Items { get; }
+    public IReadOnlyList<BudgetItem> Items => _items;
 
-    public decimal YearlyAmount { get; }
+    public decimal YearlyAmount { get; private set; }
 
     public decimal WeeklyAmount => MoneyMath.WeeklyFromYearly(YearlyAmount);
 
     public decimal MonthlyAmount => MoneyMath.MonthlyFromYearly(YearlyAmount);
 
-    public int ItemCount => Items.Count;
+    public int ItemCount => _items.Count;
+
+    public BudgetItem? FindItem(string itemId)
+    {
+        for (var i = 0; i < _items.Count; i++)
+        {
+            if (string.Equals(_items[i].Id, itemId, StringComparison.Ordinal))
+            {
+                return _items[i];
+            }
+        }
+
+        return null;
+    }
+
+    public void AddItem(BudgetItem item)
+    {
+        _items.Add(item);
+        Recalculate();
+    }
+
+    public bool RemoveItem(string itemId)
+    {
+        for (var i = 0; i < _items.Count; i++)
+        {
+            if (string.Equals(_items[i].Id, itemId, StringComparison.Ordinal))
+            {
+                _items.RemoveAt(i);
+                Recalculate();
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    public void ReplaceItems(IReadOnlyList<BudgetItem> items)
+    {
+        _items.Clear();
+        for (var i = 0; i < items.Count; i++)
+        {
+            _items.Add(items[i]);
+        }
+
+        Recalculate();
+    }
+
+    public void Recalculate() => YearlyAmount = SumYearly(_items);
 
     private static decimal SumYearly(IReadOnlyList<BudgetItem> items)
     {

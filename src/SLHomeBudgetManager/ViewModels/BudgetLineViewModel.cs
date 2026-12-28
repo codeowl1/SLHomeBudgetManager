@@ -1,3 +1,4 @@
+using System.Windows.Input;
 using Avalonia.Media;
 using SLHomeBudgetManager.Models;
 
@@ -5,8 +6,17 @@ namespace SLHomeBudgetManager.ViewModels;
 
 public sealed class BudgetLineViewModel : ViewModelBase
 {
-    public BudgetLineViewModel(BudgetItem item, string? fillHex = null)
+    private bool _isPendingDelete;
+
+    public BudgetLineViewModel(
+        BudgetItem item,
+        ICommand editCommand,
+        ICommand requestDeleteCommand,
+        string? fillHex = null,
+        string? subcategoryId = null)
     {
+        Id = item.Id;
+        SubcategoryId = subcategoryId;
         Name = item.Name;
         WeeklyAmount = item.WeeklyAmount;
         MonthlyAmount = item.MonthlyAmount;
@@ -16,7 +26,13 @@ public sealed class BudgetLineViewModel : ViewModelBase
         YearlyText = MoneyMath.Format(item.YearlyAmount);
         NameFillBrush = fillHex is null ? Brushes.Transparent : Brush.Parse(fillHex);
         IsZero = item.YearlyAmount == 0m;
+        EditCommand = editCommand;
+        RequestDeleteCommand = requestDeleteCommand;
     }
+
+    public string Id { get; }
+
+    public string? SubcategoryId { get; }
 
     public string Name { get; }
 
@@ -35,4 +51,14 @@ public sealed class BudgetLineViewModel : ViewModelBase
     public IBrush NameFillBrush { get; }
 
     public bool IsZero { get; }
+
+    public ICommand EditCommand { get; }
+
+    public ICommand RequestDeleteCommand { get; }
+
+    public bool IsPendingDelete
+    {
+        get => _isPendingDelete;
+        set => SetProperty(ref _isPendingDelete, value);
+    }
 }

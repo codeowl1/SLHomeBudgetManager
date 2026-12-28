@@ -1,5 +1,6 @@
 using System;
 using Avalonia;
+using SLHomeBudgetManager.Data;
 using SLHomeBudgetManager.Screenshot;
 using SLHomeBudgetManager.Updates;
 
@@ -18,6 +19,11 @@ internal static class Program
         if (HasFlag(args, "--verify-updates"))
         {
             return UpdateCheckVerifier.Run();
+        }
+
+        if (HasFlag(args, "--verify-crud"))
+        {
+            return CrudVerifier.Run();
         }
 
         BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);

@@ -155,6 +155,61 @@
     <Setter Property="Background" Value="#F7F3EB" />
   </Style>
 
+  <Style Selector="Button.row-action">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="Padding" Value="8,4" />
+    <Setter Property="CornerRadius" Value="8" />
+    <Setter Property="Foreground" Value="#3D4C54" />
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="Cursor" Value="Hand" />
+  </Style>
+
+  <Style Selector="Button.row-action:pointerover /template/ ContentPresenter">
+    <Setter Property="Background" Value="#EFEAE0" />
+  </Style>
+
+  <Style Selector="Button.danger">
+    <Setter Property="Background" Value="#C23B3B" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="Padding" Value="12,7" />
+    <Setter Property="CornerRadius" Value="10" />
+    <Setter Property="Foreground" Value="#FFFFFF" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="Cursor" Value="Hand" />
+  </Style>
+
+  <Style Selector="Button.danger-text">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="Padding" Value="8,4" />
+    <Setter Property="CornerRadius" Value="8" />
+    <Setter Property="Foreground" Value="#C23B3B" />
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="Cursor" Value="Hand" />
+  </Style>
+
+  <Style Selector="Button.danger-text:pointerover /template/ ContentPresenter">
+    <Setter Property="Background" Value="#FDECEC" />
+  </Style>
+
+  <Style Selector="Border.editor">
+    <Setter Property="Background" Value="#FFFCF8" />
+    <Setter Property="BorderBrush" Value="#E4DDD0" />
+    <Setter Property="BorderThickness" Value="0,0,0,1" />
+    <Setter Property="Padding" Value="28,14" />
+  </Style>
+
+  <Style Selector="ComboBox.editor">
+    <Setter Property="Background" Value="#FFFCF8" />
+    <Setter Property="BorderBrush" Value="#E4DDD0" />
+    <Setter Property="CornerRadius" Value="10" />
+    <Setter Property="Padding" Value="10,6" />
+    <Setter Property="MinWidth" Value="220" />
+  </Style>
+
   <Style Selector="TextBox.search">
     <Setter Property="Background" Value="#FFFCF8" />
     <Setter Property="BorderBrush" Value="#E4DDD0" />

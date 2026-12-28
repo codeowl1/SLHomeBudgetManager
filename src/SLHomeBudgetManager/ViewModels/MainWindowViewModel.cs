@@ -12,10 +12,12 @@ public sealed class MainWindowViewModel : ViewModelBase
     public const string DashboardPageId = "dashboard";
 
     private readonly BudgetSnapshot _snapshot;
+    private readonly BudgetStore? _store;
     private ViewModelBase _currentPage = null!;
     private string _currentPageId = DashboardPageId;
     private BudgetPeriod _selectedPeriod = BudgetPeriod.Weekly;
     private string _selectedPeriodLabel = "Weekly";
+    private string _headerSubtitle = "Weekly view";
     private string _headlineIncome = string.Empty;
     private string _headlineOutgoing = string.Empty;
     private string _headlineRemaining = string.Empty;
@@ -29,18 +31,24 @@ public sealed class MainWindowViewModel : ViewModelBase
     private bool _isCheckingForUpdates;
 
     public MainWindowViewModel()
-        : this(SampleBudget.Create(), checkForUpdatesOnStartup: true)
+        : this(LoadDefaultSnapshot(out var store), store, checkForUpdatesOnStartup: true)
     {
     }
 
     public MainWindowViewModel(BudgetSnapshot snapshot)
-        : this(snapshot, checkForUpdatesOnStartup: true)
+        : this(snapshot, store: null, checkForUpdatesOnStartup: true)
     {
     }
 
     public MainWindowViewModel(BudgetSnapshot snapshot, bool checkForUpdatesOnStartup)
+        : this(snapshot, store: null, checkForUpdatesOnStartup)
+    {
+    }
+
+    public MainWindowViewModel(BudgetSnapshot snapshot, BudgetStore? store, bool checkForUpdatesOnStartup)
     {
         _snapshot = snapshot;
+        _store = store;
         NavigateCommand = new RelayCommand(Navigate);
         OpenCategoryCommand = new RelayCommand(OpenCategory);
         OpenSubcategoryCommand = new RelayCommand(OpenSubcategory);
@@ -128,6 +136,12 @@ public sealed class MainWindowViewModel : ViewModelBase
         private set => SetProperty(ref _selectedPeriodLabel, value);
     }
 
+    public string HeaderSubtitle
+    {
+        get => _headerSubtitle;
+        private set => SetProperty(ref _headerSubtitle, value);
+    }
+
     public string HeadlineIncome
     {
         get => _headlineIncome;
@@ -149,8 +163,17 @@ public sealed class MainWindowViewModel : ViewModelBase
     public bool IsDashboardVisible
     {
         get => _isDashboardVisible;
-        private set => SetProperty(ref _isDashboardVisible, value);
+        private set
+        {
+            if (SetProperty(ref _isDashboardVisible, value))
+            {
+                OnPropertyChanged(nameof(IsPeriodSwitcherVisible));
+                UpdateHeaderSubtitle();
+            }
+        }
     }
+
+    public bool IsPeriodSwitcherVisible => IsDashboardVisible;
 
     public bool IsCategoryVisible
     {
@@ -217,12 +240,28 @@ public sealed class MainWindowViewModel : ViewModelBase
             return;
         }
 
-        CategoryPage = new CategoryDetailViewModel(category, ShowDashboard, focusSubcategoryId);
+        CategoryPage = new CategoryDetailViewModel(category, ShowDashboard, OnBudgetChanged, focusSubcategoryId);
         CurrentPage = CategoryPage;
         CurrentPageId = pageId;
         IsDashboardVisible = false;
         IsCategoryVisible = true;
         UpdateNavSelection();
+        UpdateHeaderSubtitle();
+    }
+
+    private static BudgetSnapshot LoadDefaultSnapshot(out BudgetStore store)
+    {
+        store = BudgetStore.CreateDefault();
+        return store.LoadOrSeed();
+    }
+
+    private void OnBudgetChanged()
+    {
+        _snapshot.Recalculate();
+        Dashboard.Refresh();
+        ApplyPeriodSelection();
+        _store?.Save(_snapshot);
+        CategoryPage?.Refresh();
     }
 
     private async Task CheckForUpdatesAsync(bool manual)
@@ -336,6 +375,7 @@ public sealed class MainWindowViewModel : ViewModelBase
         IsDashboardVisible = true;
         IsCategoryVisible = false;
         UpdateNavSelection();
+        UpdateHeaderSubtitle();
     }
 
     private void ApplyPeriodSelection()
@@ -350,6 +390,19 @@ public sealed class MainWindowViewModel : ViewModelBase
         {
             PeriodOptions[i].IsSelected = PeriodOptions[i].Period == SelectedPeriod;
         }
+
+        UpdateHeaderSubtitle();
+    }
+
+    private void UpdateHeaderSubtitle()
+    {
+        if (IsDashboardVisible)
+        {
+            HeaderSubtitle = SelectedPeriodLabel + " view";
+            return;
+        }
+
+        HeaderSubtitle = CategoryPage?.Title ?? "Category detail";
     }
 
     private void UpdateNavSelection()

@@ -28,6 +28,7 @@ internal static class ScreenshotRunner
             .SetupWithoutStarting();
 
         Capture(outputDir, "dashboard", "dashboard.png", 1440, 980, ShowPreviewUpdate);
+        Capture(outputDir, "dashboard", "dashboard_source_header_border.png", 1440, 980);
         Capture(outputDir, "living-expenses", "living-expenses-detail.png", 1440, 1280);
         Capture(outputDir, "debt", "debt-detail.png", 1440, 900);
         Capture(outputDir, "income", "income-detail.png", 1440, 900);

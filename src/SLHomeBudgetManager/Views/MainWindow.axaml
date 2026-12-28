@@ -12,9 +12,9 @@
         WindowStartupLocation="CenterScreen">
   <Grid>
     <Grid ColumnDefinitions="248,*">
-      <Border Grid.Column="0" Background="{StaticResource SidebarBrush}" Padding="18,22">
+      <Border Grid.Column="0" Background="{StaticResource SidebarBrush}" Padding="16,16">
         <DockPanel>
-          <StackPanel DockPanel.Dock="Top" Spacing="4" Margin="6,0,6,22">
+          <StackPanel DockPanel.Dock="Top" Spacing="4" Margin="6,0,6,14">
             <StackPanel Orientation="Horizontal" Spacing="10">
               <Image Source="avares://SLHomeBudgetManager/Assets/app-icon.png"
                      Width="28"
@@ -29,12 +29,12 @@
             <TextBlock Text="{Binding HouseholdLabel}" FontSize="12" Foreground="#9AADB8" Margin="38,0,0,0" />
           </StackPanel>
 
-          <StackPanel DockPanel.Dock="Bottom" Spacing="10" Margin="0,16,0,0">
+          <StackPanel DockPanel.Dock="Bottom" Spacing="8" Margin="0,10,0,0">
             <Border Background="#24343D"
                     CornerRadius="12"
-                    Padding="12"
+                    Padding="10"
                     IsVisible="{Binding IsSampleDataVisible}">
-              <StackPanel Spacing="8">
+              <StackPanel Spacing="6">
                 <TextBlock Text="SAMPLE DATA" Classes="eyebrow" Foreground="#9AADB8" />
                 <TextBlock Text="Explore with sample figures"
                            Foreground="#F7F4EE"
@@ -57,7 +57,36 @@
 
             <Border Background="#24343D"
                     CornerRadius="12"
-                    Padding="12"
+                    Padding="10">
+              <StackPanel Spacing="6">
+                <TextBlock Text="BACKUP" Classes="eyebrow" Foreground="#9AADB8" />
+                <Grid ColumnDefinitions="*,*" ColumnSpacing="6">
+                  <Button Classes="sidebar-check"
+                          Content="Back up data"
+                          Command="{Binding ExportBackupCommand}"
+                          HorizontalAlignment="Stretch" />
+                  <Button Grid.Column="1"
+                          Classes="sidebar-update-ghost"
+                          Content="Load backup"
+                          Command="{Binding LoadBackupCommand}"
+                          HorizontalAlignment="Stretch" />
+                </Grid>
+                <TextBlock Text="{Binding BackupStatusText}"
+                           IsVisible="{Binding HasBackupSuccessText}"
+                           Foreground="#9AADB8"
+                           FontSize="12"
+                           TextWrapping="Wrap" />
+                <TextBlock Text="{Binding BackupStatusText}"
+                           IsVisible="{Binding BackupStatusIsError}"
+                           Foreground="#F0B4A8"
+                           FontSize="12"
+                           TextWrapping="Wrap" />
+              </StackPanel>
+            </Border>
+
+            <Border Background="#24343D"
+                    CornerRadius="12"
+                    Padding="10"
                     BorderThickness="1"
                     BorderBrush="{Binding UpdatePanelBorderBrush}">
               <StackPanel Spacing="6">
@@ -110,22 +139,25 @@
             </Border>
           </StackPanel>
 
-          <ItemsControl ItemsSource="{Binding NavItems}">
-            <ItemsControl.ItemTemplate>
-              <DataTemplate x:DataType="vm:NavItemViewModel">
-                <Button Classes="nav"
-                        Classes.selected="{Binding IsSelected}"
-                        Command="{Binding NavigateCommand}"
-                        CommandParameter="{Binding Id}"
-                        Margin="0,0,0,4">
-                  <StackPanel Orientation="Horizontal" Spacing="10">
-                    <Border Width="8" Height="8" CornerRadius="4" Background="{Binding AccentBrush}" VerticalAlignment="Center" />
-                    <TextBlock Text="{Binding Title}" VerticalAlignment="Center" />
-                  </StackPanel>
-                </Button>
-              </DataTemplate>
-            </ItemsControl.ItemTemplate>
-          </ItemsControl>
+          <ScrollViewer VerticalScrollBarVisibility="Auto"
+                        HorizontalScrollBarVisibility="Disabled">
+            <ItemsControl ItemsSource="{Binding NavItems}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:NavItemViewModel">
+                  <Button Classes="nav"
+                          Classes.selected="{Binding IsSelected}"
+                          Command="{Binding NavigateCommand}"
+                          CommandParameter="{Binding Id}"
+                          Margin="0,0,0,2">
+                    <StackPanel Orientation="Horizontal" Spacing="10">
+                      <Border Width="8" Height="8" CornerRadius="4" Background="{Binding AccentBrush}" VerticalAlignment="Center" />
+                      <TextBlock Text="{Binding Title}" VerticalAlignment="Center" />
+                    </StackPanel>
+                  </Button>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </ScrollViewer>
         </DockPanel>
       </Border>
 
@@ -181,6 +213,46 @@
                   Content="Cancel"
                   Command="{Binding CloseStartFreshCommand}"
                   HorizontalAlignment="Right" />
+        </StackPanel>
+      </Border>
+    </Border>
+
+    <Border IsVisible="{Binding IsRestoreConfirmVisible}"
+            Background="#990E1519"
+            PointerPressed="OnRestoreConfirmBackdropPressed">
+      <Border Width="560"
+              MaxWidth="560"
+              Margin="32"
+              Background="#FFFCF8"
+              BorderBrush="#E4DDD0"
+              BorderThickness="1"
+              CornerRadius="16"
+              Padding="24"
+              HorizontalAlignment="Center"
+              VerticalAlignment="Center"
+              PointerPressed="OnRestoreConfirmModalPressed">
+        <StackPanel Spacing="14">
+          <StackPanel Spacing="4">
+            <TextBlock Text="LOAD BACKUP" Classes="eyebrow" />
+            <TextBlock Text="Replace the current budget"
+                       FontSize="22"
+                       FontWeight="SemiBold"
+                       Foreground="#1C2830"
+                       TextWrapping="Wrap" />
+            <TextBlock Text="{Binding RestoreConfirmMessage}"
+                       Classes="muted"
+                       TextWrapping="Wrap" />
+          </StackPanel>
+          <StackPanel Orientation="Horizontal"
+                      HorizontalAlignment="Right"
+                      Spacing="8">
+            <Button Classes="ghost"
+                    Content="Cancel"
+                    Command="{Binding CancelLoadBackupCommand}" />
+            <Button Classes="primary"
+                    Content="Load Backup"
+                    Command="{Binding ConfirmLoadBackupCommand}" />
+          </StackPanel>
         </StackPanel>
       </Border>
     </Border>

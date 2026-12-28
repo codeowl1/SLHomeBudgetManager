@@ -590,7 +590,7 @@ public sealed class MainWindowViewModel : ViewModelBase
     private void ReplaceActiveSnapshot(BudgetSnapshot restored)
     {
         _snapshot = restored;
-        Dashboard = new DashboardViewModel(_snapshot, OpenCategoryCommand, OpenSubcategoryCommand);
+        Dashboard = new DashboardViewModel(_snapshot, OpenCategoryCommand, OpenSubcategoryCommand, PeriodOptions);
         OnPropertyChanged(nameof(Dashboard));
 
         var pageId = _currentPageId;

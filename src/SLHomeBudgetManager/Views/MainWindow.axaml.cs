@@ -24,6 +24,20 @@ public partial class MainWindow : Window
             return;
         }
 
+        if (vm.IsNewYearVisible)
+        {
+            vm.CloseNewYearCommand.Execute(null);
+            e.Handled = true;
+            return;
+        }
+
+        if (vm.IsDeleteYearVisible)
+        {
+            vm.CloseDeleteYearCommand.Execute(null);
+            e.Handled = true;
+            return;
+        }
+
         if (vm.IsStartFreshVisible)
         {
             vm.CloseStartFreshCommand.Execute(null);
@@ -36,6 +50,34 @@ public partial class MainWindow : Window
             vm.CloseReleaseNotesCommand.Execute(null);
             e.Handled = true;
         }
+    }
+
+    private void OnNewYearBackdropPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (DataContext is MainWindowViewModel vm)
+        {
+            vm.CloseNewYearCommand.Execute(null);
+            e.Handled = true;
+        }
+    }
+
+    private void OnNewYearModalPressed(object? sender, PointerPressedEventArgs e)
+    {
+        e.Handled = true;
+    }
+
+    private void OnDeleteYearBackdropPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (DataContext is MainWindowViewModel vm)
+        {
+            vm.CloseDeleteYearCommand.Execute(null);
+            e.Handled = true;
+        }
+    }
+
+    private void OnDeleteYearModalPressed(object? sender, PointerPressedEventArgs e)
+    {
+        e.Handled = true;
     }
 
     private void OnStartFreshBackdropPressed(object? sender, PointerPressedEventArgs e)

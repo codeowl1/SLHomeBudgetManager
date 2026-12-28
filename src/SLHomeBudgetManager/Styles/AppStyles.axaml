@@ -156,6 +156,63 @@
     <Setter Property="Foreground" Value="#FFFFFF" />
   </Style>
 
+  <Style Selector="Button.year-pill">
+    <Setter Property="Background" Value="#24343D" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="Padding" Value="10,5" />
+    <Setter Property="CornerRadius" Value="12" />
+    <Setter Property="Foreground" Value="#D5DEE4" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="Cursor" Value="Hand" />
+  </Style>
+
+  <Style Selector="Button.year-pill.selected">
+    <Setter Property="Background" Value="#F7F4EE" />
+    <Setter Property="Foreground" Value="#1C2830" />
+  </Style>
+
+  <Style Selector="Button.year-pill.selected /template/ ContentPresenter">
+    <Setter Property="Background" Value="#F7F4EE" />
+    <Setter Property="Foreground" Value="#1C2830" />
+  </Style>
+
+  <Style Selector="Button.series-toggle">
+    <Setter Property="Background" Value="#FFFCF8" />
+    <Setter Property="BorderBrush" Value="#E4DDD0" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="Padding" Value="10,6" />
+    <Setter Property="CornerRadius" Value="14" />
+    <Setter Property="Foreground" Value="#1C2830" />
+    <Setter Property="Cursor" Value="Hand" />
+  </Style>
+
+  <Style Selector="Button.series-toggle.off">
+    <Setter Property="Opacity" Value="0.45" />
+  </Style>
+
+  <Style Selector="Button.choice">
+    <Setter Property="Background" Value="#FFFCF8" />
+    <Setter Property="BorderBrush" Value="#E4DDD0" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="Padding" Value="14,10" />
+    <Setter Property="CornerRadius" Value="10" />
+    <Setter Property="Foreground" Value="#1C2830" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="Cursor" Value="Hand" />
+  </Style>
+
+  <Style Selector="Button.choice.selected">
+    <Setter Property="Background" Value="#1C2830" />
+    <Setter Property="Foreground" Value="#FFFFFF" />
+    <Setter Property="BorderBrush" Value="#1C2830" />
+  </Style>
+
+  <Style Selector="Button.choice.selected /template/ ContentPresenter">
+    <Setter Property="Background" Value="#1C2830" />
+    <Setter Property="Foreground" Value="#FFFFFF" />
+  </Style>
+
   <Style Selector="Button.period.selected:pointerover /template/ ContentPresenter">
     <Setter Property="Background" Value="#2A3A44" />
     <Setter Property="BorderBrush" Value="Transparent" />

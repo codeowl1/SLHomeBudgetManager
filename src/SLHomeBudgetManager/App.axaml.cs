@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 using SLHomeBudgetManager.Data;
+using SLHomeBudgetManager.Models;
 using SLHomeBudgetManager.ViewModels;
 using SLHomeBudgetManager.Views;
 
@@ -30,11 +31,25 @@ public partial class App : Application
         base.OnFrameworkInitializationCompleted();
     }
 
-    public static MainWindow CreateMainWindow(string? initialPageId, bool checkForUpdatesOnStartup = true)
+    public static MainWindow CreateMainWindow(
+        string? initialPageId,
+        bool checkForUpdatesOnStartup = true,
+        bool historyPreview = false)
     {
-        var vm = checkForUpdatesOnStartup
-            ? new MainWindowViewModel()
-            : new MainWindowViewModel(SampleBudget.Create(), store: null, checkForUpdatesOnStartup: false);
+        MainWindowViewModel vm;
+        if (checkForUpdatesOnStartup)
+        {
+            vm = new MainWindowViewModel();
+        }
+        else if (historyPreview)
+        {
+            vm = new MainWindowViewModel(SampleBudget.CreateHistoryPreview(), checkForUpdatesOnStartup: false);
+        }
+        else
+        {
+            vm = new MainWindowViewModel(SampleBudget.Create(), store: null, checkForUpdatesOnStartup: false);
+        }
+
         if (!string.IsNullOrWhiteSpace(initialPageId))
         {
             vm.ShowPage(initialPageId);

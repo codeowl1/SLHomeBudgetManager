@@ -136,10 +136,20 @@ On first launch the app seeds sample figures into:
 
 On Linux that is `$XDG_DATA_HOME` or `~/.local/share/SLHomeBudgetManager/budget.json` via `Environment.SpecialFolder.LocalApplicationData`. Later launches load that file. Add, edit, and delete actions rewrite it with source-generated `System.Text.Json`.
 
+`budget.json` stores multiple yearly snapshots keyed by year, plus `activeYear`. Older single-year files migrate automatically into the current calendar year without dropping items, subcategories, or per-category subcategory toggles. The sidebar year switcher opens any saved year, **+ New Year** clones the current snapshot or starts blank, and an extra year can be deleted while at least one year remains.
+
+The **History** tab draws native Avalonia trend charts for Overview, Categories, Subcategories, and Item scopes, with dollar and percent change year over year and across the full span.
+
 Verify add/edit/delete recalculation and JSON round-trip without launching the UI:
 
 ```bash
 dotnet run --project src/SLHomeBudgetManager/SLHomeBudgetManager.csproj -- --verify-crud
+```
+
+Verify multi-year migration, cloning, trend math, and persistence:
+
+```bash
+dotnet run --project src/SLHomeBudgetManager/SLHomeBudgetManager.csproj -- --verify-history
 ```
 
 ## Headless screenshots

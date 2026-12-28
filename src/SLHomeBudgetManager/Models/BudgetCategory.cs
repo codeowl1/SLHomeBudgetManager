@@ -298,6 +298,32 @@ public sealed class BudgetCategory
         return false;
     }
 
+    public BudgetCategory Clone()
+    {
+        var items = new List<BudgetItem>(_items.Count);
+        for (var i = 0; i < _items.Count; i++)
+        {
+            items.Add(_items[i].Clone());
+        }
+
+        var subcategories = new List<BudgetSubcategory>(_subcategories.Count);
+        for (var i = 0; i < _subcategories.Count; i++)
+        {
+            subcategories.Add(_subcategories[i].Clone());
+        }
+
+        return new BudgetCategory(
+            Id,
+            Name,
+            TitleBarHex,
+            AccentHex,
+            SoftFillHex,
+            IsIncome,
+            items,
+            subcategories,
+            _subcategoriesEnabled);
+    }
+
     public void Recalculate() => YearlyAmount = ComputeYearly();
 
     public void StampSubcategoryAssignments()

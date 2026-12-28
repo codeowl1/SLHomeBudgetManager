@@ -1,0 +1,160 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:SLHomeBudgetManager.ViewModels"
+             xmlns:controls="using:SLHomeBudgetManager.Controls"
+             x:Class="SLHomeBudgetManager.Views.HistoryView"
+             x:DataType="vm:HistoryViewModel">
+  <ScrollViewer>
+    <StackPanel Margin="24,16,24,18" Spacing="12">
+      <Grid ColumnDefinitions="*,Auto">
+        <StackPanel Spacing="4">
+          <TextBlock Text="BUDGET HISTORY" Classes="eyebrow" />
+          <TextBlock Text="Yearly trends" Classes="page-title" />
+          <TextBlock Text="{Binding ChartCaption}" Classes="muted" TextWrapping="Wrap" />
+        </StackPanel>
+      </Grid>
+
+      <Border Classes="card"
+              Padding="22"
+              IsVisible="{Binding ShowSingleYearState}">
+        <StackPanel Spacing="10" MaxWidth="640" HorizontalAlignment="Left">
+          <TextBlock Text="{Binding EmptyStateTitle}" Classes="section-title" TextWrapping="Wrap" />
+          <TextBlock Text="{Binding EmptyStateBody}" Classes="muted" TextWrapping="Wrap" />
+          <Button Classes="primary"
+                  Content="Create Next Year"
+                  Command="{Binding CreateNextYearCommand}"
+                  HorizontalAlignment="Left" />
+        </StackPanel>
+      </Border>
+
+      <StackPanel Spacing="12" IsVisible="{Binding HasMultipleYears}">
+        <ItemsControl ItemsSource="{Binding ScopeOptions}">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+              <StackPanel Orientation="Horizontal" Spacing="8" />
+            </ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:HistoryScopeOptionViewModel">
+              <Button Classes="period"
+                      Classes.selected="{Binding IsSelected}"
+                      Content="{Binding Label}"
+                      Command="{Binding SelectCommand}"
+                      CommandParameter="{Binding Id}" />
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+
+        <ItemsControl ItemsSource="{Binding CategoryOptions}" IsVisible="{Binding ShowCategoryPicker}">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+              <WrapPanel />
+            </ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:HistoryChoiceViewModel">
+              <Button Classes="period"
+                      Classes.selected="{Binding IsSelected}"
+                      Content="{Binding Label}"
+                      Command="{Binding SelectCommand}"
+                      CommandParameter="{Binding Id}"
+                      Margin="0,0,8,8" />
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+
+        <ComboBox Classes="editor"
+                  ItemsSource="{Binding ItemOptions}"
+                  SelectedItem="{Binding SelectedItem}"
+                  IsVisible="{Binding ShowItemPicker}"
+                  MinWidth="320"
+                  HorizontalAlignment="Left">
+          <ComboBox.ItemTemplate>
+            <DataTemplate x:DataType="vm:HistoryChoiceViewModel">
+              <TextBlock Text="{Binding Label}" />
+            </DataTemplate>
+          </ComboBox.ItemTemplate>
+        </ComboBox>
+
+        <ItemsControl ItemsSource="{Binding SeriesToggles}" IsVisible="{Binding ShowSeriesToggles}">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+              <WrapPanel />
+            </ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:HistorySeriesToggleViewModel">
+              <Button Classes="series-toggle"
+                      Classes.off="{Binding IsOff}"
+                      Command="{Binding ToggleCommand}"
+                      CommandParameter="{Binding Id}"
+                      Margin="0,0,8,8">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <Border Width="10" Height="10" CornerRadius="5" Background="{Binding AccentBrush}" VerticalAlignment="Center" />
+                  <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
+                </StackPanel>
+              </Button>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+
+        <Border Classes="card" Padding="8">
+          <controls:TrendChart Series="{Binding ChartSeries}" Height="300" />
+        </Border>
+
+        <Border Classes="card" Padding="0">
+          <StackPanel>
+            <Grid ColumnDefinitions="1.4*,1.6*,1.8*,1*" Margin="18,14,18,8">
+              <TextBlock Text="Series" Classes="muted" FontWeight="SemiBold" />
+              <TextBlock Grid.Column="1" Text="Yearly amounts" Classes="muted" FontWeight="SemiBold" />
+              <TextBlock Grid.Column="2" Text="Year over year" Classes="muted" FontWeight="SemiBold" />
+              <TextBlock Grid.Column="3" Text="Full span" Classes="muted" FontWeight="SemiBold" />
+            </Grid>
+            <ItemsControl ItemsSource="{Binding TableRows}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:HistoryTableRowViewModel">
+                  <Border Padding="18,10" BorderBrush="#EFEAE0" BorderThickness="0,1,0,0">
+                    <Grid ColumnDefinitions="1.4*,1.6*,1.8*,1*">
+                      <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Top">
+                        <Border Width="8" Height="22" CornerRadius="4" Background="{Binding AccentBrush}" />
+                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" VerticalAlignment="Center" TextWrapping="Wrap" />
+                      </StackPanel>
+                      <ItemsControl Grid.Column="1" ItemsSource="{Binding YearAmounts}">
+                        <ItemsControl.ItemTemplate>
+                          <DataTemplate x:DataType="vm:HistoryYearAmountViewModel">
+                            <Grid ColumnDefinitions="Auto,*" Margin="0,0,0,2">
+                              <TextBlock Text="{Binding YearText}" Classes="muted" Margin="0,0,10,0" />
+                              <TextBlock Grid.Column="1" Text="{Binding AmountText}" Classes="money" />
+                            </Grid>
+                          </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                      </ItemsControl>
+                      <ItemsControl Grid.Column="2" ItemsSource="{Binding YearOverYear}">
+                        <ItemsControl.ItemTemplate>
+                          <DataTemplate x:DataType="vm:HistoryChangeViewModel">
+                            <StackPanel Margin="0,0,0,4">
+                              <TextBlock Text="{Binding Label}" Classes="muted" />
+                              <TextBlock Classes="money">
+                                <Run Text="{Binding DollarText}" />
+                                <Run Text="  " />
+                                <Run Text="{Binding PercentText}" />
+                              </TextBlock>
+                            </StackPanel>
+                          </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                      </ItemsControl>
+                      <StackPanel Grid.Column="3" VerticalAlignment="Top">
+                        <TextBlock Text="{Binding SpanDollarText}" Classes="money" />
+                        <TextBlock Text="{Binding SpanPercentText}" Classes="money" />
+                      </StackPanel>
+                    </Grid>
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+        </Border>
+      </StackPanel>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

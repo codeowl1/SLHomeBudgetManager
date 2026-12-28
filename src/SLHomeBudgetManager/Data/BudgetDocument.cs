@@ -10,6 +10,19 @@ internal sealed class BudgetDocument
 
     public bool IsSampleData { get; set; }
 
+    public int? ActiveYear { get; set; }
+
+    public Dictionary<string, BudgetYearDocument>? Years { get; set; }
+
+    public List<BudgetCategoryDocument> Categories { get; set; } = [];
+}
+
+internal sealed class BudgetYearDocument
+{
+    public string Title { get; set; } = string.Empty;
+
+    public bool IsSampleData { get; set; }
+
     public List<BudgetCategoryDocument> Categories { get; set; } = [];
 }
 
@@ -57,9 +70,11 @@ internal sealed class BudgetItemDocument
     WriteIndented = true,
     DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)]
 [JsonSerializable(typeof(BudgetDocument))]
+[JsonSerializable(typeof(BudgetYearDocument))]
 [JsonSerializable(typeof(BudgetCategoryDocument))]
 [JsonSerializable(typeof(BudgetSubcategoryDocument))]
 [JsonSerializable(typeof(BudgetItemDocument))]
+[JsonSerializable(typeof(Dictionary<string, BudgetYearDocument>))]
 [JsonSerializable(typeof(List<BudgetCategoryDocument>))]
 [JsonSerializable(typeof(List<BudgetSubcategoryDocument>))]
 [JsonSerializable(typeof(List<BudgetItemDocument>))]

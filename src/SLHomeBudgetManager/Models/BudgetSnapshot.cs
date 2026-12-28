@@ -91,6 +91,24 @@ public sealed class BudgetSnapshot
         IsSampleData = false;
     }
 
+    public BudgetSnapshot Clone()
+    {
+        var outgoing = new List<BudgetCategory>(OutgoingCategories.Count);
+        for (var i = 0; i < OutgoingCategories.Count; i++)
+        {
+            outgoing.Add(OutgoingCategories[i].Clone());
+        }
+
+        return new BudgetSnapshot(Title, Income.Clone(), outgoing, IsSampleData);
+    }
+
+    public BudgetSnapshot CloneBlank()
+    {
+        var clone = Clone();
+        clone.ClearAllItems();
+        return clone;
+    }
+
     private static void ZeroCategory(BudgetCategory category)
     {
         for (var i = 0; i < category.Items.Count; i++)

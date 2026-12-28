@@ -86,6 +86,17 @@ public sealed class BudgetSubcategory
         Recalculate();
     }
 
+    public BudgetSubcategory Clone()
+    {
+        var items = new List<BudgetItem>(_items.Count);
+        for (var i = 0; i < _items.Count; i++)
+        {
+            items.Add(_items[i].Clone());
+        }
+
+        return new BudgetSubcategory(Id, Name, FillHex, AccentHex, items);
+    }
+
     public void Recalculate() => YearlyAmount = SumYearly(_items);
 
     private static decimal SumYearly(IReadOnlyList<BudgetItem> items)

@@ -5,11 +5,32 @@
              x:DataType="vm:DashboardViewModel">
   <ScrollViewer>
     <StackPanel Margin="24,16,24,18" Spacing="12">
-      <StackPanel Spacing="4">
-        <TextBlock Text="BUDGET SUMMARY" Classes="eyebrow" />
-        <TextBlock Text="{Binding Title}" Classes="page-title" />
-        <TextBlock Text="{Binding SurplusNote}" Classes="muted" TextWrapping="Wrap" />
-      </StackPanel>
+      <Grid ColumnDefinitions="*,Auto">
+        <StackPanel Spacing="4" Margin="0,0,16,0">
+          <TextBlock Text="BUDGET SUMMARY" Classes="eyebrow" />
+          <TextBlock Text="{Binding Title}" Classes="page-title" />
+          <TextBlock Text="{Binding SurplusNote}" Classes="muted" TextWrapping="Wrap" />
+        </StackPanel>
+        <ItemsControl Grid.Column="1"
+                      ItemsSource="{Binding PeriodOptions}"
+                      VerticalAlignment="Center"
+                      HorizontalAlignment="Right">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+              <StackPanel Orientation="Horizontal" Spacing="8" />
+            </ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:PeriodOptionViewModel">
+              <Button Classes="period"
+                      Classes.selected="{Binding IsSelected}"
+                      Content="{Binding Label}"
+                      Command="{Binding SelectCommand}"
+                      CommandParameter="{Binding Label}" />
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </Grid>
 
       <Grid ColumnDefinitions="*,*,*" ColumnSpacing="14">
         <Border Classes="card" Background="{Binding Income.SoftFillBrush}" BorderBrush="{Binding Income.AccentBrush}">

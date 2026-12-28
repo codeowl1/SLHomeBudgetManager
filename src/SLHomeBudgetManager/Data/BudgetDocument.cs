@@ -17,6 +17,8 @@ internal sealed class BudgetCategoryDocument
 {
     public string Id { get; set; } = string.Empty;
 
+    public bool? SubcategoriesEnabled { get; set; }
+
     public List<BudgetItemDocument> Items { get; set; } = [];
 
     public List<BudgetSubcategoryDocument> Subcategories { get; set; } = [];
@@ -44,6 +46,10 @@ internal sealed class BudgetItemDocument
     public decimal Amount { get; set; }
 
     public string Period { get; set; } = "Yearly";
+
+    public string? SubcategoryId { get; set; }
+
+    public string? SubcategoryName { get; set; }
 }
 
 [JsonSourceGenerationOptions(

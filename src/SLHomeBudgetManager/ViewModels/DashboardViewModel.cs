@@ -16,6 +16,9 @@ public sealed class DashboardViewModel : ViewModelBase
     private string _livingMonthlyText = string.Empty;
     private string _livingYearlyText = string.Empty;
     private string _surplusNote = string.Empty;
+    private string _livingSubcategoriesNote = string.Empty;
+    private bool _showLivingSubcategoryCards;
+    private bool _showLivingSubcategoriesNote;
     private BudgetPeriod _period = BudgetPeriod.Weekly;
 
     public DashboardViewModel(BudgetSnapshot snapshot, ICommand openCategoryCommand, ICommand openSubcategoryCommand)
@@ -109,13 +112,22 @@ public sealed class DashboardViewModel : ViewModelBase
         SurplusNote = "Weekly surplus " + Remaining.WeeklyText + " · yearly surplus " + Remaining.YearlyText + ". Income covers outgoing with a small buffer.";
 
         LivingSubcategories.Clear();
-        for (var i = 0; i < living.Subcategories.Count; i++)
+        if (living.SubcategoriesEnabled)
         {
-            LivingSubcategories.Add(new SubcategoryCardViewModel(
-                living.Subcategories[i],
-                living.YearlyAmount,
-                _openSubcategoryCommand));
+            for (var i = 0; i < living.Subcategories.Count; i++)
+            {
+                LivingSubcategories.Add(new SubcategoryCardViewModel(
+                    living.Subcategories[i],
+                    living.YearlyAmount,
+                    _openSubcategoryCommand));
+            }
         }
+
+        ShowLivingSubcategoryCards = living.SubcategoriesEnabled && LivingSubcategories.Count > 0;
+        ShowLivingSubcategoriesNote = !ShowLivingSubcategoryCards;
+        LivingSubcategoriesNote = living.SubcategoriesEnabled
+            ? "No Living Expenses subcategories yet. Add groups from the Living Expenses tab."
+            : "Subcategories are turned off for Living Expenses. Turn them on from that tab to see colour groups here.";
 
         ApplyPeriod(_period);
     }
@@ -160,6 +172,24 @@ public sealed class DashboardViewModel : ViewModelBase
     {
         get => _surplusNote;
         private set => SetProperty(ref _surplusNote, value);
+    }
+
+    public string LivingSubcategoriesNote
+    {
+        get => _livingSubcategoriesNote;
+        private set => SetProperty(ref _livingSubcategoriesNote, value);
+    }
+
+    public bool ShowLivingSubcategoryCards
+    {
+        get => _showLivingSubcategoryCards;
+        private set => SetProperty(ref _showLivingSubcategoryCards, value);
+    }
+
+    public bool ShowLivingSubcategoriesNote
+    {
+        get => _showLivingSubcategoriesNote;
+        private set => SetProperty(ref _showLivingSubcategoriesNote, value);
     }
 
     public ICommand OpenIncomeCommand { get; }

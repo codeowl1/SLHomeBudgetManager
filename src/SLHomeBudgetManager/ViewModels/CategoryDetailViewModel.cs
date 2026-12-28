@@ -19,6 +19,10 @@ public sealed class CategoryDetailViewModel : ViewModelBase
     private string _itemCountText = string.Empty;
     private string? _pendingDeleteItemId;
     private string _pendingDeleteName = string.Empty;
+    private bool _subcategoriesEnabled;
+    private bool _hasSubcategories;
+    private bool _isFlatList;
+    private bool _canManageSubcategories;
 
     public CategoryDetailViewModel(
         BudgetCategory category,
@@ -41,9 +45,6 @@ public sealed class CategoryDetailViewModel : ViewModelBase
         AccentBrush = Brush.Parse(category.AccentHex);
         TitleBarBrush = Brush.Parse(category.TitleBarHex);
         SoftFillBrush = Brush.Parse(category.SoftFillHex);
-        HasSubcategories = category.HasSubcategories;
-        IsFlatList = !category.HasSubcategories;
-        CanManageSubcategories = category.HasSubcategories;
         SearchPlaceholder = category.IsIncome ? "Filter income sources" : "Filter items";
         GoBackCommand = new RelayCommand(GoBack);
         AddItemCommand = new RelayCommand(BeginAdd);
@@ -52,6 +53,8 @@ public sealed class CategoryDetailViewModel : ViewModelBase
         ConfirmDeleteCommand = new RelayCommand(ConfirmDelete);
         CancelDeleteCommand = new RelayCommand(CancelDelete);
         ManageSubcategoriesCommand = new RelayCommand(BeginManageSubcategories);
+        ToggleSubcategoriesCommand = new RelayCommand(ToggleSubcategories);
+        ApplySubcategoryMode();
         Editor = new ItemEditorViewModel(SaveEditor, CancelEditor);
         Manager = new SubcategoryManagerViewModel(category, OnSubcategoriesChanged, OnManagerClosed);
         Refresh();
@@ -69,11 +72,29 @@ public sealed class CategoryDetailViewModel : ViewModelBase
 
     public IBrush SoftFillBrush { get; }
 
-    public bool HasSubcategories { get; }
+    public bool SubcategoriesEnabled
+    {
+        get => _subcategoriesEnabled;
+        private set => SetProperty(ref _subcategoriesEnabled, value);
+    }
 
-    public bool IsFlatList { get; }
+    public bool HasSubcategories
+    {
+        get => _hasSubcategories;
+        private set => SetProperty(ref _hasSubcategories, value);
+    }
 
-    public bool CanManageSubcategories { get; }
+    public bool IsFlatList
+    {
+        get => _isFlatList;
+        private set => SetProperty(ref _isFlatList, value);
+    }
+
+    public bool CanManageSubcategories
+    {
+        get => _canManageSubcategories;
+        private set => SetProperty(ref _canManageSubcategories, value);
+    }
 
     public string SearchPlaceholder { get; }
 
@@ -100,6 +121,8 @@ public sealed class CategoryDetailViewModel : ViewModelBase
     public ICommand CancelDeleteCommand { get; }
 
     public ICommand ManageSubcategoriesCommand { get; }
+
+    public ICommand ToggleSubcategoriesCommand { get; }
 
     public string SubtotalWeeklyText
     {
@@ -158,12 +181,40 @@ public sealed class CategoryDetailViewModel : ViewModelBase
 
     public void Refresh()
     {
+        ApplySubcategoryMode();
         SubtotalWeeklyText = MoneyMath.Format(_category.WeeklyAmount);
         SubtotalMonthlyText = MoneyMath.Format(_category.MonthlyAmount);
         SubtotalYearlyText = MoneyMath.Format(_category.YearlyAmount);
         SubtotalFortnightlyText = MoneyMath.Format(_category.FortnightlyAmount);
         ItemCountText = _category.ItemCount == 1 ? "1 item" : _category.ItemCount + " items";
         RebuildVisibleRows();
+    }
+
+    public void SetSubcategoriesEnabled(bool enabled)
+    {
+        if (_category.SubcategoriesEnabled == enabled)
+        {
+            ApplySubcategoryMode();
+            RebuildVisibleRows();
+            return;
+        }
+
+        _category.SetSubcategoriesEnabled(enabled);
+        if (!enabled)
+        {
+            Manager.Close();
+            if (Editor.IsOpen)
+            {
+                Editor.RefreshSubcategories(_category);
+            }
+        }
+
+        ApplySubcategoryMode();
+        _onBudgetChanged();
+        Refresh();
+        StatusMessage = enabled
+            ? "Subcategories are on. Items keep their saved groups."
+            : "Subcategories are off. Group assignments stay saved.";
     }
 
     public void BeginAdd()
@@ -233,7 +284,7 @@ public sealed class CategoryDetailViewModel : ViewModelBase
 
         CancelDelete();
         Manager.Close();
-        Editor.OpenEdit(_category, item, subcategory?.Id);
+        Editor.OpenEdit(_category, item, subcategory?.Id ?? item.SubcategoryId);
         StatusMessage = "Update the item details, then save.";
     }
 
@@ -344,13 +395,23 @@ public sealed class CategoryDetailViewModel : ViewModelBase
 
     private void GoBack() => _goBack();
 
+    private void ToggleSubcategories(object? parameter) => SetSubcategoriesEnabled(!_category.SubcategoriesEnabled);
+
+    private void ApplySubcategoryMode()
+    {
+        SubcategoriesEnabled = _category.SubcategoriesEnabled;
+        HasSubcategories = _category.SubcategoriesEnabled;
+        IsFlatList = !_category.SubcategoriesEnabled;
+        CanManageSubcategories = _category.SubcategoriesEnabled;
+    }
+
     private void RebuildVisibleRows()
     {
         var query = SearchText.Trim();
         VisibleSections.Clear();
         VisibleLines.Clear();
 
-        if (_category.HasSubcategories)
+        if (_category.SubcategoriesEnabled)
         {
             for (var i = 0; i < _category.Subcategories.Count; i++)
             {
@@ -364,17 +425,50 @@ public sealed class CategoryDetailViewModel : ViewModelBase
                 VisibleSections.Add(new SubcategorySectionViewModel(subcategory, lines));
             }
 
+            if (_category.Items.Count > 0)
+            {
+                var uncategorizedLines = FilterItems(
+                    _category.Items,
+                    BudgetCategory.UncategorizedFillHex,
+                    query,
+                    BudgetCategory.UncategorizedName,
+                    BudgetCategory.UncategorizedId);
+                if (uncategorizedLines.Count > 0 || query.Length == 0)
+                {
+                    VisibleSections.Add(CreateUncategorizedSection(uncategorizedLines));
+                }
+            }
+
             ApplyPendingDeleteHighlight();
             return;
         }
 
-        var flat = FilterItems(_category.Items, fillHex: null, query, categoryName: null, subcategoryId: null);
+        var flatItems = _category.CollectItems();
+        var flat = FilterItems(flatItems, fillHex: null, query, categoryName: null, subcategoryId: null);
         for (var i = 0; i < flat.Count; i++)
         {
             VisibleLines.Add(flat[i]);
         }
 
         ApplyPendingDeleteHighlight();
+    }
+
+    private SubcategorySectionViewModel CreateUncategorizedSection(IReadOnlyList<BudgetLineViewModel> lines)
+    {
+        decimal yearly = 0m;
+        for (var i = 0; i < _category.Items.Count; i++)
+        {
+            yearly += _category.Items[i].YearlyAmount;
+        }
+
+        return new SubcategorySectionViewModel(
+            BudgetCategory.UncategorizedId,
+            BudgetCategory.UncategorizedName,
+            BudgetCategory.UncategorizedFillHex,
+            BudgetCategory.UncategorizedAccentHex,
+            yearly,
+            _category.Items.Count,
+            lines);
     }
 
     private List<BudgetLineViewModel> FilterItems(
@@ -415,7 +509,7 @@ public sealed class CategoryDetailViewModel : ViewModelBase
             return;
         }
 
-        if (_category.HasSubcategories)
+        if (_category.SubcategoriesEnabled)
         {
             for (var s = 0; s < VisibleSections.Count; s++)
             {

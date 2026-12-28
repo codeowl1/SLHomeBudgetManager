@@ -92,7 +92,101 @@ internal static class ScreenshotRunner
         });
         Capture(outputDir, "living-expenses", "living_expenses_clean_default.png", 1440, 1280);
         CaptureLivingExpensesRowHover(outputDir, "living_expenses_row_hover.png", 1440, 1280);
+        Capture(outputDir, "income", "income_subcategories_off.png", 1440, 900);
+        Capture(outputDir, "income", "income_subcategories_on.png", 1440, 980, EnableIncomeSubcategories);
+        Capture(outputDir, "living-expenses", "living_expenses_flattened.png", 1440, 1280, window =>
+        {
+            if (window.DataContext is MainWindowViewModel vm)
+            {
+                vm.CategoryPage?.SetSubcategoriesEnabled(false);
+            }
+        });
+        Capture(outputDir, "living-expenses", "dashboard_living_subcategories_off.png", 1440, 980, window =>
+        {
+            if (window.DataContext is MainWindowViewModel vm)
+            {
+                vm.CategoryPage?.SetSubcategoriesEnabled(false);
+                vm.ShowPage(MainWindowViewModel.DashboardPageId);
+            }
+        });
         return 0;
+    }
+
+    private static void EnableIncomeSubcategories(MainWindow window)
+    {
+        if (window.DataContext is not MainWindowViewModel vm || vm.CategoryPage is null)
+        {
+            return;
+        }
+
+        var page = vm.CategoryPage;
+        page.SetSubcategoriesEnabled(true);
+        page.BeginManageSubcategories();
+        page.Manager.ShowAddForm();
+        page.Manager.NewName = "Wages";
+        page.Manager.AddCommand.Execute(null);
+        page.Manager.ShowAddForm();
+        page.Manager.NewName = "Investments";
+        page.Manager.AddCommand.Execute(null);
+        page.Manager.Close();
+
+        AssignVisibleIncomeItem(page, "John Doe Wage", "wages");
+        AssignVisibleIncomeItem(page, "Jane Doe Wage", "wages");
+        page.BeginAdd();
+        page.Editor.Name = "Index Fund";
+        page.Editor.AmountText = "2400";
+        SelectEditorSubcategory(page, "investments");
+        page.Editor.SaveCommand.Execute(null);
+    }
+
+    private static void AssignVisibleIncomeItem(CategoryDetailViewModel page, string itemName, string subcategoryId)
+    {
+        string? itemId = null;
+        for (var s = 0; s < page.VisibleSections.Count && itemId is null; s++)
+        {
+            var lines = page.VisibleSections[s].Lines;
+            for (var i = 0; i < lines.Count; i++)
+            {
+                if (string.Equals(lines[i].Name, itemName, StringComparison.Ordinal))
+                {
+                    itemId = lines[i].Id;
+                    break;
+                }
+            }
+        }
+
+        if (itemId is null)
+        {
+            for (var i = 0; i < page.VisibleLines.Count; i++)
+            {
+                if (string.Equals(page.VisibleLines[i].Name, itemName, StringComparison.Ordinal))
+                {
+                    itemId = page.VisibleLines[i].Id;
+                    break;
+                }
+            }
+        }
+
+        if (itemId is null)
+        {
+            return;
+        }
+
+        page.EditItemCommand.Execute(itemId);
+        SelectEditorSubcategory(page, subcategoryId);
+        page.Editor.SaveCommand.Execute(null);
+    }
+
+    private static void SelectEditorSubcategory(CategoryDetailViewModel page, string subcategoryId)
+    {
+        for (var i = 0; i < page.Editor.Subcategories.Count; i++)
+        {
+            if (string.Equals(page.Editor.Subcategories[i].Id, subcategoryId, StringComparison.Ordinal))
+            {
+                page.Editor.SelectedSubcategory = page.Editor.Subcategories[i];
+                return;
+            }
+        }
     }
 
     private static void ShowPreviewUpdate(MainWindow window)

@@ -197,6 +197,61 @@
     <Setter Property="Background" Value="#F7F3EB" />
   </Style>
 
+  <Style Selector="Button.subcategory-toggle">
+    <Setter Property="Background" Value="#FFFCF8" />
+    <Setter Property="BorderBrush" Value="#E4DDD0" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="Padding" Value="12,6" />
+    <Setter Property="CornerRadius" Value="16" />
+    <Setter Property="Foreground" Value="#3D4C54" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="MinHeight" Value="36" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+
+  <Style Selector="Button.subcategory-toggle.on">
+    <Setter Property="Background" Value="#F7F3EB" />
+    <Setter Property="BorderBrush" Value="#D5CBBA" />
+    <Setter Property="Foreground" Value="#1C2830" />
+  </Style>
+
+  <Style Selector="Button.subcategory-toggle.on /template/ ContentPresenter">
+    <Setter Property="Background" Value="#F7F3EB" />
+    <Setter Property="BorderBrush" Value="#D5CBBA" />
+  </Style>
+
+  <Style Selector="Button.subcategory-toggle:pointerover /template/ ContentPresenter">
+    <Setter Property="Background" Value="#F7F3EB" />
+  </Style>
+
+  <Style Selector="Border.toggle-track">
+    <Setter Property="Width" Value="28" />
+    <Setter Property="Height" Value="16" />
+    <Setter Property="CornerRadius" Value="8" />
+    <Setter Property="Background" Value="#D5CBBA" />
+    <Setter Property="Padding" Value="2" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+
+  <Style Selector="Border.toggle-track.on">
+    <Setter Property="Background" Value="#1C2830" />
+  </Style>
+
+  <Style Selector="Border.toggle-thumb">
+    <Setter Property="Width" Value="12" />
+    <Setter Property="Height" Value="12" />
+    <Setter Property="CornerRadius" Value="6" />
+    <Setter Property="Background" Value="#FFFCF8" />
+    <Setter Property="HorizontalAlignment" Value="Left" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+
+  <Style Selector="Border.toggle-thumb.on">
+    <Setter Property="HorizontalAlignment" Value="Right" />
+  </Style>
+
   <Style Selector="Button.ghost.icon-manage">
     <Setter Property="Width" Value="36" />
     <Setter Property="Height" Value="36" />

@@ -8,12 +8,26 @@ public sealed class BudgetItem
     }
 
     public BudgetItem(string id, string name, decimal yearlyAmount, decimal inputAmount, BudgetPeriod inputPeriod)
+        : this(id, name, yearlyAmount, inputAmount, inputPeriod, subcategoryId: null, subcategoryName: null)
+    {
+    }
+
+    public BudgetItem(
+        string id,
+        string name,
+        decimal yearlyAmount,
+        decimal inputAmount,
+        BudgetPeriod inputPeriod,
+        string? subcategoryId,
+        string? subcategoryName)
     {
         Id = string.IsNullOrWhiteSpace(id) ? Guid.NewGuid().ToString("N") : id;
         Name = name;
         YearlyAmount = yearlyAmount;
         InputAmount = inputAmount;
         InputPeriod = inputPeriod;
+        SubcategoryId = string.IsNullOrWhiteSpace(subcategoryId) ? null : subcategoryId;
+        SubcategoryName = string.IsNullOrWhiteSpace(subcategoryName) ? null : subcategoryName;
     }
 
     public string Id { get; }
@@ -25,6 +39,10 @@ public sealed class BudgetItem
     public decimal InputAmount { get; private set; }
 
     public BudgetPeriod InputPeriod { get; private set; }
+
+    public string? SubcategoryId { get; private set; }
+
+    public string? SubcategoryName { get; private set; }
 
     public decimal WeeklyAmount => MoneyMath.WeeklyFromYearly(YearlyAmount);
 
@@ -38,6 +56,18 @@ public sealed class BudgetItem
         InputAmount = inputAmount;
         InputPeriod = inputPeriod;
         YearlyAmount = MoneyMath.YearlyFromPeriod(inputAmount, inputPeriod);
+    }
+
+    public void AssignSubcategory(string? subcategoryId, string? subcategoryName)
+    {
+        SubcategoryId = string.IsNullOrWhiteSpace(subcategoryId) ? null : subcategoryId;
+        SubcategoryName = string.IsNullOrWhiteSpace(subcategoryName) ? null : subcategoryName;
+    }
+
+    public void ClearSubcategory()
+    {
+        SubcategoryId = null;
+        SubcategoryName = null;
     }
 
     public void ZeroAmount()

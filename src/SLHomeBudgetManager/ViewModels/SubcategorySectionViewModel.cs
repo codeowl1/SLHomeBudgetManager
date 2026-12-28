@@ -12,19 +12,38 @@ public sealed class SubcategorySectionViewModel : ViewModelBase
     private IBrush _headerBackground;
 
     public SubcategorySectionViewModel(BudgetSubcategory subcategory, IReadOnlyList<BudgetLineViewModel> lines)
+        : this(
+            subcategory.Id,
+            subcategory.Name,
+            subcategory.FillHex,
+            subcategory.AccentHex,
+            subcategory.YearlyAmount,
+            subcategory.ItemCount,
+            lines)
     {
-        Id = subcategory.Id;
-        Name = subcategory.Name;
-        WeeklyText = MoneyMath.Format(subcategory.WeeklyAmount);
-        FortnightlyText = MoneyMath.Format(subcategory.FortnightlyAmount);
-        MonthlyText = MoneyMath.Format(subcategory.MonthlyAmount);
-        YearlyText = MoneyMath.Format(subcategory.YearlyAmount);
-        ItemCountText = subcategory.ItemCount == 1 ? "1 item" : subcategory.ItemCount + " items";
-        _fillBrush = Brush.Parse(subcategory.FillHex);
-        _pulseBrush = ColourMath.DarkenBrush(subcategory.FillHex);
+    }
+
+    public SubcategorySectionViewModel(
+        string id,
+        string name,
+        string fillHex,
+        string accentHex,
+        decimal yearlyAmount,
+        int itemCount,
+        IReadOnlyList<BudgetLineViewModel> lines)
+    {
+        Id = id;
+        Name = name;
+        WeeklyText = MoneyMath.Format(MoneyMath.WeeklyFromYearly(yearlyAmount));
+        FortnightlyText = MoneyMath.Format(MoneyMath.FortnightlyFromYearly(yearlyAmount));
+        MonthlyText = MoneyMath.Format(MoneyMath.MonthlyFromYearly(yearlyAmount));
+        YearlyText = MoneyMath.Format(yearlyAmount);
+        ItemCountText = itemCount == 1 ? "1 item" : itemCount + " items";
+        _fillBrush = Brush.Parse(fillHex);
+        _pulseBrush = ColourMath.DarkenBrush(fillHex);
         FillBrush = _fillBrush;
         PulseBrush = _pulseBrush;
-        AccentBrush = Brush.Parse(subcategory.AccentHex);
+        AccentBrush = Brush.Parse(accentHex);
         _headerBackground = _fillBrush;
         Lines = new ObservableCollection<BudgetLineViewModel>(lines);
     }

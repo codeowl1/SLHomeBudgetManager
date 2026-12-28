@@ -1,4 +1,5 @@
 using SLHomeBudgetManager.Models;
+using SLHomeBudgetManager.ViewModels;
 
 namespace SLHomeBudgetManager.Data;
 
@@ -25,6 +26,7 @@ internal static class CrudVerifier
             var living = snapshot.FindCategory(SampleBudget.LivingExpensesId)
                 ?? throw new InvalidOperationException("Living Expenses missing.");
             failures += Expect(living.DefaultInputPeriod == BudgetPeriod.Yearly, "living expenses default period is yearly");
+            failures += Expect(living.SubcategoriesEnabled, "seed living expenses has subcategories enabled");
             failures += Expect(living.Subcategories.Count == 8, "seed has 8 living expenses subcategories");
             failures += Expect(living.FindSubcategory("house-utilities")?.Name == "House & Utilities", "seed house subcategory name");
             failures += Expect(living.FindSubcategory("vehicles")?.Name == "Vehicles", "seed vehicles subcategory name");
@@ -34,10 +36,18 @@ internal static class CrudVerifier
             failures += Expect(snapshot.IsSampleData, "first launch marks sample data");
             failures += FileContains(path, "\"isSampleData\": true", "seed budget.json stores isSampleData true");
             failures += FileContains(path, "\"fillHex\": \"#D9EAD3\"", "seed budget.json stores subcategory colours");
+            failures += FileContains(path, "\"subcategoriesEnabled\": true", "seed budget.json stores living subcategories enabled");
+            failures += FileContains(path, "\"subcategoryId\": \"house-utilities\"", "seed budget.json stores item subcategory ids");
 
             var income = snapshot.FindCategory(SampleBudget.IncomeId)
                 ?? throw new InvalidOperationException("Income missing.");
             failures += Expect(income.DefaultInputPeriod == BudgetPeriod.Weekly, "income default period is weekly");
+            failures += Expect(!income.SubcategoriesEnabled, "seed income has subcategories disabled");
+            failures += Expect(income.Subcategories.Count == 0, "seed income has no subcategories");
+            failures += Expect(!snapshot.FindCategory(SampleBudget.DebtId)!.SubcategoriesEnabled, "seed debt has subcategories disabled");
+            failures += Expect(!snapshot.FindCategory(SampleBudget.SavingsId)!.SubcategoriesEnabled, "seed savings has subcategories disabled");
+            failures += Expect(!snapshot.FindCategory(SampleBudget.CharityId)!.SubcategoriesEnabled, "seed charity has subcategories disabled");
+            failures += Expect(!snapshot.FindCategory(SampleBudget.EntertainmentId)!.SubcategoriesEnabled, "seed entertainment has subcategories disabled");
 
             var beforeLiving = living.YearlyAmount;
             var beforeOutgoing = snapshot.OutgoingYearly;
@@ -88,6 +98,9 @@ internal static class CrudVerifier
             failures += VerifySubcategoryCrud(tempDir);
             failures += VerifyLegacySampleDataFlag(tempDir);
             failures += VerifyStartFresh(tempDir);
+            failures += VerifyIncomeSubcategories(tempDir);
+            failures += VerifySubcategoryTogglePreservesAssignments(tempDir);
+            failures += VerifyLegacySubcategoriesEnabledUpgrade(tempDir);
         }
         finally
         {
@@ -145,6 +158,7 @@ internal static class CrudVerifier
             return failures;
         }
 
+        failures += Expect(living.SubcategoriesEnabled, "legacy load defaults living expenses subcategories on");
         failures += Expect(living.Subcategories.Count == 8, "legacy load seeds 8 default subcategories");
         failures += Expect(living.FindSubcategory("house-utilities")?.Name == "House & Utilities", "legacy load restores house name");
         failures += Expect(living.FindSubcategory("vehicles")?.FillHex == "#D0E0E3", "legacy load restores vehicles colour");
@@ -272,6 +286,239 @@ internal static class CrudVerifier
         return failures;
     }
 
+    private static int VerifyIncomeSubcategories(string tempDir)
+    {
+        var failures = 0;
+        var path = Path.Combine(tempDir, "income-subcategories.json");
+        var store = new BudgetStore(path);
+        var snapshot = store.LoadOrSeed();
+        var income = snapshot.FindCategory(SampleBudget.IncomeId)
+            ?? throw new InvalidOperationException("Income missing.");
+
+        income.SetSubcategoriesEnabled(true);
+        var wages = income.AddSubcategory("Wages", "#D9EAD3", "#5B8A4A");
+        var investments = income.AddSubcategory("Investments", "#CFE2F3", "#4F7FA8");
+        snapshot.Recalculate();
+        failures += Expect(income.SubcategoriesEnabled, "enable income subcategories");
+        failures += Expect(income.FindSubcategory(wages.Id)?.Name == "Wages", "add wages subcategory");
+        failures += Expect(income.FindSubcategory(investments.Id)?.Name == "Investments", "add investments subcategory");
+
+        var john = FindItemByName(income, "John Doe Wage");
+        var jane = FindItemByName(income, "Jane Doe Wage");
+        failures += Expect(john is not null && jane is not null, "seed income items remain after enabling subcategories");
+        if (john is not null)
+        {
+            failures += Expect(
+                income.UpdateItem(john.Id, john.Name, john.InputAmount, john.InputPeriod, wages.Id),
+                "assign john wage to wages");
+        }
+
+        if (jane is not null)
+        {
+            failures += Expect(
+                income.UpdateItem(jane.Id, jane.Name, jane.InputAmount, jane.InputPeriod, wages.Id),
+                "assign jane wage to wages");
+        }
+
+        income.AddItem(BudgetItem.FromInput("Index Fund", 2_400m, BudgetPeriod.Yearly), investments.Id);
+        snapshot.Recalculate();
+        store.Save(snapshot);
+
+        var json = File.ReadAllText(path);
+        failures += Expect(json.Contains("\"subcategoriesEnabled\": true", StringComparison.Ordinal), "income enable persists");
+        failures += Expect(json.Contains("\"name\": \"Wages\"", StringComparison.Ordinal), "budget.json stores wages subcategory");
+        failures += Expect(json.Contains("\"name\": \"Investments\"", StringComparison.Ordinal), "budget.json stores investments subcategory");
+        failures += Expect(json.Contains("\"subcategoryId\": \"" + wages.Id + "\"", StringComparison.Ordinal), "budget.json stores wages item subcategory id");
+        failures += Expect(json.Contains("\"subcategoryName\": \"Investments\"", StringComparison.Ordinal), "budget.json stores investments item subcategory name");
+
+        var reloaded = new BudgetStore(path).LoadOrSeed();
+        var reloadedIncome = reloaded.FindCategory(SampleBudget.IncomeId);
+        failures += Expect(reloadedIncome is not null && reloadedIncome.SubcategoriesEnabled, "reload keeps income subcategories enabled");
+        failures += Expect(reloadedIncome is not null && reloadedIncome.FindSubcategory(wages.Id)?.ItemCount == 2, "reload keeps wages assignments");
+        failures += Expect(reloadedIncome is not null && reloadedIncome.FindSubcategory(investments.Id)?.ItemCount == 1, "reload keeps investments assignments");
+        var reloadedJohn = reloadedIncome is null ? null : FindItemByName(reloadedIncome, "John Doe Wage");
+        failures += Expect(reloadedJohn is not null && reloadedJohn.SubcategoryId == wages.Id, "reload keeps john wage subcategory id");
+        failures += Expect(reloadedJohn is not null && reloadedJohn.SubcategoryName == "Wages", "reload keeps john wage subcategory name");
+        return failures;
+    }
+
+    private static int VerifySubcategoryTogglePreservesAssignments(string tempDir)
+    {
+        var failures = 0;
+        var path = Path.Combine(tempDir, "toggle-subcategories.json");
+        var store = new BudgetStore(path);
+        var snapshot = store.LoadOrSeed();
+        var income = snapshot.FindCategory(SampleBudget.IncomeId)
+            ?? throw new InvalidOperationException("Income missing.");
+        var living = snapshot.FindCategory(SampleBudget.LivingExpensesId)
+            ?? throw new InvalidOperationException("Living Expenses missing.");
+
+        income.SetSubcategoriesEnabled(true);
+        var wages = income.AddSubcategory("Wages", "#D9EAD3", "#5B8A4A");
+        var investments = income.AddSubcategory("Investments", "#CFE2F3", "#4F7FA8");
+        var john = FindItemByName(income, "John Doe Wage")
+            ?? throw new InvalidOperationException("John Doe Wage missing.");
+        var jane = FindItemByName(income, "Jane Doe Wage")
+            ?? throw new InvalidOperationException("Jane Doe Wage missing.");
+        income.UpdateItem(john.Id, john.Name, john.InputAmount, john.InputPeriod, wages.Id);
+        income.UpdateItem(jane.Id, jane.Name, jane.InputAmount, jane.InputPeriod, investments.Id);
+        snapshot.Recalculate();
+
+        var incomePage = new CategoryDetailViewModel(income, () => { }, () => { });
+        failures += Expect(!incomePage.IsFlatList && incomePage.VisibleSections.Count == 2, "income grouped list shows wages and investments");
+
+        income.SetSubcategoriesEnabled(false);
+        incomePage.Refresh();
+        failures += Expect(incomePage.IsFlatList, "turning income subcategories off flattens the displayed list");
+        failures += Expect(incomePage.VisibleLines.Count == 2, "flattened income list still shows both items");
+        failures += Expect(incomePage.VisibleSections.Count == 0, "flattened income list hides subcategory headers");
+        failures += Expect(!incomePage.CanManageSubcategories, "flattened income hides manage subcategories");
+        income.FindItem(john.Id, out var johnSub);
+        failures += Expect(john.SubcategoryId == wages.Id, "turning income subcategories off keeps john subcategory id");
+        failures += Expect(johnSub is not null && johnSub.Id == wages.Id, "turning income subcategories off keeps john in wages");
+        store.Save(snapshot);
+
+        var disabledJson = File.ReadAllText(path);
+        failures += Expect(disabledJson.Contains("\"id\": \"income\"", StringComparison.Ordinal), "disabled income category is persisted");
+        failures += Expect(disabledJson.Contains("\"subcategoryId\": \"" + wages.Id + "\"", StringComparison.Ordinal), "disabled income keeps wages subcategory id in budget.json");
+        failures += Expect(disabledJson.Contains("\"subcategoryId\": \"" + investments.Id + "\"", StringComparison.Ordinal), "disabled income keeps investments subcategory id in budget.json");
+        failures += Expect(disabledJson.Contains("\"name\": \"Wages\"", StringComparison.Ordinal), "disabled income keeps wages subcategory in budget.json");
+
+        var reloadedDisabled = new BudgetStore(path).LoadOrSeed();
+        var reloadedIncome = reloadedDisabled.FindCategory(SampleBudget.IncomeId)
+            ?? throw new InvalidOperationException("Reloaded income missing.");
+        failures += Expect(!reloadedIncome.SubcategoriesEnabled, "reload keeps income subcategories off");
+        var reloadedJohn = FindItemByName(reloadedIncome, "John Doe Wage");
+        failures += Expect(reloadedJohn is not null && reloadedJohn.SubcategoryId == wages.Id, "reload keeps john wages assignment while subcategories are off");
+        failures += Expect(reloadedIncome.FindSubcategory(wages.Id)?.ItemCount == 1, "reload keeps wages group while subcategories are off");
+
+        reloadedIncome.SetSubcategoriesEnabled(true);
+        var restoredPage = new CategoryDetailViewModel(reloadedIncome, () => { }, () => { });
+        failures += Expect(!restoredPage.IsFlatList, "turning income subcategories back on restores grouped list");
+        failures += Expect(restoredPage.VisibleSections.Count == 2, "turning income subcategories back on restores wages and investments");
+        failures += Expect(FindSectionItemCount(restoredPage, wages.Id) == 1, "restored wages group keeps john");
+        failures += Expect(FindSectionItemCount(restoredPage, investments.Id) == 1, "restored investments group keeps jane");
+
+        var livingPage = new CategoryDetailViewModel(living, () => { }, () => { });
+        failures += Expect(!livingPage.IsFlatList && livingPage.VisibleSections.Count == 8, "living expenses starts grouped");
+        var rates = living.FindItem("rates", out var ratesSub);
+        if (rates is null)
+        {
+            rates = FindItemByName(living, "Rates");
+            living.FindItem(rates!.Id, out ratesSub);
+        }
+
+        failures += Expect(rates is not null && ratesSub is not null && ratesSub.Id == "house-utilities", "rates starts in house utilities");
+        living.SetSubcategoriesEnabled(false);
+        livingPage.Refresh();
+        failures += Expect(livingPage.IsFlatList, "turning living expenses subcategories off flattens the displayed list");
+        failures += Expect(livingPage.VisibleLines.Count == living.ItemCount, "flattened living expenses list shows every item");
+        failures += Expect(livingPage.VisibleSections.Count == 0, "flattened living expenses hides subcategory headers");
+        failures += Expect(rates is not null && rates.SubcategoryId == "house-utilities", "turning living expenses off keeps rates subcategory id");
+        store.Save(snapshot);
+        var livingDisabledJson = File.ReadAllText(path);
+        failures += Expect(livingDisabledJson.Contains("\"subcategoryId\": \"house-utilities\"", StringComparison.Ordinal), "disabled living expenses keeps house utilities ids in budget.json");
+        failures += Expect(livingDisabledJson.Contains("\"id\": \"house-utilities\"", StringComparison.Ordinal), "disabled living expenses keeps subcategory list in budget.json");
+
+        var reloadedLivingOff = new BudgetStore(path).LoadOrSeed();
+        var livingOff = reloadedLivingOff.FindCategory(SampleBudget.LivingExpensesId)
+            ?? throw new InvalidOperationException("Reloaded living expenses missing.");
+        failures += Expect(!livingOff.SubcategoriesEnabled, "reload keeps living expenses subcategories off");
+        failures += Expect(livingOff.FindSubcategory("house-utilities") is not null, "reload keeps living expenses subcategory list while off");
+        var reloadedRates = FindItemByName(livingOff, "Rates");
+        failures += Expect(reloadedRates is not null && reloadedRates.SubcategoryId == "house-utilities", "reload keeps rates assignment while living subcategories are off");
+
+        livingOff.SetSubcategoriesEnabled(true);
+        var livingRestored = new CategoryDetailViewModel(livingOff, () => { }, () => { });
+        failures += Expect(!livingRestored.IsFlatList && livingRestored.VisibleSections.Count == 8, "turning living expenses subcategories back on restores grouping");
+        failures += Expect(FindSectionItemCount(livingRestored, "house-utilities") > 0, "restored living expenses keeps house utilities items");
+        return failures;
+    }
+
+    private static int VerifyLegacySubcategoriesEnabledUpgrade(string tempDir)
+    {
+        var failures = 0;
+        var path = Path.Combine(tempDir, "legacy-subcategories-enabled.json");
+        File.WriteAllText(path, """
+            {
+              "version": 2,
+              "title": "Budget Summary",
+              "isSampleData": false,
+              "categories": [
+                {
+                  "id": "income",
+                  "items": [
+                    { "id": "john", "name": "John Doe Wage", "amount": 88400.00, "period": "Yearly" }
+                  ],
+                  "subcategories": []
+                },
+                {
+                  "id": "living-expenses",
+                  "items": [],
+                  "subcategories": [
+                    {
+                      "id": "house-utilities",
+                      "name": "House & Utilities",
+                      "fillHex": "#D9EAD3",
+                      "accentHex": "#5B8A4A",
+                      "items": [ { "id": "rates", "name": "Rates", "amount": 2632.00, "period": "Yearly" } ]
+                    },
+                    { "id": "insurance", "name": "Insurance", "fillHex": "#CFE2F3", "accentHex": "#4F7FA8", "items": [] },
+                    { "id": "vehicles", "name": "Vehicles", "fillHex": "#D0E0E3", "accentHex": "#4F7C84", "items": [] },
+                    { "id": "internet", "name": "Internet", "fillHex": "#D9EAD3", "accentHex": "#5B8A4A", "items": [] },
+                    { "id": "food", "name": "Food", "fillHex": "#FCE5CD", "accentHex": "#C4843A", "items": [] },
+                    { "id": "dogs", "name": "Dogs", "fillHex": "#E6B8AF", "accentHex": "#B56A5C", "items": [] },
+                    { "id": "dental-medical", "name": "Dental / Medical", "fillHex": "#D9D2E9", "accentHex": "#7A6BA8", "items": [] },
+                    { "id": "supplements", "name": "Supplements", "fillHex": "#C9DAF8", "accentHex": "#4F73B5", "items": [] }
+                  ]
+                },
+                { "id": "debt", "items": [ { "id": "mortgage", "name": "Mortgage", "amount": 52000.00, "period": "Yearly" } ], "subcategories": [] },
+                { "id": "savings", "items": [], "subcategories": [] },
+                { "id": "charity", "items": [], "subcategories": [] },
+                { "id": "entertainment", "items": [], "subcategories": [] }
+              ]
+            }
+            """);
+
+        var loaded = new BudgetStore(path).LoadOrSeed();
+        var living = loaded.FindCategory(SampleBudget.LivingExpensesId);
+        var income = loaded.FindCategory(SampleBudget.IncomeId);
+        failures += Expect(living is not null && living.SubcategoriesEnabled, "legacy file without subcategoriesEnabled defaults living expenses on");
+        failures += Expect(living is not null && living.Subcategories.Count == 8, "legacy file without subcategoriesEnabled keeps 8 living subcategories");
+        failures += Expect(income is not null && !income.SubcategoriesEnabled, "legacy file without subcategoriesEnabled defaults income off");
+        failures += Expect(income is not null && income.Subcategories.Count == 0, "legacy file without subcategoriesEnabled does not invent income subcategories");
+        failures += Expect(loaded.FindCategory(SampleBudget.DebtId) is { SubcategoriesEnabled: false }, "legacy file defaults debt subcategories off");
+        failures += Expect(loaded.FindCategory(SampleBudget.SavingsId) is { SubcategoriesEnabled: false }, "legacy file defaults savings subcategories off");
+        failures += Expect(loaded.FindCategory(SampleBudget.CharityId) is { SubcategoriesEnabled: false }, "legacy file defaults charity subcategories off");
+        failures += Expect(loaded.FindCategory(SampleBudget.EntertainmentId) is { SubcategoriesEnabled: false }, "legacy file defaults entertainment subcategories off");
+        var rates = living is null ? null : FindItemByName(living, "Rates");
+        failures += Expect(rates is not null && rates.SubcategoryId == "house-utilities", "legacy upgrade stamps living item subcategory ids");
+
+        var missingLivingSubsPath = Path.Combine(tempDir, "legacy-missing-living-subs.json");
+        File.WriteAllText(missingLivingSubsPath, """
+            {
+              "version": 1,
+              "title": "Budget Summary",
+              "categories": [
+                { "id": "living-expenses", "items": [], "subcategories": [] },
+                { "id": "income", "items": [], "subcategories": [] }
+              ]
+            }
+            """);
+        var missing = new BudgetStore(missingLivingSubsPath).LoadOrSeed();
+        var missingLiving = missing.FindCategory(SampleBudget.LivingExpensesId);
+        failures += Expect(missingLiving is not null && missingLiving.SubcategoriesEnabled, "legacy living expenses without the flag defaults on");
+        failures += Expect(missingLiving is not null && missingLiving.Subcategories.Count == 8, "legacy living expenses without subcategories seeds the 8 defaults");
+        failures += Expect(missing.FindCategory(SampleBudget.IncomeId) is { SubcategoriesEnabled: false }, "legacy income without the flag defaults off");
+        return failures;
+    }
+
+    private static int FindSectionItemCount(CategoryDetailViewModel page, string subcategoryId)
+    {
+        var section = page.FindVisibleSection(subcategoryId);
+        return section?.Lines.Count ?? 0;
+    }
+
     private static int CountItems(BudgetSnapshot snapshot)
     {
         var count = snapshot.Income.ItemCount;
@@ -303,26 +550,10 @@ internal static class CrudVerifier
 
     private static bool CategoryAmountsAreZero(BudgetCategory category)
     {
-        if (category.HasSubcategories)
+        var items = category.CollectItems();
+        for (var i = 0; i < items.Count; i++)
         {
-            for (var s = 0; s < category.Subcategories.Count; s++)
-            {
-                var items = category.Subcategories[s].Items;
-                for (var i = 0; i < items.Count; i++)
-                {
-                    if (items[i].YearlyAmount != 0m || items[i].InputAmount != 0m)
-                    {
-                        return false;
-                    }
-                }
-            }
-
-            return true;
-        }
-
-        for (var i = 0; i < category.Items.Count; i++)
-        {
-            if (category.Items[i].YearlyAmount != 0m || category.Items[i].InputAmount != 0m)
+            if (items[i].YearlyAmount != 0m || items[i].InputAmount != 0m)
             {
                 return false;
             }
@@ -336,28 +567,12 @@ internal static class CrudVerifier
 
     private static BudgetItem? FindItemByName(BudgetCategory category, string name)
     {
-        if (category.HasSubcategories)
+        var items = category.CollectItems();
+        for (var i = 0; i < items.Count; i++)
         {
-            for (var s = 0; s < category.Subcategories.Count; s++)
+            if (string.Equals(items[i].Name, name, StringComparison.Ordinal))
             {
-                var items = category.Subcategories[s].Items;
-                for (var i = 0; i < items.Count; i++)
-                {
-                    if (string.Equals(items[i].Name, name, StringComparison.Ordinal))
-                    {
-                        return items[i];
-                    }
-                }
-            }
-
-            return null;
-        }
-
-        for (var i = 0; i < category.Items.Count; i++)
-        {
-            if (string.Equals(category.Items[i].Name, name, StringComparison.Ordinal))
-            {
-                return category.Items[i];
+                return items[i];
             }
         }
 

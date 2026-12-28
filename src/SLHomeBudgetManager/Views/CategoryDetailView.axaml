@@ -61,6 +61,18 @@
                     Spacing="8"
                     VerticalAlignment="Center"
                     Margin="12,0,0,0">
+          <Button Classes="subcategory-toggle"
+                  Classes.on="{Binding SubcategoriesEnabled}"
+                  Command="{Binding ToggleSubcategoriesCommand}"
+                  ToolTip.Tip="Turn subcategories on or off"
+                  AutomationProperties.Name="Subcategories">
+            <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+              <TextBlock Text="Subcategories" VerticalAlignment="Center" />
+              <Border Classes="toggle-track" Classes.on="{Binding SubcategoriesEnabled}">
+                <Border Classes="toggle-thumb" Classes.on="{Binding SubcategoriesEnabled}" />
+              </Border>
+            </StackPanel>
+          </Button>
           <Button Classes="ghost icon-manage"
                   IsVisible="{Binding CanManageSubcategories}"
                   Command="{Binding ManageSubcategoriesCommand}"

@@ -191,10 +191,17 @@
               <TextBlock Text="Living Expenses subcategories" Classes="section-title" />
               <TextBlock Text="{Binding LivingYearlyText, StringFormat='Yearly living costs {0}. Click a colour group to drill in.'}"
                          Classes="muted"
-                         TextWrapping="Wrap" />
+                         TextWrapping="Wrap"
+                         IsVisible="{Binding ShowLivingSubcategoryCards}" />
+              <TextBlock Text="{Binding LivingSubcategoriesNote}"
+                         Classes="muted"
+                         TextWrapping="Wrap"
+                         IsVisible="{Binding ShowLivingSubcategoriesNote}" />
             </StackPanel>
 
-            <ItemsControl ItemsSource="{Binding LivingSubcategories}" Margin="12,0,12,12">
+            <ItemsControl ItemsSource="{Binding LivingSubcategories}"
+                          Margin="12,0,12,12"
+                          IsVisible="{Binding ShowLivingSubcategoryCards}">
               <ItemsControl.ItemsPanel>
                 <ItemsPanelTemplate>
                   <UniformGrid Columns="2" />

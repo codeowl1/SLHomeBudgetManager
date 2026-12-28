@@ -93,38 +93,27 @@ public sealed class BudgetSnapshot
 
     private static void ZeroCategory(BudgetCategory category)
     {
-        if (category.HasSubcategories)
-        {
-            for (var s = 0; s < category.Subcategories.Count; s++)
-            {
-                var items = category.Subcategories[s].Items;
-                for (var i = 0; i < items.Count; i++)
-                {
-                    items[i].ZeroAmount();
-                }
-            }
-
-            return;
-        }
-
         for (var i = 0; i < category.Items.Count; i++)
         {
             category.Items[i].ZeroAmount();
+        }
+
+        for (var s = 0; s < category.Subcategories.Count; s++)
+        {
+            var items = category.Subcategories[s].Items;
+            for (var i = 0; i < items.Count; i++)
+            {
+                items[i].ZeroAmount();
+            }
         }
     }
 
     private static void ClearCategory(BudgetCategory category)
     {
-        if (category.HasSubcategories)
-        {
-            for (var s = 0; s < category.Subcategories.Count; s++)
-            {
-                category.Subcategories[s].ReplaceItems([]);
-            }
-
-            return;
-        }
-
         category.ReplaceItems([]);
+        for (var s = 0; s < category.Subcategories.Count; s++)
+        {
+            category.Subcategories[s].ReplaceItems([]);
+        }
     }
 }

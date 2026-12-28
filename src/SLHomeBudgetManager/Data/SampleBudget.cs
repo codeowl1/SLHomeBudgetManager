@@ -29,7 +29,8 @@ public static class SampleBudget
                 new BudgetItem("John Doe Wage", 88_400.00m),
                 new BudgetItem("Jane Doe Wage", 31_200.00m)
             ],
-            subcategories: []);
+            subcategories: [],
+            subcategoriesEnabled: false);
 
         var living = new BudgetCategory(
             LivingExpensesId,
@@ -104,7 +105,8 @@ public static class SampleBudget
                     new BudgetItem("Probiotics", 1_900.00m),
                     new BudgetItem("Best of Bone Broth", 680.00m)
                 ])
-            ]);
+            ],
+            subcategoriesEnabled: true);
 
         var debt = Flat(DebtId, "Debt", "#C24B4B", "#C24B4B", "#F8E8E8",
         [
@@ -142,7 +144,7 @@ public static class SampleBudget
         string accentHex,
         string softFillHex,
         IReadOnlyList<BudgetItem> items)
-        => new(id, name, titleBarHex, accentHex, softFillHex, isIncome: false, items, subcategories: []);
+        => new(id, name, titleBarHex, accentHex, softFillHex, isIncome: false, items, subcategories: [], subcategoriesEnabled: false);
 
     private static BudgetSubcategory Sub(
         string id,

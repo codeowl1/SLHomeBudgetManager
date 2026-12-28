@@ -2,15 +2,22 @@ namespace SLHomeBudgetManager.Models;
 
 public sealed class BudgetSnapshot
 {
-    public BudgetSnapshot(string title, BudgetCategory income, IReadOnlyList<BudgetCategory> outgoingCategories)
+    public BudgetSnapshot(
+        string title,
+        BudgetCategory income,
+        IReadOnlyList<BudgetCategory> outgoingCategories,
+        bool isSampleData = false)
     {
         Title = title;
         Income = income;
         OutgoingCategories = outgoingCategories;
+        IsSampleData = isSampleData;
         Recalculate();
     }
 
     public string Title { get; }
+
+    public bool IsSampleData { get; set; }
 
     public BudgetCategory Income { get; }
 
@@ -53,5 +60,71 @@ public sealed class BudgetSnapshot
 
         OutgoingYearly = outgoingYearly;
         RemainingYearly = Income.YearlyAmount - outgoingYearly;
+    }
+
+    public void ZeroAllAmounts()
+    {
+        ZeroCategory(Income);
+        for (var i = 0; i < OutgoingCategories.Count; i++)
+        {
+            ZeroCategory(OutgoingCategories[i]);
+        }
+
+        IsSampleData = false;
+        Recalculate();
+    }
+
+    public void ClearAllItems()
+    {
+        ClearCategory(Income);
+        for (var i = 0; i < OutgoingCategories.Count; i++)
+        {
+            ClearCategory(OutgoingCategories[i]);
+        }
+
+        IsSampleData = false;
+        Recalculate();
+    }
+
+    public void DismissSampleData()
+    {
+        IsSampleData = false;
+    }
+
+    private static void ZeroCategory(BudgetCategory category)
+    {
+        if (category.HasSubcategories)
+        {
+            for (var s = 0; s < category.Subcategories.Count; s++)
+            {
+                var items = category.Subcategories[s].Items;
+                for (var i = 0; i < items.Count; i++)
+                {
+                    items[i].ZeroAmount();
+                }
+            }
+
+            return;
+        }
+
+        for (var i = 0; i < category.Items.Count; i++)
+        {
+            category.Items[i].ZeroAmount();
+        }
+    }
+
+    private static void ClearCategory(BudgetCategory category)
+    {
+        if (category.HasSubcategories)
+        {
+            for (var s = 0; s < category.Subcategories.Count; s++)
+            {
+                category.Subcategories[s].ReplaceItems([]);
+            }
+
+            return;
+        }
+
+        category.ReplaceItems([]);
     }
 }

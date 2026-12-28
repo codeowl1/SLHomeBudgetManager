@@ -8,6 +8,8 @@ internal sealed class BudgetDocument
 
     public string Title { get; set; } = string.Empty;
 
+    public bool IsSampleData { get; set; }
+
     public List<BudgetCategoryDocument> Categories { get; set; } = [];
 }
 
@@ -23,6 +25,12 @@ internal sealed class BudgetCategoryDocument
 internal sealed class BudgetSubcategoryDocument
 {
     public string Id { get; set; } = string.Empty;
+
+    public string? Name { get; set; }
+
+    public string? FillHex { get; set; }
+
+    public string? AccentHex { get; set; }
 
     public List<BudgetItemDocument> Items { get; set; } = [];
 }

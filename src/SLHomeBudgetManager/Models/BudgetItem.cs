@@ -40,6 +40,12 @@ public sealed class BudgetItem
         YearlyAmount = MoneyMath.YearlyFromPeriod(inputAmount, inputPeriod);
     }
 
+    public void ZeroAmount()
+    {
+        InputAmount = 0m;
+        YearlyAmount = 0m;
+    }
+
     public static BudgetItem FromInput(string name, decimal inputAmount, BudgetPeriod inputPeriod)
         => new(
             Guid.NewGuid().ToString("N"),

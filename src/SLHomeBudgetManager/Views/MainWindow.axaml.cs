@@ -19,11 +19,37 @@ public partial class MainWindow : Window
             return;
         }
 
-        if (DataContext is MainWindowViewModel vm && vm.IsReleaseNotesVisible)
+        if (DataContext is not MainWindowViewModel vm)
+        {
+            return;
+        }
+
+        if (vm.IsStartFreshVisible)
+        {
+            vm.CloseStartFreshCommand.Execute(null);
+            e.Handled = true;
+            return;
+        }
+
+        if (vm.IsReleaseNotesVisible)
         {
             vm.CloseReleaseNotesCommand.Execute(null);
             e.Handled = true;
         }
+    }
+
+    private void OnStartFreshBackdropPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (DataContext is MainWindowViewModel vm)
+        {
+            vm.CloseStartFreshCommand.Execute(null);
+            e.Handled = true;
+        }
+    }
+
+    private void OnStartFreshModalPressed(object? sender, PointerPressedEventArgs e)
+    {
+        e.Handled = true;
     }
 
     private void OnReleaseNotesBackdropPressed(object? sender, PointerPressedEventArgs e)

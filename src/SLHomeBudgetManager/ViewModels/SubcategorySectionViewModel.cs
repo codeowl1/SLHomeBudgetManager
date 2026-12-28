@@ -1,5 +1,4 @@
 using System.Collections.ObjectModel;
-using Avalonia;
 using Avalonia.Media;
 using SLHomeBudgetManager.Models;
 
@@ -7,13 +6,10 @@ namespace SLHomeBudgetManager.ViewModels;
 
 public sealed class SubcategorySectionViewModel : ViewModelBase
 {
-    private static readonly IBrush PulseFillBrush = Brush.Parse("#F6E7A8");
-    private static readonly IBrush PulseBorderBrush = Brush.Parse("#D97706");
     private readonly IBrush _fillBrush;
+    private readonly IBrush _pulseBrush;
     private bool _isPulseHighlighted;
     private IBrush _headerBackground;
-    private IBrush _headerBorderBrush;
-    private Thickness _headerBorderThickness;
 
     public SubcategorySectionViewModel(BudgetSubcategory subcategory, IReadOnlyList<BudgetLineViewModel> lines)
     {
@@ -25,10 +21,11 @@ public sealed class SubcategorySectionViewModel : ViewModelBase
         YearlyText = MoneyMath.Format(subcategory.YearlyAmount);
         ItemCountText = subcategory.ItemCount == 1 ? "1 item" : subcategory.ItemCount + " items";
         _fillBrush = Brush.Parse(subcategory.FillHex);
+        _pulseBrush = ColourMath.DarkenBrush(subcategory.FillHex);
         FillBrush = _fillBrush;
+        PulseBrush = _pulseBrush;
         AccentBrush = Brush.Parse(subcategory.AccentHex);
         _headerBackground = _fillBrush;
-        _headerBorderBrush = Brushes.Transparent;
         Lines = new ObservableCollection<BudgetLineViewModel>(lines);
     }
 
@@ -48,6 +45,8 @@ public sealed class SubcategorySectionViewModel : ViewModelBase
 
     public IBrush FillBrush { get; }
 
+    public IBrush PulseBrush { get; }
+
     public IBrush AccentBrush { get; }
 
     public ObservableCollection<BudgetLineViewModel> Lines { get; }
@@ -59,9 +58,7 @@ public sealed class SubcategorySectionViewModel : ViewModelBase
         {
             if (SetProperty(ref _isPulseHighlighted, value))
             {
-                HeaderBackground = value ? PulseFillBrush : _fillBrush;
-                HeaderBorderBrush = value ? PulseBorderBrush : Brushes.Transparent;
-                HeaderBorderThickness = value ? new Thickness(2) : new Thickness(0);
+                HeaderBackground = value ? _pulseBrush : _fillBrush;
             }
         }
     }
@@ -70,17 +67,5 @@ public sealed class SubcategorySectionViewModel : ViewModelBase
     {
         get => _headerBackground;
         private set => SetProperty(ref _headerBackground, value);
-    }
-
-    public IBrush HeaderBorderBrush
-    {
-        get => _headerBorderBrush;
-        private set => SetProperty(ref _headerBorderBrush, value);
-    }
-
-    public Thickness HeaderBorderThickness
-    {
-        get => _headerBorderThickness;
-        private set => SetProperty(ref _headerBorderThickness, value);
     }
 }

@@ -1,0 +1,283 @@
+using System.Collections.ObjectModel;
+using System.Windows.Input;
+using SLHomeBudgetManager.Models;
+
+namespace SLHomeBudgetManager.ViewModels;
+
+public sealed class SubcategoryManagerViewModel : ViewModelBase
+{
+    private readonly BudgetCategory _category;
+    private readonly Action _onChanged;
+    private readonly Action _onClosed;
+    private bool _isOpen;
+    private bool _isAddFormOpen;
+    private string _newName = string.Empty;
+    private string _newFillHex = SubcategoryPalette.Default.FillHex;
+    private string _validationMessage = string.Empty;
+    private ColourSwatchViewModel? _selectedNewSwatch;
+
+    public SubcategoryManagerViewModel(BudgetCategory category, Action onChanged, Action onClosed)
+    {
+        _category = category;
+        _onChanged = onChanged;
+        _onClosed = onClosed;
+        CloseCommand = new RelayCommand(Close);
+        ShowAddFormCommand = new RelayCommand(ShowAddForm);
+        CancelAddCommand = new RelayCommand(CancelAdd);
+        AddCommand = new RelayCommand(Add);
+        DeleteCommand = new RelayCommand(Delete);
+        SelectNewColourCommand = new RelayCommand(SelectNewColour);
+        Rows = [];
+        NewSwatches = [];
+        RebuildNewSwatches();
+    }
+
+    public ObservableCollection<ManagedSubcategoryViewModel> Rows { get; }
+
+    public ObservableCollection<ColourSwatchViewModel> NewSwatches { get; }
+
+    public ICommand CloseCommand { get; }
+
+    public ICommand ShowAddFormCommand { get; }
+
+    public ICommand CancelAddCommand { get; }
+
+    public ICommand AddCommand { get; }
+
+    public ICommand DeleteCommand { get; }
+
+    public ICommand SelectNewColourCommand { get; }
+
+    public bool IsOpen
+    {
+        get => _isOpen;
+        private set => SetProperty(ref _isOpen, value);
+    }
+
+    public bool IsAddFormOpen
+    {
+        get => _isAddFormOpen;
+        private set => SetProperty(ref _isAddFormOpen, value);
+    }
+
+    public string NewName
+    {
+        get => _newName;
+        set
+        {
+            if (SetProperty(ref _newName, value))
+            {
+                ValidationMessage = string.Empty;
+            }
+        }
+    }
+
+    public string ValidationMessage
+    {
+        get => _validationMessage;
+        private set
+        {
+            if (SetProperty(ref _validationMessage, value))
+            {
+                OnPropertyChanged(nameof(HasValidationMessage));
+            }
+        }
+    }
+
+    public bool HasValidationMessage => !string.IsNullOrWhiteSpace(_validationMessage);
+
+    public void Open()
+    {
+        RefreshRows();
+        ResetAddForm();
+        ValidationMessage = string.Empty;
+        IsOpen = true;
+    }
+
+    public void ShowAddForm()
+    {
+        if (!IsOpen)
+        {
+            Open();
+        }
+
+        ResetAddForm();
+        IsAddFormOpen = true;
+    }
+
+    public void Close()
+    {
+        if (!IsOpen)
+        {
+            return;
+        }
+
+        IsOpen = false;
+        ResetAddForm();
+        ValidationMessage = string.Empty;
+        _onClosed();
+    }
+
+    public void RefreshRows()
+    {
+        Rows.Clear();
+        for (var i = 0; i < _category.Subcategories.Count; i++)
+        {
+            Rows.Add(new ManagedSubcategoryViewModel(
+                _category.Subcategories[i],
+                Rename,
+                Recolour,
+                DeleteCommand));
+        }
+    }
+
+    private void Add()
+    {
+        var name = NewName.Trim();
+        if (string.IsNullOrWhiteSpace(name))
+        {
+            ValidationMessage = "Enter a subcategory name.";
+            return;
+        }
+
+        if (_category.HasSubcategoryName(name))
+        {
+            ValidationMessage = "That subcategory name is already used.";
+            return;
+        }
+
+        var fillHex = _selectedNewSwatch?.FillHex ?? SubcategoryPalette.Default.FillHex;
+        var accentHex = _selectedNewSwatch?.AccentHex ?? SubcategoryPalette.AccentForFill(fillHex);
+        _category.AddSubcategory(name, fillHex, accentHex);
+        ResetAddForm();
+        ValidationMessage = string.Empty;
+        RefreshRows();
+        _onChanged();
+    }
+
+    private void CancelAdd()
+    {
+        ResetAddForm();
+        ValidationMessage = string.Empty;
+    }
+
+    private void ResetAddForm()
+    {
+        NewName = string.Empty;
+        SelectNewFill(SubcategoryPalette.Default.FillHex);
+        IsAddFormOpen = false;
+    }
+
+    private void Rename(ManagedSubcategoryViewModel row, string name)
+    {
+        var trimmed = name.Trim();
+        var current = _category.FindSubcategory(row.Id);
+        if (current is null)
+        {
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(trimmed))
+        {
+            ValidationMessage = "Enter a subcategory name.";
+            return;
+        }
+
+        if (_category.HasSubcategoryName(trimmed, row.Id))
+        {
+            ValidationMessage = "That subcategory name is already used.";
+            return;
+        }
+
+        if (string.Equals(current.Name, trimmed, StringComparison.Ordinal))
+        {
+            ValidationMessage = string.Empty;
+            return;
+        }
+
+        _category.UpdateSubcategory(row.Id, trimmed, current.FillHex, current.AccentHex);
+        ValidationMessage = string.Empty;
+        _onChanged();
+    }
+
+    private void Recolour(ManagedSubcategoryViewModel row, ColourSwatchViewModel swatch)
+    {
+        var current = _category.FindSubcategory(row.Id);
+        if (current is null)
+        {
+            return;
+        }
+
+        if (string.Equals(current.FillHex, swatch.FillHex, StringComparison.OrdinalIgnoreCase))
+        {
+            row.ApplyFill(swatch.FillHex);
+            return;
+        }
+
+        _category.UpdateSubcategory(row.Id, current.Name, swatch.FillHex, swatch.AccentHex);
+        row.ApplyFill(swatch.FillHex);
+        ValidationMessage = string.Empty;
+        _onChanged();
+    }
+
+    private void Delete(object? parameter)
+    {
+        var id = parameter as string ?? (parameter as ManagedSubcategoryViewModel)?.Id;
+        if (string.IsNullOrWhiteSpace(id))
+        {
+            return;
+        }
+
+        var subcategory = _category.FindSubcategory(id);
+        if (subcategory is null)
+        {
+            return;
+        }
+
+        if (subcategory.ItemCount > 0)
+        {
+            ValidationMessage = "Move or delete the items in \"" + subcategory.Name + "\" before removing it.";
+            return;
+        }
+
+        if (_category.RemoveSubcategory(id))
+        {
+            ValidationMessage = string.Empty;
+            RefreshRows();
+            _onChanged();
+        }
+    }
+
+    private void SelectNewColour(object? parameter)
+    {
+        if (parameter is ColourSwatchViewModel swatch)
+        {
+            SelectNewFill(swatch.FillHex);
+        }
+    }
+
+    private void SelectNewFill(string fillHex)
+    {
+        _newFillHex = fillHex;
+        for (var i = 0; i < NewSwatches.Count; i++)
+        {
+            var selected = string.Equals(NewSwatches[i].FillHex, fillHex, StringComparison.OrdinalIgnoreCase);
+            NewSwatches[i].IsSelected = selected;
+            if (selected)
+            {
+                _selectedNewSwatch = NewSwatches[i];
+            }
+        }
+    }
+
+    private void RebuildNewSwatches()
+    {
+        NewSwatches.Clear();
+        for (var i = 0; i < SubcategoryPalette.Swatches.Count; i++)
+        {
+            NewSwatches.Add(new ColourSwatchViewModel(SubcategoryPalette.Swatches[i], SelectNewColourCommand));
+        }
+
+        SelectNewFill(_newFillHex);
+    }
+}

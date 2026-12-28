@@ -43,6 +43,7 @@ public sealed class CategoryDetailViewModel : ViewModelBase
         SoftFillBrush = Brush.Parse(category.SoftFillHex);
         HasSubcategories = category.HasSubcategories;
         IsFlatList = !category.HasSubcategories;
+        CanManageSubcategories = category.HasSubcategories;
         SearchPlaceholder = category.IsIncome ? "Filter income sources" : "Filter items";
         GoBackCommand = new RelayCommand(GoBack);
         AddItemCommand = new RelayCommand(BeginAdd);
@@ -50,7 +51,9 @@ public sealed class CategoryDetailViewModel : ViewModelBase
         RequestDeleteCommand = new RelayCommand(RequestDelete);
         ConfirmDeleteCommand = new RelayCommand(ConfirmDelete);
         CancelDeleteCommand = new RelayCommand(CancelDelete);
+        ManageSubcategoriesCommand = new RelayCommand(BeginManageSubcategories);
         Editor = new ItemEditorViewModel(SaveEditor, CancelEditor);
+        Manager = new SubcategoryManagerViewModel(category, OnSubcategoriesChanged, OnManagerClosed);
         Refresh();
     }
 
@@ -70,11 +73,15 @@ public sealed class CategoryDetailViewModel : ViewModelBase
 
     public bool IsFlatList { get; }
 
+    public bool CanManageSubcategories { get; }
+
     public string SearchPlaceholder { get; }
 
     public string? FocusSubcategoryId { get; }
 
     public ItemEditorViewModel Editor { get; }
+
+    public SubcategoryManagerViewModel Manager { get; }
 
     public ObservableCollection<SubcategorySectionViewModel> VisibleSections { get; } = [];
 
@@ -91,6 +98,8 @@ public sealed class CategoryDetailViewModel : ViewModelBase
     public ICommand ConfirmDeleteCommand { get; }
 
     public ICommand CancelDeleteCommand { get; }
+
+    public ICommand ManageSubcategoriesCommand { get; }
 
     public string SubtotalWeeklyText
     {
@@ -160,8 +169,22 @@ public sealed class CategoryDetailViewModel : ViewModelBase
     public void BeginAdd()
     {
         CancelDelete();
+        Manager.Close();
         Editor.OpenAdd(_category);
         StatusMessage = "Enter the new item details, then save.";
+    }
+
+    public void BeginManageSubcategories()
+    {
+        if (!CanManageSubcategories)
+        {
+            return;
+        }
+
+        CancelDelete();
+        Editor.Close();
+        Manager.Open();
+        StatusMessage = "Add, rename, recolour, or delete unused subcategories.";
     }
 
     public void ClearSearchFilter()
@@ -209,6 +232,7 @@ public sealed class CategoryDetailViewModel : ViewModelBase
         }
 
         CancelDelete();
+        Manager.Close();
         Editor.OpenEdit(_category, item, subcategory?.Id);
         StatusMessage = "Update the item details, then save.";
     }
@@ -227,6 +251,7 @@ public sealed class CategoryDetailViewModel : ViewModelBase
         }
 
         Editor.Close();
+        Manager.Close();
         _pendingDeleteItemId = item.Id;
         _pendingDeleteName = item.Name;
         OnPropertyChanged(nameof(IsDeleteConfirmVisible));
@@ -297,6 +322,23 @@ public sealed class CategoryDetailViewModel : ViewModelBase
     private void CancelEditor()
     {
         Editor.Close();
+        StatusMessage = "Add, edit, or delete items. Changes save automatically.";
+    }
+
+    private void OnSubcategoriesChanged()
+    {
+        _onBudgetChanged();
+        Refresh();
+        if (Editor.IsOpen)
+        {
+            Editor.RefreshSubcategories(_category);
+        }
+
+        StatusMessage = "Subcategories updated. Changes save automatically.";
+    }
+
+    private void OnManagerClosed()
+    {
         StatusMessage = "Add, edit, or delete items. Changes save automatically.";
     }
 

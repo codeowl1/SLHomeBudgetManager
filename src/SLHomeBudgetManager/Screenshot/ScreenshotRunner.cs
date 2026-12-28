@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
+using Avalonia.Input;
 using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -54,6 +55,23 @@ internal static class ScreenshotRunner
                 }
             }
         });
+        CaptureEditorOverScrolledList(outputDir, "editor-shadow-scrolled-list.png", 1440, 900);
+        Capture(outputDir, "living-expenses", "manage-subcategories.png", 1440, 1280, window =>
+        {
+            if (window.DataContext is MainWindowViewModel vm)
+            {
+                vm.CategoryPage?.BeginManageSubcategories();
+            }
+        });
+        Capture(outputDir, "living-expenses", "manage_subcategories_add_open.png", 1440, 1280, window =>
+        {
+            if (window.DataContext is MainWindowViewModel vm && vm.CategoryPage is not null)
+            {
+                vm.CategoryPage.BeginManageSubcategories();
+                vm.CategoryPage.Manager.ShowAddForm();
+                vm.CategoryPage.Manager.NewName = "Pets";
+            }
+        });
         CaptureSubcategoryJump(outputDir, "supplements", "subcategory-jump-supplements.png", 1440, 900);
         Capture(outputDir, "dashboard", "sidebar-update-available.png", 1440, 980, ShowPreviewUpdate);
         Capture(outputDir, "dashboard", "sidebar-update-available-min.png", 1180, 760, ShowPreviewUpdate);
@@ -65,6 +83,15 @@ internal static class ScreenshotRunner
                 vm.OpenReleaseNotesCommand.Execute(null);
             }
         });
+        Capture(outputDir, "dashboard", "start-fresh-modal.png", 1440, 980, window =>
+        {
+            if (window.DataContext is MainWindowViewModel vm)
+            {
+                vm.OpenStartFreshCommand.Execute(null);
+            }
+        });
+        Capture(outputDir, "living-expenses", "living_expenses_clean_default.png", 1440, 1280);
+        CaptureLivingExpensesRowHover(outputDir, "living_expenses_row_hover.png", 1440, 1280);
         return 0;
     }
 
@@ -127,6 +154,132 @@ internal static class ScreenshotRunner
 
         SaveFrame(window, outputDir, fileName, pageId);
         window.Close();
+    }
+
+    private static void CaptureLivingExpensesRowHover(
+        string outputDir,
+        string fileName,
+        double width,
+        double height)
+    {
+        var window = App.CreateMainWindow("living-expenses", checkForUpdatesOnStartup: false);
+        window.Width = width;
+        window.Height = height;
+        window.WindowState = WindowState.Normal;
+        window.Show();
+        Pump();
+        Pump();
+
+        Border? row = null;
+        for (var attempt = 0; attempt < 8 && row is null; attempt++)
+        {
+            Pump();
+            row = FindFirstItemRow(window);
+        }
+
+        if (row is null)
+        {
+            throw new InvalidOperationException("Could not find a Living Expenses item row to hover.");
+        }
+
+        var origin = row.TranslatePoint(new Point(0, 0), window)
+            ?? throw new InvalidOperationException("Could not map the hovered item row into window coordinates.");
+        var hoverPoint = new Point(
+            origin.X + Math.Max(24, row.Bounds.Width * 0.35),
+            origin.Y + (row.Bounds.Height / 2));
+        window.MouseMove(hoverPoint, RawInputModifiers.None);
+        Pump();
+        Thread.Sleep(180);
+        Pump();
+        Pump();
+
+        if (!row.IsPointerOver)
+        {
+            throw new InvalidOperationException("Headless pointer hover did not activate the item row.");
+        }
+
+        SaveFrame(window, outputDir, fileName, "living-expenses");
+        window.Close();
+    }
+
+    private static Border? FindFirstItemRow(MainWindow window)
+    {
+        foreach (var visual in window.GetVisualDescendants())
+        {
+            if (visual is Border border && border.Classes.Contains("item-row") && border.Bounds.Height > 0)
+            {
+                return border;
+            }
+        }
+
+        return null;
+    }
+
+    private static void CaptureEditorOverScrolledList(
+        string outputDir,
+        string fileName,
+        double width,
+        double height)
+    {
+        var window = App.CreateMainWindow("living-expenses", checkForUpdatesOnStartup: false);
+        window.Width = width;
+        window.Height = height;
+        window.WindowState = WindowState.Normal;
+        window.Show();
+        Pump();
+        Pump();
+
+        CategoryDetailView? detailView = null;
+        for (var attempt = 0; attempt < 8 && detailView is null; attempt++)
+        {
+            Pump();
+            detailView = FindCategoryDetailView(window);
+        }
+
+        detailView?.ScrollItemList(220);
+        Pump();
+
+        if (window.DataContext is MainWindowViewModel vm && vm.CategoryPage is not null)
+        {
+            var itemId = FindFirstVisibleItemId(vm.CategoryPage);
+            if (itemId is not null)
+            {
+                vm.CategoryPage.EditItemCommand.Execute(itemId);
+            }
+            else
+            {
+                vm.CategoryPage.BeginAdd();
+                vm.CategoryPage.Editor.Name = "Garden mulch";
+                vm.CategoryPage.Editor.AmountText = "180";
+            }
+        }
+
+        Pump();
+        detailView?.ScrollItemList(220);
+        Pump();
+        Pump();
+
+        SaveFrame(window, outputDir, fileName, "living-expenses");
+        window.Close();
+    }
+
+    private static string? FindFirstVisibleItemId(CategoryDetailViewModel page)
+    {
+        if (page.VisibleLines.Count > 0)
+        {
+            return page.VisibleLines[0].Id;
+        }
+
+        for (var i = 0; i < page.VisibleSections.Count; i++)
+        {
+            var lines = page.VisibleSections[i].Lines;
+            if (lines.Count > 0)
+            {
+                return lines[0].Id;
+            }
+        }
+
+        return null;
     }
 
     private static void CaptureSubcategoryJump(

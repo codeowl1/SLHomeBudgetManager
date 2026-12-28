@@ -30,14 +30,28 @@
           </StackPanel>
 
           <StackPanel DockPanel.Dock="Bottom" Spacing="10" Margin="0,16,0,0">
-            <Border Background="#24343D" CornerRadius="12" Padding="12">
-              <StackPanel Spacing="4">
+            <Border Background="#24343D"
+                    CornerRadius="12"
+                    Padding="12"
+                    IsVisible="{Binding IsSampleDataVisible}">
+              <StackPanel Spacing="8">
                 <TextBlock Text="SAMPLE DATA" Classes="eyebrow" Foreground="#9AADB8" />
-                <TextBlock Text="Budget Template 1.1" Foreground="#F7F4EE" FontWeight="SemiBold" />
-                <TextBlock Text="Figures match the 2022 spreadsheet, including the $12.63 weekly surplus."
+                <TextBlock Text="Explore with sample figures"
+                           Foreground="#F7F4EE"
+                           FontWeight="SemiBold"
+                           TextWrapping="Wrap" />
+                <TextBlock Text="Sample figures are loaded so you can explore the layout."
                            TextWrapping="Wrap"
                            Foreground="#9AADB8"
                            FontSize="12" />
+                <Button Classes="sidebar-update-primary"
+                        Content="Start Fresh"
+                        Command="{Binding OpenStartFreshCommand}"
+                        HorizontalAlignment="Stretch" />
+                <Button Classes="sidebar-update-ghost"
+                        Content="Dismiss"
+                        Command="{Binding DismissSampleDataCommand}"
+                        HorizontalAlignment="Stretch" />
               </StackPanel>
             </Border>
 
@@ -144,9 +158,59 @@
           </Grid>
         </Border>
 
-        <ContentControl Content="{Binding CurrentPage}" Margin="0" />
+        <ContentControl Content="{Binding CurrentPage}" Margin="0" ClipToBounds="False" />
       </DockPanel>
     </Grid>
+
+    <Border IsVisible="{Binding IsStartFreshVisible}"
+            Background="#990E1519"
+            PointerPressed="OnStartFreshBackdropPressed">
+      <Border Width="600"
+              MaxWidth="600"
+              Margin="32"
+              Background="#FFFCF8"
+              BorderBrush="#E4DDD0"
+              BorderThickness="1"
+              CornerRadius="16"
+              Padding="24"
+              HorizontalAlignment="Center"
+              VerticalAlignment="Center"
+              PointerPressed="OnStartFreshModalPressed">
+        <StackPanel Spacing="14">
+          <StackPanel Spacing="4">
+            <TextBlock Text="START FRESH" Classes="eyebrow" />
+            <TextBlock Text="Replace the sample figures"
+                       FontSize="22"
+                       FontWeight="SemiBold"
+                       Foreground="#1C2830"
+                       TextWrapping="Wrap" />
+            <TextBlock Text="Choose how you want to begin your own household budget. Categories and Living Expenses subcategories stay in place either way."
+                       Classes="muted"
+                       TextWrapping="Wrap" />
+          </StackPanel>
+          <Button Classes="primary"
+                  Content="Zero all amounts"
+                  Command="{Binding ZeroAllAmountsCommand}"
+                  HorizontalAlignment="Stretch"
+                  HorizontalContentAlignment="Center" />
+          <TextBlock Text="Keep every category, subcategory, and item name as a checklist, and set all amounts to 0."
+                     Classes="muted"
+                     TextWrapping="Wrap" />
+          <Button Classes="ghost"
+                  Content="Clear all items"
+                  Command="{Binding ClearAllItemsCommand}"
+                  HorizontalAlignment="Stretch"
+                  HorizontalContentAlignment="Center" />
+          <TextBlock Text="Keep the categories and subcategories, and remove every item for a blank slate."
+                     Classes="muted"
+                     TextWrapping="Wrap" />
+          <Button Classes="ghost"
+                  Content="Cancel"
+                  Command="{Binding CloseStartFreshCommand}"
+                  HorizontalAlignment="Right" />
+        </StackPanel>
+      </Border>
+    </Border>
 
     <Border IsVisible="{Binding IsReleaseNotesVisible}"
             Background="#990E1519"

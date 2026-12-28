@@ -186,7 +186,11 @@ public sealed class ItemEditorViewModel : ViewModelBase
         Name = string.Empty;
         AmountText = string.Empty;
         Period = category.DefaultInputPeriod;
-        ConfigureSubcategories(category, selectedId: category.HasSubcategories ? category.Subcategories[0].Id : null);
+        ConfigureSubcategories(
+            category,
+            selectedId: category.HasSubcategories && category.Subcategories.Count > 0
+                ? category.Subcategories[0].Id
+                : null);
         _showValidation = false;
         IsOpen = true;
         RefreshPreview();
@@ -210,6 +214,11 @@ public sealed class ItemEditorViewModel : ViewModelBase
     {
         IsOpen = false;
         ValidationMessage = string.Empty;
+    }
+
+    public void RefreshSubcategories(BudgetCategory category)
+    {
+        ConfigureSubcategories(category, SelectedSubcategory?.Id);
     }
 
     public bool TryGetValues(out string name, out decimal amount, out BudgetPeriod period, out string? subcategoryId)

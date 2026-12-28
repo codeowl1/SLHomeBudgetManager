@@ -36,6 +36,8 @@ public sealed class MainWindowViewModel : ViewModelBase
     private bool _isCheckingForUpdates;
     private bool _isInstallingUpdate;
     private bool _isReleaseNotesVisible;
+    private bool _isStartFreshVisible;
+    private bool _isSampleDataVisible;
     private string _releaseNotesTitle = string.Empty;
     private string _releaseNotesMeta = string.Empty;
     private string _releaseNotesBody = ReleaseNotesFormatter.EmptyFallback;
@@ -69,6 +71,11 @@ public sealed class MainWindowViewModel : ViewModelBase
         OpenReleaseNotesCommand = new RelayCommand(OpenReleaseNotes, _ => _isUpdateAvailable && !_isInstallingUpdate);
         CloseReleaseNotesCommand = new RelayCommand(CloseReleaseNotes);
         DismissUpdateCommand = new RelayCommand(DismissUpdate, _ => !_isInstallingUpdate);
+        OpenStartFreshCommand = new RelayCommand(OpenStartFresh, _ => _snapshot.IsSampleData);
+        CloseStartFreshCommand = new RelayCommand(CloseStartFresh);
+        DismissSampleDataCommand = new RelayCommand(DismissSampleData, _ => _snapshot.IsSampleData);
+        ZeroAllAmountsCommand = new RelayCommand(ZeroAllAmounts);
+        ClearAllItemsCommand = new RelayCommand(ClearAllItems);
 
         NavItems =
         [
@@ -90,6 +97,7 @@ public sealed class MainWindowViewModel : ViewModelBase
         ];
 
         Dashboard = new DashboardViewModel(snapshot, OpenCategoryCommand, OpenSubcategoryCommand);
+        _isSampleDataVisible = snapshot.IsSampleData;
         ApplyPeriodSelection();
         ShowDashboard();
 
@@ -101,7 +109,7 @@ public sealed class MainWindowViewModel : ViewModelBase
 
     public string AppTitle { get; } = "SL Home Budget";
 
-    public string HouseholdLabel { get; } = "2022 household budget";
+    public string HouseholdLabel { get; } = "Household budget";
 
     public string AppVersionDisplay { get; } = "Installed: " + AppVersion.Display;
 
@@ -130,6 +138,16 @@ public sealed class MainWindowViewModel : ViewModelBase
     public ICommand CloseReleaseNotesCommand { get; }
 
     public ICommand DismissUpdateCommand { get; }
+
+    public ICommand OpenStartFreshCommand { get; }
+
+    public ICommand CloseStartFreshCommand { get; }
+
+    public ICommand DismissSampleDataCommand { get; }
+
+    public ICommand ZeroAllAmountsCommand { get; }
+
+    public ICommand ClearAllItemsCommand { get; }
 
     public ViewModelBase CurrentPage
     {
@@ -275,6 +293,18 @@ public sealed class MainWindowViewModel : ViewModelBase
         private set => SetProperty(ref _isReleaseNotesVisible, value);
     }
 
+    public bool IsStartFreshVisible
+    {
+        get => _isStartFreshVisible;
+        private set => SetProperty(ref _isStartFreshVisible, value);
+    }
+
+    public bool IsSampleDataVisible
+    {
+        get => _isSampleDataVisible;
+        private set => SetProperty(ref _isSampleDataVisible, value);
+    }
+
     public string ReleaseNotesTitle
     {
         get => _releaseNotesTitle;
@@ -341,8 +371,61 @@ public sealed class MainWindowViewModel : ViewModelBase
         _snapshot.Recalculate();
         Dashboard.Refresh();
         ApplyPeriodSelection();
+        RefreshSampleDataState();
         _store?.Save(_snapshot);
         CategoryPage?.Refresh();
+    }
+
+    private void OpenStartFresh(object? parameter)
+    {
+        if (!_snapshot.IsSampleData)
+        {
+            return;
+        }
+
+        IsStartFreshVisible = true;
+    }
+
+    private void CloseStartFresh(object? parameter)
+    {
+        IsStartFreshVisible = false;
+    }
+
+    private void DismissSampleData(object? parameter)
+    {
+        _snapshot.DismissSampleData();
+        IsStartFreshVisible = false;
+        RefreshSampleDataState();
+        _store?.Save(_snapshot);
+    }
+
+    private void ZeroAllAmounts(object? parameter)
+    {
+        _snapshot.ZeroAllAmounts();
+        FinishStartFresh();
+    }
+
+    private void ClearAllItems(object? parameter)
+    {
+        _snapshot.ClearAllItems();
+        FinishStartFresh();
+    }
+
+    private void FinishStartFresh()
+    {
+        IsStartFreshVisible = false;
+        RefreshSampleDataState();
+        Dashboard.Refresh();
+        ApplyPeriodSelection();
+        _store?.Save(_snapshot);
+        CategoryPage?.Refresh();
+    }
+
+    private void RefreshSampleDataState()
+    {
+        IsSampleDataVisible = _snapshot.IsSampleData;
+        RaiseCommand(OpenStartFreshCommand);
+        RaiseCommand(DismissSampleDataCommand);
     }
 
     private async Task CheckForUpdatesAsync(bool manual)

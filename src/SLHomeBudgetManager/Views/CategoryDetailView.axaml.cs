@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using SLHomeBudgetManager.Models;
 using SLHomeBudgetManager.ViewModels;
 
 namespace SLHomeBudgetManager.Views;
@@ -21,6 +22,27 @@ public partial class CategoryDetailView : UserControl
         AttachedToVisualTree += OnAttachedToVisualTree;
         DetachedFromVisualTree += OnDetachedFromVisualTree;
         DataContextChanged += OnDataContextChanged;
+    }
+
+    public void ScrollItemList(double offsetY)
+    {
+        var scrollViewer = ListScrollViewer;
+        if (scrollViewer is null)
+        {
+            return;
+        }
+
+        var maxY = Math.Max(0, scrollViewer.Extent.Height - scrollViewer.Viewport.Height);
+        if (offsetY < 0)
+        {
+            offsetY = 0;
+        }
+        else if (offsetY > maxY)
+        {
+            offsetY = maxY;
+        }
+
+        scrollViewer.Offset = new Vector(scrollViewer.Offset.X, offsetY);
     }
 
     public bool FocusSubcategoryHeader(bool holdHighlight = false)
@@ -144,8 +166,8 @@ public partial class CategoryDetailView : UserControl
     {
         StopPulse(clearHighlight: true);
         _focusedSubcategoryId = subcategoryId;
-        ApplyHeaderHighlight(subcategoryId, highlighted: true);
-        viewModel.SetPulseHighlight(subcategoryId, highlighted: true);
+        ApplyHeaderHighlight(subcategoryId, highlighted: holdHighlight);
+        viewModel.SetPulseHighlight(subcategoryId, highlighted: holdHighlight);
 
         if (holdHighlight)
         {
@@ -155,7 +177,7 @@ public partial class CategoryDetailView : UserControl
         _pulseTicks = 0;
         _pulseTimer = new DispatcherTimer
         {
-            Interval = TimeSpan.FromMilliseconds(180)
+            Interval = TimeSpan.FromMilliseconds(220)
         };
         _pulseTimer.Tick += OnPulseTick;
         _pulseTimer.Start();
@@ -170,12 +192,12 @@ public partial class CategoryDetailView : UserControl
         }
 
         _pulseTicks++;
-        var highlighted = _pulseTicks % 2 == 0;
+        // Two pulses: normal → darker → normal → darker → normal.
+        var highlighted = _pulseTicks == 1 || _pulseTicks == 3;
         ApplyHeaderHighlight(_focusedSubcategoryId, highlighted);
         viewModel.SetPulseHighlight(_focusedSubcategoryId, highlighted);
 
-        // 3 on/off cycles = 6 ticks after the initial highlight.
-        if (_pulseTicks >= 6)
+        if (_pulseTicks >= 4)
         {
             StopPulse(clearHighlight: true);
         }
@@ -214,18 +236,17 @@ public partial class CategoryDetailView : UserControl
             var section = viewModel.FindVisibleSection(subcategoryId);
             if (section is not null)
             {
-                header.Background = highlighted ? PulseFillBrush : section.FillBrush;
-                header.BorderBrush = highlighted ? PulseBorderBrush : Brushes.Transparent;
-                header.BorderThickness = highlighted ? new Thickness(2) : new Thickness(0);
+                header.Background = highlighted ? section.PulseBrush : section.FillBrush;
+                header.BorderBrush = Brushes.Transparent;
+                header.BorderThickness = new Thickness(0);
                 return;
             }
         }
 
-        header.Background = highlighted ? PulseFillBrush : header.Background;
-        header.BorderBrush = highlighted ? PulseBorderBrush : Brushes.Transparent;
-        header.BorderThickness = highlighted ? new Thickness(2) : new Thickness(0);
+        header.Background = highlighted && header.Background is not null
+            ? ColourMath.DarkenBrush(header.Background)
+            : header.Background;
+        header.BorderBrush = Brushes.Transparent;
+        header.BorderThickness = new Thickness(0);
     }
-
-    private static readonly IBrush PulseFillBrush = Brush.Parse("#F6E7A8");
-    private static readonly IBrush PulseBorderBrush = Brush.Parse("#D97706");
 }

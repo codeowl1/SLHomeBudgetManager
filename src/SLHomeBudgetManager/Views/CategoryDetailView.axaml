@@ -2,8 +2,9 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:SLHomeBudgetManager.ViewModels"
              x:Class="SLHomeBudgetManager.Views.CategoryDetailView"
-             x:DataType="vm:CategoryDetailViewModel">
-  <DockPanel>
+             x:DataType="vm:CategoryDetailViewModel"
+             ClipToBounds="False">
+  <DockPanel ClipToBounds="False">
     <Border DockPanel.Dock="Top" Background="{Binding TitleBarBrush}" Padding="28,18">
       <Grid ColumnDefinitions="*,Auto">
         <StackPanel Spacing="6">
@@ -55,16 +56,37 @@
                  Watermark="{Binding SearchPlaceholder}"
                  Text="{Binding SearchText}"
                  VerticalAlignment="Center" />
-        <Button Grid.Column="1"
-                Classes="primary"
-                Content="+ Add Item"
-                Command="{Binding AddItemCommand}"
-                VerticalAlignment="Center"
-                Margin="12,0,0,0" />
+        <StackPanel Grid.Column="1"
+                    Orientation="Horizontal"
+                    Spacing="8"
+                    VerticalAlignment="Center"
+                    Margin="12,0,0,0">
+          <Button Classes="ghost icon-manage"
+                  IsVisible="{Binding CanManageSubcategories}"
+                  Command="{Binding ManageSubcategoriesCommand}"
+                  ToolTip.Tip="Manage subcategories"
+                  AutomationProperties.Name="Manage subcategories">
+            <PathIcon Data="M4,4 H10 V10 H4 Z M14,4 H20 V10 H14 Z M4,14 H10 V20 H4 Z M14,14 H20 V20 H14 Z"
+                      Width="16"
+                      Height="16" />
+          </Button>
+          <Button Classes="primary icon-add"
+                  Command="{Binding AddItemCommand}"
+                  ToolTip.Tip="Add item"
+                  AutomationProperties.Name="Add item">
+            <PathIcon Data="M19,13 H13 V19 H11 V13 H5 V11 H11 V5 H13 V11 H19 V13 Z"
+                      Width="16"
+                      Height="16" />
+          </Button>
+        </StackPanel>
       </Grid>
     </Border>
 
-    <Border DockPanel.Dock="Top" Classes="editor" IsVisible="{Binding Editor.IsOpen}">
+    <Border DockPanel.Dock="Top"
+            Classes="editor"
+            ZIndex="20"
+            ClipToBounds="False"
+            IsVisible="{Binding Editor.IsOpen}">
       <StackPanel Spacing="12">
         <TextBlock Text="{Binding Editor.Title}" Classes="section-title" />
         <Grid ColumnDefinitions="2*,*,Auto,Auto" ColumnSpacing="12">
@@ -128,6 +150,161 @@
     </Border>
 
     <Border DockPanel.Dock="Top"
+            Classes="editor"
+            ZIndex="20"
+            ClipToBounds="False"
+            IsVisible="{Binding Manager.IsOpen}"
+            MaxHeight="640">
+      <DockPanel>
+        <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto,Auto" Margin="0,0,0,12">
+          <StackPanel Spacing="2">
+            <TextBlock Text="Manage subcategories" Classes="section-title" />
+            <TextBlock Text="Rename or recolour a group, or add a new pastel subcategory. Empty groups can be deleted."
+                       Classes="muted"
+                       TextWrapping="Wrap" />
+          </StackPanel>
+          <Button Grid.Column="1"
+                  Classes="primary"
+                  Content="+ Add"
+                  Command="{Binding Manager.ShowAddFormCommand}"
+                  ToolTip.Tip="Add subcategory"
+                  AutomationProperties.Name="Add subcategory"
+                  VerticalAlignment="Center"
+                  Margin="12,0,8,0" />
+          <Button Grid.Column="2"
+                  Classes="ghost"
+                  Content="Close"
+                  Command="{Binding Manager.CloseCommand}"
+                  VerticalAlignment="Center" />
+        </Grid>
+
+        <Border DockPanel.Dock="Top"
+                IsVisible="{Binding Manager.IsAddFormOpen}"
+                Background="#F7F3EB"
+                CornerRadius="10"
+                Padding="12"
+                Margin="0,0,0,12">
+          <StackPanel Spacing="8">
+            <TextBlock Text="New subcategory" FontWeight="SemiBold" />
+            <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+              <TextBox Classes="search"
+                       Text="{Binding Manager.NewName}"
+                       Watermark="New subcategory name"
+                       MinWidth="0" />
+              <Button Grid.Column="1"
+                      Classes="ghost"
+                      Content="Cancel"
+                      Command="{Binding Manager.CancelAddCommand}"
+                      VerticalAlignment="Center" />
+              <Button Grid.Column="2"
+                      Classes="primary"
+                      Content="Add"
+                      Command="{Binding Manager.AddCommand}"
+                      VerticalAlignment="Center" />
+            </Grid>
+            <ItemsControl ItemsSource="{Binding Manager.NewSwatches}">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <WrapPanel />
+                </ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:ColourSwatchViewModel">
+                  <Button Classes="swatch"
+                          Classes.selected="{Binding IsSelected}"
+                          Background="{Binding FillBrush}"
+                          ToolTip.Tip="{Binding Name}"
+                          AutomationProperties.Name="{Binding Name}"
+                          Command="{Binding SelectCommand}"
+                          CommandParameter="{Binding}"
+                          Margin="0,0,6,6" />
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <TextBlock Text="{Binding Manager.ValidationMessage}"
+                       IsVisible="{Binding Manager.HasValidationMessage}"
+                       Foreground="#C23B3B" />
+          </StackPanel>
+        </Border>
+
+      <ScrollViewer VerticalScrollBarVisibility="Auto">
+      <StackPanel Spacing="12">
+        <ItemsControl ItemsSource="{Binding Manager.Rows}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:ManagedSubcategoryViewModel">
+              <Border Background="#FFFCF8"
+                      BorderBrush="#E4DDD0"
+                      BorderThickness="1"
+                      CornerRadius="10"
+                      Padding="12,10"
+                      Margin="0,0,0,8">
+                <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="12">
+                  <Border Width="28"
+                          Height="28"
+                          CornerRadius="8"
+                          Background="{Binding FillBrush}"
+                          BorderBrush="#E4DDD0"
+                          BorderThickness="1"
+                          VerticalAlignment="Center" />
+                  <StackPanel Grid.Column="1" Spacing="6">
+                    <TextBox Classes="search"
+                             Text="{Binding Name}"
+                             MinWidth="0"
+                             Watermark="Subcategory name" />
+                    <ItemsControl ItemsSource="{Binding Swatches}">
+                      <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                          <WrapPanel />
+                        </ItemsPanelTemplate>
+                      </ItemsControl.ItemsPanel>
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:ColourSwatchViewModel">
+                          <Button Classes="swatch"
+                                  Classes.selected="{Binding IsSelected}"
+                                  Background="{Binding FillBrush}"
+                                  ToolTip.Tip="{Binding Name}"
+                                  AutomationProperties.Name="{Binding Name}"
+                                  Command="{Binding SelectCommand}"
+                                  CommandParameter="{Binding}"
+                                  Margin="0,0,6,6" />
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                  </StackPanel>
+                  <TextBlock Grid.Column="2"
+                             Text="{Binding ItemCountText}"
+                             Classes="muted"
+                             VerticalAlignment="Center" />
+                  <Border Grid.Column="3"
+                          ToolTip.Tip="{Binding DeleteHint}"
+                          VerticalAlignment="Center">
+                    <Button Classes="row-icon-danger"
+                            IsEnabled="{Binding CanDelete}"
+                            ToolTip.Tip="{Binding DeleteHint}"
+                            AutomationProperties.Name="Delete subcategory"
+                            Command="{Binding DeleteCommand}"
+                            CommandParameter="{Binding Id}">
+                      <PathIcon Data="M6,19 C6,20.1 6.9,21 8,21 H16 C17.1,21 18,20.1 18,19 V7 H6 V19 Z M19,4 H15.5 L14.5,3 H9.5 L8.5,4 H5 V6 H19 V4 Z"
+                                Width="14"
+                                Height="14" />
+                    </Button>
+                  </Border>
+                </Grid>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+
+        <TextBlock Text="{Binding Manager.ValidationMessage}"
+                   IsVisible="{Binding Manager.HasValidationMessage}"
+                   Foreground="#C23B3B" />
+      </StackPanel>
+      </ScrollViewer>
+      </DockPanel>
+    </Border>
+
+    <Border DockPanel.Dock="Top"
+            ZIndex="10"
             IsVisible="{Binding IsDeleteConfirmVisible}"
             Background="#FDECEC"
             BorderBrush="#E4DDD0"
@@ -144,7 +321,7 @@
       <TextBlock Text="{Binding StatusMessage}" Classes="muted" TextWrapping="Wrap" />
     </Border>
 
-    <ScrollViewer x:Name="ListScrollViewer">
+    <ScrollViewer x:Name="ListScrollViewer" ZIndex="0">
       <StackPanel Margin="28,18,28,24" Spacing="14">
         <Border Classes="card" Padding="0" IsVisible="{Binding HasSubcategories}">
           <StackPanel>
@@ -154,7 +331,7 @@
               <TextBlock Grid.Column="2" Text="Fortnightly" Classes="muted" FontWeight="SemiBold" HorizontalAlignment="Right" />
               <TextBlock Grid.Column="3" Text="Monthly" Classes="muted" FontWeight="SemiBold" HorizontalAlignment="Right" />
               <TextBlock Grid.Column="4" Text="Yearly" Classes="muted" FontWeight="SemiBold" HorizontalAlignment="Right" />
-              <TextBlock Grid.Column="5" Text="" Width="132" />
+              <TextBlock Grid.Column="5" Text="" Width="108" />
             </Grid>
 
             <ItemsControl ItemsSource="{Binding VisibleSections}">
@@ -164,8 +341,6 @@
                     <Border Classes="subcategory-header"
                             Tag="{Binding Id}"
                             Background="{Binding HeaderBackground}"
-                            BorderBrush="{Binding HeaderBorderBrush}"
-                            BorderThickness="{Binding HeaderBorderThickness}"
                             Padding="18,10">
                       <Grid ColumnDefinitions="1.7*,0.85*,0.95*,0.9*,0.95*,Auto">
                         <StackPanel>
@@ -176,13 +351,13 @@
                         <TextBlock Grid.Column="2" Text="{Binding FortnightlyText}" Classes="money" HorizontalAlignment="Right" VerticalAlignment="Center" />
                         <TextBlock Grid.Column="3" Text="{Binding MonthlyText}" Classes="money" HorizontalAlignment="Right" VerticalAlignment="Center" />
                         <TextBlock Grid.Column="4" Text="{Binding YearlyText}" Classes="money" HorizontalAlignment="Right" VerticalAlignment="Center" />
-                        <Border Grid.Column="5" Width="132" />
+                        <Border Grid.Column="5" Width="108" />
                       </Grid>
                     </Border>
                     <ItemsControl ItemsSource="{Binding Lines}">
                       <ItemsControl.ItemTemplate>
                         <DataTemplate x:DataType="vm:BudgetLineViewModel">
-                          <Border Padding="18,8" BorderBrush="#EFEAE0" BorderThickness="0,0,0,1">
+                          <Border Classes="item-row" Background="Transparent" Padding="18,8" BorderBrush="#EFEAE0" BorderThickness="0,0,0,1">
                             <Grid ColumnDefinitions="1.7*,0.85*,0.95*,0.9*,0.95*,Auto">
                               <Border Background="{Binding NameFillBrush}" CornerRadius="6" Padding="8,4" HorizontalAlignment="Left">
                                 <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
@@ -191,9 +366,25 @@
                               <TextBlock Grid.Column="2" Text="{Binding FortnightlyText}" Classes="money" HorizontalAlignment="Right" VerticalAlignment="Center" />
                               <TextBlock Grid.Column="3" Text="{Binding MonthlyText}" Classes="money" HorizontalAlignment="Right" VerticalAlignment="Center" />
                               <TextBlock Grid.Column="4" Text="{Binding YearlyText}" Classes="money" HorizontalAlignment="Right" VerticalAlignment="Center" />
-                              <StackPanel Grid.Column="5" Orientation="Horizontal" Spacing="2" VerticalAlignment="Center" HorizontalAlignment="Right" Width="132">
-                                <Button Classes="row-action" Content="Edit" Command="{Binding EditCommand}" CommandParameter="{Binding Id}" />
-                                <Button Classes="danger-text" Content="Delete" Command="{Binding RequestDeleteCommand}" CommandParameter="{Binding Id}" />
+                              <StackPanel Classes="row-actions" Grid.Column="5" Orientation="Horizontal" Spacing="2" VerticalAlignment="Center" HorizontalAlignment="Right" Width="108">
+                                <Button Classes="row-icon"
+                                        ToolTip.Tip="Edit item"
+                                        AutomationProperties.Name="Edit item"
+                                        Command="{Binding EditCommand}"
+                                        CommandParameter="{Binding Id}">
+                                  <PathIcon Data="M3,17.25 V21 H6.75 L17.81,9.94 L14.06,6.19 L3,17.25 Z M20.71,7.04 C21.1,6.65 21.1,6.02 20.71,5.63 L18.37,3.29 C17.98,2.9 17.35,2.9 16.96,3.29 L15.13,5.12 L18.88,8.87 L20.71,7.04 Z"
+                                            Width="14"
+                                            Height="14" />
+                                </Button>
+                                <Button Classes="row-icon-danger"
+                                        ToolTip.Tip="Delete item"
+                                        AutomationProperties.Name="Delete item"
+                                        Command="{Binding RequestDeleteCommand}"
+                                        CommandParameter="{Binding Id}">
+                                  <PathIcon Data="M6,19 C6,20.1 6.9,21 8,21 H16 C17.1,21 18,20.1 18,19 V7 H6 V19 Z M19,4 H15.5 L14.5,3 H9.5 L8.5,4 H5 V6 H19 V4 Z"
+                                            Width="14"
+                                            Height="14" />
+                                </Button>
                               </StackPanel>
                             </Grid>
                           </Border>
@@ -215,21 +406,37 @@
               <TextBlock Grid.Column="2" Text="Fortnightly" Classes="muted" FontWeight="SemiBold" HorizontalAlignment="Right" />
               <TextBlock Grid.Column="3" Text="Monthly" Classes="muted" FontWeight="SemiBold" HorizontalAlignment="Right" />
               <TextBlock Grid.Column="4" Text="Yearly" Classes="muted" FontWeight="SemiBold" HorizontalAlignment="Right" />
-              <TextBlock Grid.Column="5" Text="" Width="132" />
+              <TextBlock Grid.Column="5" Text="" Width="108" />
             </Grid>
             <ItemsControl ItemsSource="{Binding VisibleLines}">
               <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="vm:BudgetLineViewModel">
-                  <Border Padding="18,10" BorderBrush="#EFEAE0" BorderThickness="0,1,0,0">
+                  <Border Classes="item-row" Background="Transparent" Padding="18,10" BorderBrush="#EFEAE0" BorderThickness="0,1,0,0">
                     <Grid ColumnDefinitions="1.7*,0.85*,0.95*,0.9*,0.95*,Auto">
                       <TextBlock Text="{Binding Name}" VerticalAlignment="Center" FontWeight="SemiBold" />
                       <TextBlock Grid.Column="1" Text="{Binding WeeklyText}" Classes="money" HorizontalAlignment="Right" VerticalAlignment="Center" />
                       <TextBlock Grid.Column="2" Text="{Binding FortnightlyText}" Classes="money" HorizontalAlignment="Right" VerticalAlignment="Center" />
                       <TextBlock Grid.Column="3" Text="{Binding MonthlyText}" Classes="money" HorizontalAlignment="Right" VerticalAlignment="Center" />
                       <TextBlock Grid.Column="4" Text="{Binding YearlyText}" Classes="money" HorizontalAlignment="Right" VerticalAlignment="Center" />
-                      <StackPanel Grid.Column="5" Orientation="Horizontal" Spacing="2" VerticalAlignment="Center" HorizontalAlignment="Right" Width="132">
-                        <Button Classes="row-action" Content="Edit" Command="{Binding EditCommand}" CommandParameter="{Binding Id}" />
-                        <Button Classes="danger-text" Content="Delete" Command="{Binding RequestDeleteCommand}" CommandParameter="{Binding Id}" />
+                      <StackPanel Classes="row-actions" Grid.Column="5" Orientation="Horizontal" Spacing="2" VerticalAlignment="Center" HorizontalAlignment="Right" Width="108">
+                        <Button Classes="row-icon"
+                                ToolTip.Tip="Edit item"
+                                AutomationProperties.Name="Edit item"
+                                Command="{Binding EditCommand}"
+                                CommandParameter="{Binding Id}">
+                          <PathIcon Data="M3,17.25 V21 H6.75 L17.81,9.94 L14.06,6.19 L3,17.25 Z M20.71,7.04 C21.1,6.65 21.1,6.02 20.71,5.63 L18.37,3.29 C17.98,2.9 17.35,2.9 16.96,3.29 L15.13,5.12 L18.88,8.87 L20.71,7.04 Z"
+                                    Width="14"
+                                    Height="14" />
+                        </Button>
+                        <Button Classes="row-icon-danger"
+                                ToolTip.Tip="Delete item"
+                                AutomationProperties.Name="Delete item"
+                                Command="{Binding RequestDeleteCommand}"
+                                CommandParameter="{Binding Id}">
+                          <PathIcon Data="M6,19 C6,20.1 6.9,21 8,21 H16 C17.1,21 18,20.1 18,19 V7 H6 V19 Z M19,4 H15.5 L14.5,3 H9.5 L8.5,4 H5 V6 H19 V4 Z"
+                                    Width="14"
+                                    Height="14" />
+                        </Button>
                       </StackPanel>
                     </Grid>
                   </Border>
@@ -243,7 +450,7 @@
                 <TextBlock Grid.Column="2" Text="{Binding SubtotalFortnightlyText}" Classes="money" HorizontalAlignment="Right" />
                 <TextBlock Grid.Column="3" Text="{Binding SubtotalMonthlyText}" Classes="money" HorizontalAlignment="Right" />
                 <TextBlock Grid.Column="4" Text="{Binding SubtotalYearlyText}" Classes="money" HorizontalAlignment="Right" />
-                <Border Grid.Column="5" Width="132" />
+                <Border Grid.Column="5" Width="108" />
               </Grid>
             </Border>
           </StackPanel>

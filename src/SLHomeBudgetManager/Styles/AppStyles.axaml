@@ -107,6 +107,21 @@
     <Setter Property="Cursor" Value="Hand" />
   </Style>
 
+  <Style Selector="Button.primary.icon-add">
+    <Setter Property="Width" Value="36" />
+    <Setter Property="Height" Value="36" />
+    <Setter Property="MinWidth" Value="36" />
+    <Setter Property="MinHeight" Value="36" />
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="CornerRadius" Value="10" />
+    <Setter Property="HorizontalContentAlignment" Value="Center" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+  </Style>
+
+  <Style Selector="Button.primary.icon-add PathIcon">
+    <Setter Property="Foreground" Value="#FFFFFF" />
+  </Style>
+
   <Style Selector="Button.sidebar-check">
     <Setter Property="Background" Value="#314550" />
     <Setter Property="BorderThickness" Value="0" />
@@ -182,19 +197,82 @@
     <Setter Property="Background" Value="#F7F3EB" />
   </Style>
 
-  <Style Selector="Button.row-action">
-    <Setter Property="Background" Value="Transparent" />
-    <Setter Property="BorderThickness" Value="0" />
-    <Setter Property="Padding" Value="8,4" />
-    <Setter Property="CornerRadius" Value="8" />
+  <Style Selector="Button.ghost.icon-manage">
+    <Setter Property="Width" Value="36" />
+    <Setter Property="Height" Value="36" />
+    <Setter Property="MinWidth" Value="36" />
+    <Setter Property="MinHeight" Value="36" />
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="CornerRadius" Value="10" />
     <Setter Property="Foreground" Value="#3D4C54" />
-    <Setter Property="FontSize" Value="12" />
-    <Setter Property="FontWeight" Value="SemiBold" />
-    <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="HorizontalContentAlignment" Value="Center" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
   </Style>
 
-  <Style Selector="Button.row-action:pointerover /template/ ContentPresenter">
+  <Style Selector="Button.ghost.icon-manage PathIcon">
+    <Setter Property="Foreground" Value="#3D4C54" />
+  </Style>
+
+  <Style Selector="StackPanel.row-actions">
+    <Setter Property="Opacity" Value="0" />
+    <Setter Property="IsHitTestVisible" Value="False" />
+    <Setter Property="Transitions">
+      <Transitions>
+        <DoubleTransition Property="Opacity" Duration="0:0:0.14" />
+      </Transitions>
+    </Setter>
+  </Style>
+
+  <Style Selector="Border.item-row:pointerover StackPanel.row-actions">
+    <Setter Property="Opacity" Value="1" />
+    <Setter Property="IsHitTestVisible" Value="True" />
+  </Style>
+
+  <Style Selector="Border.item-row:focus-within StackPanel.row-actions">
+    <Setter Property="Opacity" Value="1" />
+    <Setter Property="IsHitTestVisible" Value="True" />
+  </Style>
+
+  <Style Selector="Button.row-icon">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="Width" Value="32" />
+    <Setter Property="Height" Value="32" />
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="CornerRadius" Value="8" />
+    <Setter Property="Foreground" Value="#5C6B73" />
+    <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="HorizontalContentAlignment" Value="Center" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+  </Style>
+
+  <Style Selector="Button.row-icon PathIcon">
+    <Setter Property="Foreground" Value="#5C6B73" />
+  </Style>
+
+  <Style Selector="Button.row-icon:pointerover /template/ ContentPresenter">
     <Setter Property="Background" Value="#EFEAE0" />
+  </Style>
+
+  <Style Selector="Button.row-icon-danger">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="Width" Value="32" />
+    <Setter Property="Height" Value="32" />
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="CornerRadius" Value="8" />
+    <Setter Property="Foreground" Value="#C23B3B" />
+    <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="HorizontalContentAlignment" Value="Center" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+  </Style>
+
+  <Style Selector="Button.row-icon-danger PathIcon">
+    <Setter Property="Foreground" Value="#C23B3B" />
+  </Style>
+
+  <Style Selector="Button.row-icon-danger:pointerover /template/ ContentPresenter">
+    <Setter Property="Background" Value="#FDECEC" />
   </Style>
 
   <Style Selector="Button.danger">
@@ -207,19 +285,30 @@
     <Setter Property="Cursor" Value="Hand" />
   </Style>
 
-  <Style Selector="Button.danger-text">
-    <Setter Property="Background" Value="Transparent" />
-    <Setter Property="BorderThickness" Value="0" />
-    <Setter Property="Padding" Value="8,4" />
-    <Setter Property="CornerRadius" Value="8" />
-    <Setter Property="Foreground" Value="#C23B3B" />
-    <Setter Property="FontSize" Value="12" />
-    <Setter Property="FontWeight" Value="SemiBold" />
+  <Style Selector="Button.swatch">
+    <Setter Property="Width" Value="22" />
+    <Setter Property="Height" Value="22" />
+    <Setter Property="MinWidth" Value="22" />
+    <Setter Property="MinHeight" Value="22" />
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="CornerRadius" Value="11" />
+    <Setter Property="BorderBrush" Value="#E4DDD0" />
+    <Setter Property="BorderThickness" Value="1" />
     <Setter Property="Cursor" Value="Hand" />
   </Style>
 
-  <Style Selector="Button.danger-text:pointerover /template/ ContentPresenter">
-    <Setter Property="Background" Value="#FDECEC" />
+  <Style Selector="Button.swatch /template/ ContentPresenter">
+    <Setter Property="Background" Value="{TemplateBinding Background}" />
+    <Setter Property="CornerRadius" Value="11" />
+  </Style>
+
+  <Style Selector="Button.swatch.selected">
+    <Setter Property="BorderBrush" Value="#1C2830" />
+    <Setter Property="BorderThickness" Value="2" />
+  </Style>
+
+  <Style Selector="Button.row-icon-danger:disabled">
+    <Setter Property="Opacity" Value="0.35" />
   </Style>
 
   <Style Selector="Border.editor">
@@ -227,6 +316,8 @@
     <Setter Property="BorderBrush" Value="#E4DDD0" />
     <Setter Property="BorderThickness" Value="0,0,0,1" />
     <Setter Property="Padding" Value="28,14" />
+    <Setter Property="BoxShadow" Value="0 6 14 -2 #221A2630" />
+    <Setter Property="ClipToBounds" Value="False" />
   </Style>
 
   <Style Selector="ComboBox.editor">
@@ -238,10 +329,10 @@
   </Style>
 
   <Style Selector="Border.subcategory-header">
+    <Setter Property="BorderThickness" Value="0" />
     <Setter Property="Transitions">
       <Transitions>
         <BrushTransition Property="Background" Duration="0:0:0.16" />
-        <BrushTransition Property="BorderBrush" Duration="0:0:0.16" />
       </Transitions>
     </Setter>
   </Style>

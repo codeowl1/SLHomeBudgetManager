@@ -1,6 +1,6 @@
 # SL Home Budget Manager
 
-Avalonia desktop app for Scotty's **Budget Template 1.1** household spreadsheet. The app keeps the sheet's seven-tab structure and colour identity, with softened fills so the figures stay readable. Items can be added, edited, and deleted on every category tab, and changes persist locally.
+Avalonia desktop app for a household budget. The app keeps a seven-tab structure and colour identity, with softened fills so the figures stay readable. Items can be added, edited, and deleted on every category tab, and Living Expenses subcategories can be added, renamed, recoloured, or deleted when unused. Changes persist locally.
 
 ## Requirements
 
@@ -123,7 +123,9 @@ dotnet run --project src/SLHomeBudgetManager/SLHomeBudgetManager.csproj -- --ver
 
 ## Local budget persistence
 
-On first launch the app seeds Budget Template 1.1 into:
+Living Expenses subcategories (id, name, and pastel fill colour) are stored in the same `budget.json`. Older files that only stored subcategory ids upgrade automatically to the eight default groups and colours.
+
+On first launch the app seeds sample figures into:
 
 ```text
 %LocalAppData%/SLHomeBudgetManager/budget.json
@@ -145,7 +147,9 @@ dotnet run --project src/SLHomeBudgetManager/SLHomeBudgetManager.csproj -- --scr
 
 ## Sample data
 
-The first-launch seed figures come from Budget Template 1.1:
+The first-launch seed figures are sample amounts for exploring the layout. `budget.json` stores `isSampleData: true` until **Start Fresh** or **Dismiss**. Older files without that property load as `false`. **Start Fresh** can zero every amount while keeping item names, or clear every item while keeping categories and subcategories.
+
+Sample seed totals:
 
 - Total Income: $2,300.00 weekly / $119,600.00 yearly
 - Total Outgoing: $2,287.37 weekly / $118,943.05 yearly

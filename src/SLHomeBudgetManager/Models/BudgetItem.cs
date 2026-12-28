@@ -76,6 +76,9 @@ public sealed class BudgetItem
         YearlyAmount = 0m;
     }
 
+    public BudgetItem Clone()
+        => new(Id, Name, YearlyAmount, InputAmount, InputPeriod, SubcategoryId, SubcategoryName);
+
     public static BudgetItem FromInput(string name, decimal inputAmount, BudgetPeriod inputPeriod)
         => new(
             Guid.NewGuid().ToString("N"),

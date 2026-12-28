@@ -137,6 +137,136 @@ public static class SampleBudget
             isSampleData: true);
     }
 
+    public static BudgetArchive CreateArchive()
+        => BudgetArchive.FromSingleYear(Create(), BudgetArchive.CurrentCalendarYear);
+
+    /// <summary>
+    /// Optional three-year preview used for History screenshots. Default sample data stays a single year.
+    /// </summary>
+    public static BudgetArchive CreateHistoryPreview()
+    {
+        var year2026 = Create();
+        year2026.IsSampleData = false;
+
+        var year2027 = year2026.Clone();
+        ApplyPreviewAdjustments(year2027, incomeFactor: 1.03m, livingFactor: 1.06m, insuranceFactor: 1.12m, foodFactor: 1.08m, vehiclesFactor: 1.05m, mortgageDelta: 0m);
+
+        var year2028 = year2026.Clone();
+        ApplyPreviewAdjustments(year2028, incomeFactor: 1.06m, livingFactor: 1.11m, insuranceFactor: 1.22m, foodFactor: 1.15m, vehiclesFactor: 1.09m, mortgageDelta: -1_200m);
+
+        return new BudgetArchive(
+            2028,
+            new Dictionary<int, BudgetSnapshot>
+            {
+                [2026] = year2026,
+                [2027] = year2027,
+                [2028] = year2028
+            });
+    }
+
+    private static void ApplyPreviewAdjustments(
+        BudgetSnapshot snapshot,
+        decimal incomeFactor,
+        decimal livingFactor,
+        decimal insuranceFactor,
+        decimal foodFactor,
+        decimal vehiclesFactor,
+        decimal mortgageDelta)
+    {
+        ScaleCategoryItems(snapshot.Income, incomeFactor);
+
+        var living = snapshot.FindCategory(LivingExpensesId);
+        if (living is not null)
+        {
+            ScaleSubcategory(living, "house-utilities", livingFactor);
+            ScaleSubcategory(living, "insurance", insuranceFactor);
+            ScaleSubcategory(living, "vehicles", vehiclesFactor);
+            ScaleSubcategory(living, "food", foodFactor);
+            ScaleNamedItem(living, "Electricity", livingFactor + 0.04m);
+            ScaleNamedItem(living, "Rates", 1.03m);
+            ScaleNamedItem(living, "House Insurance", insuranceFactor + 0.03m);
+        }
+
+        var debt = snapshot.FindCategory(DebtId);
+        if (debt is not null && mortgageDelta != 0m)
+        {
+            AdjustNamedItem(debt, "Mortgage", mortgageDelta);
+        }
+
+        snapshot.IsSampleData = false;
+        snapshot.Recalculate();
+    }
+
+    private static void ScaleCategoryItems(BudgetCategory category, decimal factor)
+    {
+        var items = category.CollectItems();
+        for (var i = 0; i < items.Count; i++)
+        {
+            ScaleItem(category, items[i], factor);
+        }
+    }
+
+    private static void ScaleSubcategory(BudgetCategory category, string subcategoryId, decimal factor)
+    {
+        var subcategory = category.FindSubcategory(subcategoryId);
+        if (subcategory is null)
+        {
+            return;
+        }
+
+        var items = subcategory.Items;
+        for (var i = 0; i < items.Count; i++)
+        {
+            ScaleItem(category, items[i], factor);
+        }
+    }
+
+    private static void ScaleNamedItem(BudgetCategory category, string name, decimal factor)
+    {
+        var item = FindItemByName(category, name);
+        if (item is not null)
+        {
+            ScaleItem(category, item, factor);
+        }
+    }
+
+    private static void AdjustNamedItem(BudgetCategory category, string name, decimal yearlyDelta)
+    {
+        var item = FindItemByName(category, name);
+        if (item is null)
+        {
+            return;
+        }
+
+        var next = item.YearlyAmount + yearlyDelta;
+        if (next < 0m)
+        {
+            next = 0m;
+        }
+
+        category.UpdateItem(item.Id, item.Name, next, BudgetPeriod.Yearly, item.SubcategoryId);
+    }
+
+    private static void ScaleItem(BudgetCategory category, BudgetItem item, decimal factor)
+    {
+        var yearly = decimal.Round(item.YearlyAmount * factor, 2, MidpointRounding.AwayFromZero);
+        category.UpdateItem(item.Id, item.Name, yearly, BudgetPeriod.Yearly, item.SubcategoryId);
+    }
+
+    private static BudgetItem? FindItemByName(BudgetCategory category, string name)
+    {
+        var items = category.CollectItems();
+        for (var i = 0; i < items.Count; i++)
+        {
+            if (string.Equals(items[i].Name, name, StringComparison.Ordinal))
+            {
+                return items[i];
+            }
+        }
+
+        return null;
+    }
+
     private static BudgetCategory Flat(
         string id,
         string name,

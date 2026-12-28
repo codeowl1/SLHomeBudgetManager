@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using SLHomeBudgetManager.Models;
 
@@ -20,10 +21,10 @@ internal static class BudgetBackup
     public static string SuggestedFileName(DateTime? date = null)
         => FileNamePrefix + (date ?? DateTime.Now).ToString("yyyy-MM-dd") + ".json";
 
-    public static string Serialize(BudgetSnapshot snapshot)
-        => JsonSerializer.Serialize(BudgetStore.ToDocument(snapshot), BudgetJsonContext.Default.BudgetDocument);
+    public static string Serialize(BudgetArchive archive)
+        => JsonSerializer.Serialize(BudgetStore.ToDocument(archive), BudgetJsonContext.Default.BudgetDocument);
 
-    public static void WriteFile(string filePath, BudgetSnapshot snapshot)
+    public static void WriteFile(string filePath, BudgetArchive archive)
     {
         var directory = Path.GetDirectoryName(filePath);
         if (!string.IsNullOrWhiteSpace(directory))
@@ -31,16 +32,16 @@ internal static class BudgetBackup
             Directory.CreateDirectory(directory);
         }
 
-        var json = Serialize(snapshot);
+        var json = Serialize(archive);
         var tempPath = filePath + ".tmp";
         File.WriteAllText(tempPath, json);
         File.Copy(tempPath, filePath, overwrite: true);
         File.Delete(tempPath);
     }
 
-    public static bool TryReadFile(string filePath, out BudgetSnapshot? snapshot, out string error)
+    public static bool TryReadFile(string filePath, out BudgetArchive? archive, out string error)
     {
-        snapshot = null;
+        archive = null;
         error = string.Empty;
 
         try
@@ -52,7 +53,7 @@ internal static class BudgetBackup
             }
 
             var json = File.ReadAllText(filePath);
-            return TryParse(json, out snapshot, out error);
+            return TryParse(json, out archive, out error);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -61,9 +62,9 @@ internal static class BudgetBackup
         }
     }
 
-    public static bool TryParse(string json, out BudgetSnapshot? snapshot, out string error)
+    public static bool TryParse(string json, out BudgetArchive? archive, out string error)
     {
-        snapshot = null;
+        archive = null;
         error = string.Empty;
 
         if (string.IsNullOrWhiteSpace(json))
@@ -94,7 +95,7 @@ internal static class BudgetBackup
             return false;
         }
 
-        snapshot = BudgetStore.ApplyDocument(document);
+        archive = BudgetStore.ApplyDocument(document);
         return true;
     }
 
@@ -109,6 +110,29 @@ internal static class BudgetBackup
         return count;
     }
 
+    public static int CountItems(BudgetArchive archive)
+    {
+        var count = 0;
+        var years = archive.GetYears();
+        for (var i = 0; i < years.Count; i++)
+        {
+            var snapshot = archive.GetYear(years[i]);
+            if (snapshot is not null)
+            {
+                count += CountItems(snapshot);
+            }
+        }
+
+        return count;
+    }
+
+    public static string FormatYearItemSummary(int yearCount, int itemCount)
+    {
+        var yearLabel = yearCount == 1 ? "1 year" : yearCount + " years";
+        var itemLabel = itemCount == 1 ? "1 item" : itemCount + " items";
+        return yearLabel + ", " + itemLabel;
+    }
+
     private static bool TryValidate(BudgetDocument document, out string error)
     {
         error = string.Empty;
@@ -119,16 +143,61 @@ internal static class BudgetBackup
             return false;
         }
 
-        if (document.Categories is null || document.Categories.Count == 0)
+        if (document.Years is not null && document.Years.Count > 0)
+        {
+            var validYears = 0;
+            foreach (var pair in document.Years)
+            {
+                if (!int.TryParse(pair.Key, NumberStyles.Integer, CultureInfo.InvariantCulture, out var year)
+                    || !BudgetArchive.IsValidYear(year)
+                    || pair.Value is null)
+                {
+                    error = "This backup is missing required budget data.";
+                    return false;
+                }
+
+                if (!TryValidateCategories(pair.Value.Categories, out error))
+                {
+                    return false;
+                }
+
+                validYears++;
+            }
+
+            if (validYears == 0)
+            {
+                error = "This backup is missing required budget data.";
+                return false;
+            }
+
+            if (document.ActiveYear is int activeYear
+                && (!BudgetArchive.IsValidYear(activeYear)
+                    || !document.Years.ContainsKey(activeYear.ToString(CultureInfo.InvariantCulture))))
+            {
+                error = "This backup is missing required budget data.";
+                return false;
+            }
+
+            return true;
+        }
+
+        return TryValidateCategories(document.Categories, out error);
+    }
+
+    private static bool TryValidateCategories(List<BudgetCategoryDocument>? categories, out string error)
+    {
+        error = string.Empty;
+
+        if (categories is null || categories.Count == 0)
         {
             error = "This backup is missing required budget data.";
             return false;
         }
 
         var seen = new HashSet<string>(StringComparer.Ordinal);
-        for (var i = 0; i < document.Categories.Count; i++)
+        for (var i = 0; i < categories.Count; i++)
         {
-            var category = document.Categories[i];
+            var category = categories[i];
             if (category is null || string.IsNullOrWhiteSpace(category.Id))
             {
                 error = "This backup is missing required budget data.";

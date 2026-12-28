@@ -5,6 +5,7 @@ using Avalonia.Input;
 using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using SLHomeBudgetManager.Data;
 using SLHomeBudgetManager.Updates;
 using SLHomeBudgetManager.ViewModels;
 using SLHomeBudgetManager.Views;
@@ -113,7 +114,7 @@ internal static class ScreenshotRunner
         {
             if (window.DataContext is MainWindowViewModel vm)
             {
-                vm.ShowPreviewRestoreConfirm("SLHomeBudget-Backup-2026-12-28.json", 48);
+                vm.ShowPreviewRestoreConfirm("SLHomeBudget-Backup-2026-12-28.json", 1, 48);
             }
         });
         Capture(outputDir, "living-expenses", "living_expenses_clean_default.png", 1440, 1280);
@@ -135,7 +136,54 @@ internal static class ScreenshotRunner
                 vm.ShowPage(MainWindowViewModel.DashboardPageId);
             }
         });
+        CaptureHistory(outputDir, "history-overview.png", 1440, 1180, vm => vm.HistoryPage.ShowScope(HistoryViewModel.OverviewScopeId));
+        CaptureHistory(outputDir, "history-overview-fixed.png", 1440, 1180, vm => vm.HistoryPage.ShowScope(HistoryViewModel.OverviewScopeId));
+        CaptureHistory(outputDir, "sidebar-dividers.png", 1440, 980, vm => vm.ShowPage(MainWindowViewModel.DashboardPageId));
+        CaptureHistoryMin(outputDir, "sidebar-dividers-min.png", 1180, 760);
+        CaptureHistory(outputDir, "history-categories.png", 1440, 1280, vm => vm.HistoryPage.ShowScope(HistoryViewModel.CategoriesScopeId));
+        CaptureHistory(outputDir, "history-subcategories.png", 1440, 1480, vm => vm.HistoryPage.ShowScope(HistoryViewModel.SubcategoriesScopeId, SampleBudget.LivingExpensesId));
+        CaptureHistory(outputDir, "history-item.png", 1440, 1100, vm => vm.HistoryPage.ShowScope(HistoryViewModel.ItemScopeId, SampleBudget.LivingExpensesId, "House Insurance"));
+        CaptureHistory(outputDir, "sidebar-year-switcher.png", 1440, 980, vm => vm.ShowPage(MainWindowViewModel.DashboardPageId));
+        CaptureHistory(outputDir, "new-year-modal.png", 1440, 980, vm => vm.OpenNewYearCommand.Execute(null));
+        Capture(outputDir, "history", "history-single-year.png", 1440, 980);
         return 0;
+    }
+
+    private static void CaptureHistory(
+        string outputDir,
+        string fileName,
+        double width,
+        double height,
+        Action<MainWindowViewModel> afterShow)
+    {
+        var window = App.CreateMainWindow("history", checkForUpdatesOnStartup: false, historyPreview: true);
+        window.Width = width;
+        window.Height = height;
+        window.WindowState = WindowState.Normal;
+        window.Show();
+        Pump();
+        if (window.DataContext is MainWindowViewModel vm)
+        {
+            afterShow(vm);
+        }
+
+        Pump();
+        Pump();
+        SaveFrame(window, outputDir, fileName, "history");
+        window.Close();
+    }
+
+    private static void CaptureHistoryMin(string outputDir, string fileName, double width, double height)
+    {
+        var window = App.CreateMainWindow("dashboard", checkForUpdatesOnStartup: false, historyPreview: true);
+        window.Width = width;
+        window.Height = height;
+        window.WindowState = WindowState.Normal;
+        window.Show();
+        Pump();
+        Pump();
+        SaveFrame(window, outputDir, fileName, "dashboard");
+        window.Close();
     }
 
     private static void EnableIncomeSubcategories(MainWindow window)

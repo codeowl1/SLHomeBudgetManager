@@ -27,6 +27,38 @@
                          VerticalAlignment="Center" />
             </StackPanel>
             <TextBlock Text="{Binding HouseholdLabel}" FontSize="12" Foreground="#9AADB8" Margin="38,0,0,0" />
+            <StackPanel Spacing="6" Margin="0,8,0,0">
+              <TextBlock Text="YEAR" Classes="eyebrow" Foreground="#9AADB8" />
+              <ItemsControl ItemsSource="{Binding YearOptions}">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate>
+                    <WrapPanel />
+                  </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:YearOptionViewModel">
+                    <Button Classes="year-pill"
+                            Classes.selected="{Binding IsSelected}"
+                            Content="{Binding Label}"
+                            Command="{Binding SelectCommand}"
+                            CommandParameter="{Binding Year}"
+                            Margin="0,0,6,6" />
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <Grid ColumnDefinitions="*,Auto">
+                <Button Classes="sidebar-check"
+                        Content="+ New Year"
+                        Command="{Binding OpenNewYearCommand}"
+                        HorizontalAlignment="Stretch" />
+                <Button Grid.Column="1"
+                        Classes="sidebar-update-ghost"
+                        Content="Delete"
+                        Command="{Binding OpenDeleteYearCommand}"
+                        IsVisible="{Binding CanDeleteActiveYear}"
+                        Margin="6,0,0,0" />
+              </Grid>
+            </StackPanel>
           </StackPanel>
 
           <StackPanel DockPanel.Dock="Bottom" Spacing="8" Margin="0,10,0,0">
@@ -144,16 +176,26 @@
             <ItemsControl ItemsSource="{Binding NavItems}">
               <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="vm:NavItemViewModel">
-                  <Button Classes="nav"
-                          Classes.selected="{Binding IsSelected}"
-                          Command="{Binding NavigateCommand}"
-                          CommandParameter="{Binding Id}"
-                          Margin="0,0,0,2">
-                    <StackPanel Orientation="Horizontal" Spacing="10">
-                      <Border Width="8" Height="8" CornerRadius="4" Background="{Binding AccentBrush}" VerticalAlignment="Center" />
-                      <TextBlock Text="{Binding Title}" VerticalAlignment="Center" />
-                    </StackPanel>
-                  </Button>
+                  <StackPanel>
+                    <Border Height="1"
+                            Background="#2A3B47"
+                            Margin="10,6,10,6"
+                            IsVisible="{Binding ShowDividerBefore}" />
+                    <Button Classes="nav"
+                            Classes.selected="{Binding IsSelected}"
+                            Command="{Binding NavigateCommand}"
+                            CommandParameter="{Binding Id}"
+                            Margin="0,0,0,2">
+                      <StackPanel Orientation="Horizontal" Spacing="10">
+                        <Border Width="8" Height="8" CornerRadius="4" Background="{Binding AccentBrush}" VerticalAlignment="Center" />
+                        <TextBlock Text="{Binding Title}" VerticalAlignment="Center" />
+                      </StackPanel>
+                    </Button>
+                    <Border Height="1"
+                            Background="#2A3B47"
+                            Margin="10,6,10,6"
+                            IsVisible="{Binding ShowDividerAfter}" />
+                  </StackPanel>
                 </DataTemplate>
               </ItemsControl.ItemTemplate>
             </ItemsControl>
@@ -166,6 +208,111 @@
                       Margin="0"
                       ClipToBounds="False" />
     </Grid>
+
+    <Border IsVisible="{Binding IsNewYearVisible}"
+            Background="#990E1519"
+            PointerPressed="OnNewYearBackdropPressed">
+      <Border Width="600"
+              MaxWidth="600"
+              Margin="32"
+              Background="#FFFCF8"
+              BorderBrush="#E4DDD0"
+              BorderThickness="1"
+              CornerRadius="16"
+              Padding="24"
+              HorizontalAlignment="Center"
+              VerticalAlignment="Center"
+              PointerPressed="OnNewYearModalPressed">
+        <StackPanel Spacing="14">
+          <StackPanel Spacing="4">
+            <TextBlock Text="START NEW YEAR" Classes="eyebrow" />
+            <TextBlock Text="Create another yearly budget"
+                       FontSize="22"
+                       FontWeight="SemiBold"
+                       Foreground="#1C2830"
+                       TextWrapping="Wrap" />
+            <TextBlock Text="Keep this year as history, then edit the new snapshot independently. Trends appear on the History tab once two years exist."
+                       Classes="muted"
+                       TextWrapping="Wrap" />
+          </StackPanel>
+          <StackPanel Spacing="6">
+            <TextBlock Text="Year" Classes="muted" />
+            <TextBox Classes="search"
+                     Text="{Binding NewYearText}"
+                     MinWidth="160"
+                     HorizontalAlignment="Left" />
+            <TextBlock Text="{Binding NewYearError}"
+                       IsVisible="{Binding HasNewYearError}"
+                       Foreground="#C23B3B"
+                       FontSize="12" />
+          </StackPanel>
+          <Button Classes="choice"
+                  Classes.selected="{Binding CopyCurrentYear}"
+                  Content="{Binding CopyYearOptionLabel}"
+                  Command="{Binding ChooseCopyYearCommand}"
+                  HorizontalAlignment="Stretch"
+                  HorizontalContentAlignment="Center" />
+          <TextBlock Text="Clone every item, category, subcategory, and toggle from the current year."
+                     Classes="muted"
+                     TextWrapping="Wrap" />
+          <Button Classes="choice"
+                  Classes.selected="{Binding StartBlankYear}"
+                  Content="Start blank"
+                  Command="{Binding ChooseBlankYearCommand}"
+                  HorizontalAlignment="Stretch"
+                  HorizontalContentAlignment="Center" />
+          <TextBlock Text="Keep the category and subcategory structure, and start with no items."
+                     Classes="muted"
+                     TextWrapping="Wrap" />
+          <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+            <Button Classes="ghost"
+                    Content="Cancel"
+                    Command="{Binding CloseNewYearCommand}" />
+            <Button Classes="primary"
+                    Content="Create year"
+                    Command="{Binding ConfirmNewYearCommand}" />
+          </StackPanel>
+        </StackPanel>
+      </Border>
+    </Border>
+
+    <Border IsVisible="{Binding IsDeleteYearVisible}"
+            Background="#990E1519"
+            PointerPressed="OnDeleteYearBackdropPressed">
+      <Border Width="520"
+              MaxWidth="520"
+              Margin="32"
+              Background="#FFFCF8"
+              BorderBrush="#E4DDD0"
+              BorderThickness="1"
+              CornerRadius="16"
+              Padding="24"
+              HorizontalAlignment="Center"
+              VerticalAlignment="Center"
+              PointerPressed="OnDeleteYearModalPressed">
+        <StackPanel Spacing="14">
+          <StackPanel Spacing="4">
+            <TextBlock Text="DELETE YEAR" Classes="eyebrow" />
+            <TextBlock Text="{Binding DeleteYearConfirmText}"
+                       FontSize="22"
+                       FontWeight="SemiBold"
+                       Foreground="#1C2830"
+                       TextWrapping="Wrap" />
+            <TextBlock Text="The last remaining year cannot be deleted."
+                       Classes="muted"
+                       TextWrapping="Wrap" />
+          </StackPanel>
+          <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+            <Button Classes="ghost"
+                    Content="Cancel"
+                    Command="{Binding CloseDeleteYearCommand}" />
+            <Button Classes="danger"
+                    Content="Delete year"
+                    Command="{Binding ConfirmDeleteYearCommand}" />
+          </StackPanel>
+        </StackPanel>
+      </Border>
+    </Border>
 
     <Border IsVisible="{Binding IsStartFreshVisible}"
             Background="#990E1519"

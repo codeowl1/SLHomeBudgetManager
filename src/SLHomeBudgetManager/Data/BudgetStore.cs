@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using SLHomeBudgetManager.Models;
 
@@ -5,7 +6,8 @@ namespace SLHomeBudgetManager.Data;
 
 public sealed class BudgetStore
 {
-    public const int CurrentDocumentVersion = 3;
+    public const int CurrentDocumentVersion = 4;
+    private const int SubcategoryMetadataVersion = 3;
 
     public BudgetStore(string filePath)
     {
@@ -22,11 +24,11 @@ public sealed class BudgetStore
 
     public static BudgetStore CreateDefault() => new(DefaultFilePath);
 
-    public BudgetSnapshot LoadOrSeed()
+    public BudgetArchive LoadOrSeed()
     {
         if (!File.Exists(FilePath))
         {
-            var seeded = SampleBudget.Create();
+            var seeded = SampleBudget.CreateArchive();
             Save(seeded);
             return seeded;
         }
@@ -37,22 +39,28 @@ public sealed class BudgetStore
             var document = JsonSerializer.Deserialize(json, BudgetJsonContext.Default.BudgetDocument);
             if (document is null)
             {
-                var seeded = SampleBudget.Create();
+                var seeded = SampleBudget.CreateArchive();
                 Save(seeded);
                 return seeded;
             }
 
-            return ApplyDocument(document);
+            var archive = ApplyDocument(document);
+            if (NeedsRewrite(document))
+            {
+                Save(archive);
+            }
+
+            return archive;
         }
         catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException)
         {
-            var seeded = SampleBudget.Create();
+            var seeded = SampleBudget.CreateArchive();
             Save(seeded);
             return seeded;
         }
     }
 
-    public void Save(BudgetSnapshot snapshot)
+    public void Save(BudgetArchive archive)
     {
         var directory = Path.GetDirectoryName(FilePath);
         if (!string.IsNullOrWhiteSpace(directory))
@@ -60,18 +68,91 @@ public sealed class BudgetStore
             Directory.CreateDirectory(directory);
         }
 
-        var json = JsonSerializer.Serialize(ToDocument(snapshot), BudgetJsonContext.Default.BudgetDocument);
+        var json = JsonSerializer.Serialize(ToDocument(archive), BudgetJsonContext.Default.BudgetDocument);
         var tempPath = FilePath + ".tmp";
         File.WriteAllText(tempPath, json);
         File.Copy(tempPath, FilePath, overwrite: true);
         File.Delete(tempPath);
     }
 
-    internal static BudgetDocument ToDocument(BudgetSnapshot snapshot)
+    internal static BudgetDocument ToDocument(BudgetArchive archive)
     {
+        var active = archive.ActiveSnapshot;
         var document = new BudgetDocument
         {
             Version = CurrentDocumentVersion,
+            Title = active.Title,
+            IsSampleData = active.IsSampleData,
+            ActiveYear = archive.ActiveYear,
+            Years = new Dictionary<string, BudgetYearDocument>(StringComparer.Ordinal)
+        };
+
+        var years = archive.GetYears();
+        for (var i = 0; i < years.Count; i++)
+        {
+            var year = years[i];
+            var snapshot = archive.GetYear(year);
+            if (snapshot is null)
+            {
+                continue;
+            }
+
+            document.Years[year.ToString(CultureInfo.InvariantCulture)] = ToYearDocument(snapshot);
+        }
+
+        CopyCategories(document.Categories, ToYearDocument(active).Categories);
+        return document;
+    }
+
+    internal static BudgetArchive ApplyDocument(BudgetDocument document)
+    {
+        if (document.Years is not null && document.Years.Count > 0)
+        {
+            var years = new Dictionary<int, BudgetSnapshot>();
+            foreach (var pair in document.Years)
+            {
+                if (!int.TryParse(pair.Key, NumberStyles.Integer, CultureInfo.InvariantCulture, out var year)
+                    || !BudgetArchive.IsValidYear(year)
+                    || pair.Value is null)
+                {
+                    continue;
+                }
+
+                years[year] = ApplyYearDocument(pair.Value, document.Version);
+            }
+
+            if (years.Count > 0)
+            {
+                var activeYear = document.ActiveYear ?? BudgetArchive.CurrentCalendarYear;
+                return new BudgetArchive(activeYear, years);
+            }
+        }
+
+        var migratedYear = BudgetArchive.CurrentCalendarYear;
+        var snapshot = ApplyLegacyDocument(document);
+        return BudgetArchive.FromSingleYear(snapshot, migratedYear);
+    }
+
+    internal static BudgetSnapshot ApplyLegacyDocument(BudgetDocument document)
+        => ApplyYearDocument(
+            new BudgetYearDocument
+            {
+                Title = document.Title,
+                IsSampleData = document.IsSampleData,
+                Categories = document.Categories
+            },
+            document.Version);
+
+    private static bool NeedsRewrite(BudgetDocument document)
+        => document.Version < CurrentDocumentVersion
+            || document.Years is null
+            || document.Years.Count == 0
+            || document.ActiveYear is null;
+
+    private static BudgetYearDocument ToYearDocument(BudgetSnapshot snapshot)
+    {
+        var document = new BudgetYearDocument
+        {
             Title = snapshot.Title,
             IsSampleData = snapshot.IsSampleData
         };
@@ -85,7 +166,7 @@ public sealed class BudgetStore
         return document;
     }
 
-    internal static BudgetSnapshot ApplyDocument(BudgetDocument document)
+    private static BudgetSnapshot ApplyYearDocument(BudgetYearDocument document, int documentVersion)
     {
         var snapshot = SampleBudget.Create();
         for (var i = 0; i < document.Categories.Count; i++)
@@ -97,7 +178,7 @@ public sealed class BudgetStore
                 continue;
             }
 
-            ApplyCategory(category, categoryDocument, document.Version);
+            ApplyCategory(category, categoryDocument, documentVersion);
         }
 
         snapshot.IsSampleData = document.IsSampleData;
@@ -211,10 +292,10 @@ public sealed class BudgetStore
 
         if (categoryDocument.Subcategories.Count == 0)
         {
-            return documentVersion < CurrentDocumentVersion;
+            return documentVersion < SubcategoryMetadataVersion;
         }
 
-        if (documentVersion >= CurrentDocumentVersion)
+        if (documentVersion >= SubcategoryMetadataVersion)
         {
             return false;
         }
@@ -333,6 +414,15 @@ public sealed class BudgetStore
         }
 
         return null;
+    }
+
+    private static void CopyCategories(List<BudgetCategoryDocument> target, List<BudgetCategoryDocument> source)
+    {
+        target.Clear();
+        for (var i = 0; i < source.Count; i++)
+        {
+            target.Add(source[i]);
+        }
     }
 
     private static string FirstNonEmpty(string? first, string? second, string fallback)

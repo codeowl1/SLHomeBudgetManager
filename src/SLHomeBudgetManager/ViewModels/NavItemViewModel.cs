@@ -7,12 +7,20 @@ public sealed class NavItemViewModel : ViewModelBase
 {
     private bool _isSelected;
 
-    public NavItemViewModel(string id, string title, string accentHex, ICommand navigateCommand)
+    public NavItemViewModel(
+        string id,
+        string title,
+        string accentHex,
+        ICommand navigateCommand,
+        bool showDividerBefore = false,
+        bool showDividerAfter = false)
     {
         Id = id;
         Title = title;
         AccentBrush = Brush.Parse(accentHex);
         NavigateCommand = navigateCommand;
+        ShowDividerBefore = showDividerBefore;
+        ShowDividerAfter = showDividerAfter;
     }
 
     public string Id { get; }
@@ -22,6 +30,10 @@ public sealed class NavItemViewModel : ViewModelBase
     public IBrush AccentBrush { get; }
 
     public ICommand NavigateCommand { get; }
+
+    public bool ShowDividerBefore { get; }
+
+    public bool ShowDividerAfter { get; }
 
     public bool IsSelected
     {

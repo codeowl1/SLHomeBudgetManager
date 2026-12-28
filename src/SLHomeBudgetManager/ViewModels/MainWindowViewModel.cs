@@ -11,16 +11,27 @@ namespace SLHomeBudgetManager.ViewModels;
 public sealed class MainWindowViewModel : ViewModelBase
 {
     public const string DashboardPageId = "dashboard";
+    public const string HistoryPageId = "history";
     private static readonly IBrush IdleUpdatePanelBorder = Brush.Parse("#24343D");
     private static readonly IBrush AvailableUpdatePanelBorder = Brush.Parse("#3DDC84");
 
+    private BudgetArchive _archive;
     private BudgetSnapshot _snapshot;
     private readonly BudgetStore? _store;
-    private BudgetSnapshot? _pendingBackup;
+    private BudgetArchive? _pendingBackup;
     private ViewModelBase _currentPage = null!;
     private string _currentPageId = DashboardPageId;
     private BudgetPeriod _selectedPeriod = BudgetPeriod.Weekly;
+    private bool _isCategoryVisible;
+    private bool _isHistoryVisible;
     private CategoryDetailViewModel? _categoryPage;
+    private HistoryViewModel? _historyPage;
+    private bool _isNewYearVisible;
+    private bool _isDeleteYearVisible;
+    private bool _copyCurrentYear = true;
+    private string _newYearText = string.Empty;
+    private string _newYearError = string.Empty;
+    private string _deleteYearConfirmText = string.Empty;
     private bool _isUpdateAvailable;
     private string _availableUpdateLabel = string.Empty;
     private IBrush _updatePanelBorderBrush = IdleUpdatePanelBorder;
@@ -42,23 +53,34 @@ public sealed class MainWindowViewModel : ViewModelBase
     private string _releaseNotesBody = ReleaseNotesFormatter.EmptyFallback;
 
     public MainWindowViewModel()
-        : this(LoadDefaultSnapshot(out var store), store, checkForUpdatesOnStartup: true)
+        : this(LoadDefaultArchive(out var store), store, checkForUpdatesOnStartup: true)
     {
     }
 
     public MainWindowViewModel(BudgetSnapshot snapshot)
-        : this(snapshot, store: null, checkForUpdatesOnStartup: true)
+        : this(BudgetArchive.FromSingleYear(snapshot, BudgetArchive.CurrentCalendarYear), store: null, checkForUpdatesOnStartup: true)
     {
     }
 
     public MainWindowViewModel(BudgetSnapshot snapshot, bool checkForUpdatesOnStartup)
-        : this(snapshot, store: null, checkForUpdatesOnStartup)
+        : this(BudgetArchive.FromSingleYear(snapshot, BudgetArchive.CurrentCalendarYear), store: null, checkForUpdatesOnStartup)
+    {
+    }
+
+    public MainWindowViewModel(BudgetArchive archive, bool checkForUpdatesOnStartup)
+        : this(archive, store: null, checkForUpdatesOnStartup)
     {
     }
 
     public MainWindowViewModel(BudgetSnapshot snapshot, BudgetStore? store, bool checkForUpdatesOnStartup)
+        : this(BudgetArchive.FromSingleYear(snapshot, BudgetArchive.CurrentCalendarYear), store, checkForUpdatesOnStartup)
     {
-        _snapshot = snapshot;
+    }
+
+    public MainWindowViewModel(BudgetArchive archive, BudgetStore? store, bool checkForUpdatesOnStartup)
+    {
+        _archive = archive;
+        _snapshot = archive.ActiveSnapshot;
         _store = store;
         NavigateCommand = new RelayCommand(Navigate);
         OpenCategoryCommand = new RelayCommand(OpenCategory);
@@ -75,6 +97,15 @@ public sealed class MainWindowViewModel : ViewModelBase
         DismissSampleDataCommand = new RelayCommand(DismissSampleData, _ => _snapshot.IsSampleData);
         ZeroAllAmountsCommand = new RelayCommand(ZeroAllAmounts);
         ClearAllItemsCommand = new RelayCommand(ClearAllItems);
+        SelectYearCommand = new RelayCommand(SelectYear);
+        OpenNewYearCommand = new RelayCommand(OpenNewYear);
+        CloseNewYearCommand = new RelayCommand(CloseNewYear);
+        ConfirmNewYearCommand = new RelayCommand(ConfirmNewYear);
+        ChooseCopyYearCommand = new RelayCommand(_ => CopyCurrentYear = true);
+        ChooseBlankYearCommand = new RelayCommand(_ => CopyCurrentYear = false);
+        OpenDeleteYearCommand = new RelayCommand(OpenDeleteYear, _ => _archive.CanDeleteYear);
+        CloseDeleteYearCommand = new RelayCommand(CloseDeleteYear);
+        ConfirmDeleteYearCommand = new RelayCommand(ConfirmDeleteYear, _ => _archive.CanDeleteYear);
         ExportBackupCommand = new RelayCommand(_ => RequestExportBackup(), _ => !_isBackupBusy && !_isRestoreConfirmVisible);
         LoadBackupCommand = new RelayCommand(_ => RequestLoadBackup(), _ => !_isBackupBusy && !_isRestoreConfirmVisible);
         CancelLoadBackupCommand = new RelayCommand(CancelLoadBackup);
@@ -82,14 +113,17 @@ public sealed class MainWindowViewModel : ViewModelBase
 
         NavItems =
         [
-            new NavItemViewModel(DashboardPageId, "Dashboard", "#E8EEF2", NavigateCommand),
+            new NavItemViewModel(DashboardPageId, "Dashboard", "#E8EEF2", NavigateCommand, showDividerAfter: true),
             new NavItemViewModel(SampleBudget.IncomeId, "Income", "#3DDC84", NavigateCommand),
             new NavItemViewModel(SampleBudget.LivingExpensesId, "Living Expenses", "#E07A5F", NavigateCommand),
             new NavItemViewModel(SampleBudget.DebtId, "Debt", "#E06A6A", NavigateCommand),
             new NavItemViewModel(SampleBudget.SavingsId, "Savings", "#8FCB74", NavigateCommand),
             new NavItemViewModel(SampleBudget.CharityId, "Charity", "#B3A4DC", NavigateCommand),
-            new NavItemViewModel(SampleBudget.EntertainmentId, "Entertainment", "#7FB8C2", NavigateCommand)
+            new NavItemViewModel(SampleBudget.EntertainmentId, "Entertainment", "#7FB8C2", NavigateCommand),
+            new NavItemViewModel(HistoryPageId, "History", "#F0C36A", NavigateCommand, showDividerBefore: true)
         ];
+
+        YearOptions = [];
 
         PeriodOptions =
         [
@@ -99,8 +133,10 @@ public sealed class MainWindowViewModel : ViewModelBase
             new PeriodOptionViewModel(BudgetPeriod.Yearly, SelectPeriodCommand)
         ];
 
-        Dashboard = new DashboardViewModel(snapshot, OpenCategoryCommand, OpenSubcategoryCommand, PeriodOptions);
-        _isSampleDataVisible = snapshot.IsSampleData;
+        Dashboard = new DashboardViewModel(_snapshot, OpenCategoryCommand, OpenSubcategoryCommand, PeriodOptions);
+        HistoryPage = new HistoryViewModel(_archive, OpenNewYearFromHistory);
+        _isSampleDataVisible = _snapshot.IsSampleData;
+        RefreshYearOptions();
         ApplyPeriodSelection();
         ShowDashboard();
 
@@ -121,6 +157,14 @@ public sealed class MainWindowViewModel : ViewModelBase
     public ObservableCollection<PeriodOptionViewModel> PeriodOptions { get; }
 
     public DashboardViewModel Dashboard { get; private set; }
+
+    public ObservableCollection<YearOptionViewModel> YearOptions { get; }
+
+    public HistoryViewModel HistoryPage
+    {
+        get => _historyPage!;
+        private set => SetProperty(ref _historyPage, value);
+    }
 
     public ICommand NavigateCommand { get; }
 
@@ -152,6 +196,24 @@ public sealed class MainWindowViewModel : ViewModelBase
 
     public ICommand ClearAllItemsCommand { get; }
 
+    public ICommand SelectYearCommand { get; }
+
+    public ICommand OpenNewYearCommand { get; }
+
+    public ICommand CloseNewYearCommand { get; }
+
+    public ICommand ConfirmNewYearCommand { get; }
+
+    public ICommand ChooseCopyYearCommand { get; }
+
+    public ICommand ChooseBlankYearCommand { get; }
+
+    public ICommand OpenDeleteYearCommand { get; }
+
+    public ICommand CloseDeleteYearCommand { get; }
+
+    public ICommand ConfirmDeleteYearCommand { get; }
+
     public ICommand ExportBackupCommand { get; }
 
     public ICommand LoadBackupCommand { get; }
@@ -165,6 +227,8 @@ public sealed class MainWindowViewModel : ViewModelBase
     internal event EventHandler? LoadBackupRequested;
 
     internal BudgetSnapshot Snapshot => _snapshot;
+
+    internal BudgetArchive Archive => _archive;
 
     public ViewModelBase CurrentPage
     {
@@ -182,6 +246,77 @@ public sealed class MainWindowViewModel : ViewModelBase
     {
         get => _selectedPeriod;
         private set => SetProperty(ref _selectedPeriod, value);
+    }
+
+    public bool IsHistoryVisible
+    {
+        get => _isHistoryVisible;
+        private set => SetProperty(ref _isHistoryVisible, value);
+    }
+
+    public string ActiveYearLabel => _archive.ActiveYear.ToString();
+
+    public bool CanDeleteActiveYear => _archive.CanDeleteYear;
+
+    public bool IsNewYearVisible
+    {
+        get => _isNewYearVisible;
+        private set => SetProperty(ref _isNewYearVisible, value);
+    }
+
+    public bool IsDeleteYearVisible
+    {
+        get => _isDeleteYearVisible;
+        private set => SetProperty(ref _isDeleteYearVisible, value);
+    }
+
+    public bool CopyCurrentYear
+    {
+        get => _copyCurrentYear;
+        private set
+        {
+            if (SetProperty(ref _copyCurrentYear, value))
+            {
+                OnPropertyChanged(nameof(StartBlankYear));
+                OnPropertyChanged(nameof(CopyYearOptionLabel));
+            }
+        }
+    }
+
+    public bool StartBlankYear => !CopyCurrentYear;
+
+    public string CopyYearOptionLabel => "Copy items & categories from " + _archive.ActiveYear;
+
+    public string NewYearText
+    {
+        get => _newYearText;
+        set => SetProperty(ref _newYearText, value);
+    }
+
+    public string NewYearError
+    {
+        get => _newYearError;
+        private set
+        {
+            if (SetProperty(ref _newYearError, value))
+            {
+                OnPropertyChanged(nameof(HasNewYearError));
+            }
+        }
+    }
+
+    public bool HasNewYearError => !string.IsNullOrWhiteSpace(_newYearError);
+
+    public string DeleteYearConfirmText
+    {
+        get => _deleteYearConfirmText;
+        private set => SetProperty(ref _deleteYearConfirmText, value);
+    }
+
+    public bool IsCategoryVisible
+    {
+        get => _isCategoryVisible;
+        private set => SetProperty(ref _isCategoryVisible, value);
     }
 
     public CategoryDetailViewModel? CategoryPage
@@ -364,6 +499,12 @@ public sealed class MainWindowViewModel : ViewModelBase
             return;
         }
 
+        if (string.Equals(pageId, HistoryPageId, StringComparison.Ordinal))
+        {
+            ShowHistory();
+            return;
+        }
+
         var category = _snapshot.FindCategory(pageId);
         if (category is null)
         {
@@ -374,6 +515,8 @@ public sealed class MainWindowViewModel : ViewModelBase
         CategoryPage = new CategoryDetailViewModel(category, ShowDashboard, OnBudgetChanged, focusSubcategoryId);
         CurrentPage = CategoryPage;
         CurrentPageId = pageId;
+        IsCategoryVisible = true;
+        IsHistoryVisible = false;
         UpdateNavSelection();
     }
 
@@ -394,21 +537,21 @@ public sealed class MainWindowViewModel : ViewModelBase
         UpdateStatusText = "Downloading…";
     }
 
-    internal void ShowPreviewRestoreConfirm(string fileName, int itemCount)
+    internal void ShowPreviewRestoreConfirm(string fileName, int yearCount, int itemCount)
     {
-        _pendingBackup = _snapshot;
-        RestoreConfirmMessage = BuildRestoreConfirmMessage(fileName, itemCount);
+        _pendingBackup = _archive;
+        RestoreConfirmMessage = BuildRestoreConfirmMessage(fileName, yearCount, itemCount);
         IsRestoreConfirmVisible = true;
         RaiseCommand(ConfirmLoadBackupCommand);
     }
 
-    internal string CreateBackupJson() => BudgetBackup.Serialize(_snapshot);
+    internal string CreateBackupJson() => BudgetBackup.Serialize(_archive);
 
     internal bool ExportBackupToPath(string filePath)
     {
         try
         {
-            BudgetBackup.WriteFile(filePath, _snapshot);
+            BudgetBackup.WriteFile(filePath, _archive);
             ReportBackupSaved(Path.GetFileName(filePath));
             return true;
         }
@@ -440,30 +583,30 @@ public sealed class MainWindowViewModel : ViewModelBase
     internal bool TryPrepareBackupRestore(string filePath, out string error)
     {
         error = string.Empty;
-        if (!BudgetBackup.TryReadFile(filePath, out var snapshot, out error) || snapshot is null)
+        if (!BudgetBackup.TryReadFile(filePath, out var archive, out error) || archive is null)
         {
             ReportBackupError(error);
             return false;
         }
 
-        PrepareBackupRestore(snapshot, Path.GetFileName(filePath));
+        PrepareBackupRestore(archive, Path.GetFileName(filePath));
         return true;
     }
 
     internal bool TryPrepareBackupRestoreFromJson(string json, string fileName, out string error)
     {
         error = string.Empty;
-        if (!BudgetBackup.TryParse(json, out var snapshot, out error) || snapshot is null)
+        if (!BudgetBackup.TryParse(json, out var archive, out error) || archive is null)
         {
             ReportBackupError(error);
             return false;
         }
 
-        PrepareBackupRestore(snapshot, fileName);
+        PrepareBackupRestore(archive, fileName);
         return true;
     }
 
-    private static BudgetSnapshot LoadDefaultSnapshot(out BudgetStore store)
+    private static BudgetArchive LoadDefaultArchive(out BudgetStore store)
     {
         store = BudgetStore.CreateDefault();
         return store.LoadOrSeed();
@@ -473,11 +616,14 @@ public sealed class MainWindowViewModel : ViewModelBase
     {
         _snapshot.Recalculate();
         Dashboard.Refresh();
+        HistoryPage.Refresh();
         ApplyPeriodSelection();
         RefreshSampleDataState();
-        _store?.Save(_snapshot);
+        SaveArchive();
         CategoryPage?.Refresh();
     }
+
+    private void SaveArchive() => _store?.Save(_archive);
 
     private void OpenStartFresh(object? parameter)
     {
@@ -499,7 +645,7 @@ public sealed class MainWindowViewModel : ViewModelBase
         _snapshot.DismissSampleData();
         IsStartFreshVisible = false;
         RefreshSampleDataState();
-        _store?.Save(_snapshot);
+        SaveArchive();
     }
 
     private void ZeroAllAmounts(object? parameter)
@@ -519,8 +665,9 @@ public sealed class MainWindowViewModel : ViewModelBase
         IsStartFreshVisible = false;
         RefreshSampleDataState();
         Dashboard.Refresh();
+        HistoryPage.Refresh();
         ApplyPeriodSelection();
-        _store?.Save(_snapshot);
+        SaveArchive();
         CategoryPage?.Refresh();
     }
 
@@ -551,10 +698,13 @@ public sealed class MainWindowViewModel : ViewModelBase
         LoadBackupRequested?.Invoke(this, EventArgs.Empty);
     }
 
-    private void PrepareBackupRestore(BudgetSnapshot snapshot, string fileName)
+    private void PrepareBackupRestore(BudgetArchive archive, string fileName)
     {
-        _pendingBackup = snapshot;
-        RestoreConfirmMessage = BuildRestoreConfirmMessage(fileName, BudgetBackup.CountItems(snapshot));
+        _pendingBackup = archive;
+        RestoreConfirmMessage = BuildRestoreConfirmMessage(
+            fileName,
+            archive.YearCount,
+            BudgetBackup.CountItems(archive));
         BackupStatusText = string.Empty;
         BackupStatusIsError = false;
         IsRestoreConfirmVisible = true;
@@ -577,21 +727,29 @@ public sealed class MainWindowViewModel : ViewModelBase
         }
 
         var restored = _pendingBackup;
-        var itemCount = BudgetBackup.CountItems(restored);
+        var summary = BudgetBackup.FormatYearItemSummary(restored.YearCount, BudgetBackup.CountItems(restored));
         _pendingBackup = null;
         RestoreConfirmMessage = string.Empty;
         IsRestoreConfirmVisible = false;
-        ReplaceActiveSnapshot(restored);
+        ReplaceArchive(restored);
         BackupStatusIsError = false;
-        BackupStatusText = itemCount == 1 ? "Restored 1 item" : "Restored " + itemCount + " items";
+        BackupStatusText = "Restored " + summary;
         RaiseCommand(ConfirmLoadBackupCommand);
     }
 
-    private void ReplaceActiveSnapshot(BudgetSnapshot restored)
+    private void ReplaceArchive(BudgetArchive restored)
     {
-        _snapshot = restored;
+        _archive = restored;
+        _snapshot = restored.ActiveSnapshot;
         Dashboard = new DashboardViewModel(_snapshot, OpenCategoryCommand, OpenSubcategoryCommand, PeriodOptions);
         OnPropertyChanged(nameof(Dashboard));
+        HistoryPage = new HistoryViewModel(_archive, OpenNewYearFromHistory);
+        RefreshYearOptions();
+        OnPropertyChanged(nameof(ActiveYearLabel));
+        OnPropertyChanged(nameof(CanDeleteActiveYear));
+        OnPropertyChanged(nameof(CopyYearOptionLabel));
+        RaiseCommand(OpenDeleteYearCommand);
+        RaiseCommand(ConfirmDeleteYearCommand);
 
         var pageId = _currentPageId;
         var focusSubcategoryId = _categoryPage?.FocusSubcategoryId;
@@ -606,14 +764,13 @@ public sealed class MainWindowViewModel : ViewModelBase
 
         ApplyPeriodSelection();
         RefreshSampleDataState();
-        _store?.Save(_snapshot);
+        SaveArchive();
     }
 
-    private static string BuildRestoreConfirmMessage(string fileName, int itemCount)
-    {
-        var itemLabel = itemCount == 1 ? "1 item" : itemCount + " items";
-        return "Load backup from " + fileName + "? This will replace your current budget with " + itemLabel + ".";
-    }
+    private static string BuildRestoreConfirmMessage(string fileName, int yearCount, int itemCount)
+        => "Load backup from " + fileName + "? This will replace your current budget with "
+            + BudgetBackup.FormatYearItemSummary(yearCount, itemCount) + ".";
+
 
     private void RaiseBackupCommands()
     {
@@ -713,7 +870,7 @@ public sealed class MainWindowViewModel : ViewModelBase
     private void FlushPendingState()
     {
         _snapshot.Recalculate();
-        _store?.Save(_snapshot);
+        SaveArchive();
     }
 
     private void ApplyAvailableUpdate(GitHubRelease release, string? latestDisplay)
@@ -807,7 +964,163 @@ public sealed class MainWindowViewModel : ViewModelBase
         CurrentPage = Dashboard;
         CurrentPageId = DashboardPageId;
         CategoryPage = null;
+        IsCategoryVisible = false;
+        IsHistoryVisible = false;
         UpdateNavSelection();
+    }
+
+    private void ShowHistory()
+    {
+        HistoryPage.Refresh();
+        CurrentPage = HistoryPage;
+        CurrentPageId = HistoryPageId;
+        CategoryPage = null;
+        IsCategoryVisible = false;
+        IsHistoryVisible = true;
+        UpdateNavSelection();
+    }
+
+    private void SelectYear(object? parameter)
+    {
+        if (parameter is int year)
+        {
+            SwitchYear(year);
+            return;
+        }
+
+        if (parameter is string text && int.TryParse(text, out var parsed))
+        {
+            SwitchYear(parsed);
+        }
+    }
+
+    private void SwitchYear(int year)
+    {
+        if (!_archive.TrySetActiveYear(year))
+        {
+            return;
+        }
+
+        ApplyActiveYear();
+        SaveArchive();
+    }
+
+    private void OpenNewYear(object? parameter)
+    {
+        NewYearText = (_archive.HighestYear + 1).ToString();
+        NewYearError = string.Empty;
+        CopyCurrentYear = true;
+        IsNewYearVisible = true;
+        OnPropertyChanged(nameof(CopyYearOptionLabel));
+    }
+
+    private void OpenNewYearFromHistory() => OpenNewYear(null);
+
+    private void CloseNewYear(object? parameter)
+    {
+        IsNewYearVisible = false;
+        NewYearError = string.Empty;
+    }
+
+    private void ConfirmNewYear(object? parameter)
+    {
+        if (!int.TryParse(NewYearText.Trim(), out var year) || !BudgetArchive.IsValidYear(year))
+        {
+            NewYearError = "Enter a year between 1900 and 2200.";
+            return;
+        }
+
+        if (_archive.ContainsYear(year))
+        {
+            NewYearError = year + " already exists.";
+            return;
+        }
+
+        if (!_archive.TryCreateYear(year, CopyCurrentYear))
+        {
+            NewYearError = "Could not create that year.";
+            return;
+        }
+
+        IsNewYearVisible = false;
+        ApplyActiveYear();
+        SaveArchive();
+        if (IsHistoryVisible)
+        {
+            ShowHistory();
+        }
+    }
+
+    private void OpenDeleteYear(object? parameter)
+    {
+        if (!_archive.CanDeleteYear)
+        {
+            return;
+        }
+
+        DeleteYearConfirmText = "Delete the " + _archive.ActiveYear + " budget? This cannot be undone.";
+        IsDeleteYearVisible = true;
+    }
+
+    private void CloseDeleteYear(object? parameter)
+    {
+        IsDeleteYearVisible = false;
+    }
+
+    private void ConfirmDeleteYear(object? parameter)
+    {
+        if (!_archive.TryDeleteYear(_archive.ActiveYear))
+        {
+            IsDeleteYearVisible = false;
+            return;
+        }
+
+        IsDeleteYearVisible = false;
+        ApplyActiveYear();
+        SaveArchive();
+    }
+
+    private void ApplyActiveYear()
+    {
+        _snapshot = _archive.ActiveSnapshot;
+        Dashboard = new DashboardViewModel(_snapshot, OpenCategoryCommand, OpenSubcategoryCommand, PeriodOptions);
+        OnPropertyChanged(nameof(Dashboard));
+        HistoryPage.Refresh();
+        RefreshYearOptions();
+        RefreshSampleDataState();
+        ApplyPeriodSelection();
+        OnPropertyChanged(nameof(ActiveYearLabel));
+        OnPropertyChanged(nameof(CanDeleteActiveYear));
+        OnPropertyChanged(nameof(CopyYearOptionLabel));
+        RaiseCommand(OpenDeleteYearCommand);
+        RaiseCommand(ConfirmDeleteYearCommand);
+
+        if (IsHistoryVisible)
+        {
+            CurrentPage = HistoryPage;
+            return;
+        }
+
+        if (IsCategoryVisible && !string.IsNullOrWhiteSpace(CurrentPageId))
+        {
+            ShowPage(CurrentPageId, CategoryPage?.FocusSubcategoryId);
+            return;
+        }
+
+        ShowDashboard();
+    }
+
+    private void RefreshYearOptions()
+    {
+        YearOptions.Clear();
+        var years = _archive.GetYears();
+        for (var i = 0; i < years.Count; i++)
+        {
+            YearOptions.Add(new YearOptionViewModel(years[i], SelectYearCommand)
+            {
+                IsSelected = years[i] == _archive.ActiveYear
+            });
+        }
     }
 
     private void ApplyPeriodSelection()

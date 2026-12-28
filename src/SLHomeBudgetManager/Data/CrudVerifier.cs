@@ -17,7 +17,8 @@ internal static class CrudVerifier
             var store = new BudgetStore(path);
             failures += Expect(!File.Exists(path), "first launch has no budget.json yet");
 
-            var snapshot = store.LoadOrSeed();
+            var archive = store.LoadOrSeed();
+            var snapshot = archive.ActiveSnapshot;
             failures += Expect(File.Exists(path), "first launch seeds budget.json");
             failures += Expect(snapshot.IncomeYearly == 119_600.00m, "seed income yearly");
             failures += Expect(snapshot.OutgoingYearly == 118_943.05m, "seed outgoing yearly");
@@ -79,9 +80,9 @@ internal static class CrudVerifier
             income.AddItem(BudgetItem.FromInput("Verifier Bonus", 100m, BudgetPeriod.Weekly), subcategoryId: null);
             snapshot.Recalculate();
             failures += Expect(snapshot.IncomeYearly == 119_600.00m + 5_200.00m, "weekly income converts with * 52");
-            store.Save(snapshot);
+            store.Save(archive);
 
-            var reloaded = new BudgetStore(path).LoadOrSeed();
+            var reloaded = new BudgetStore(path).LoadOrSeed().ActiveSnapshot;
             failures += Expect(reloaded.IncomeYearly == snapshot.IncomeYearly, "reload keeps income yearly");
             failures += Expect(reloaded.OutgoingYearly == snapshot.OutgoingYearly, "reload keeps outgoing yearly");
             failures += Expect(reloaded.RemainingYearly == snapshot.RemainingYearly, "reload keeps remaining yearly");
@@ -150,7 +151,7 @@ internal static class CrudVerifier
             }
             """);
 
-        var loaded = new BudgetStore(path).LoadOrSeed();
+        var loaded = new BudgetStore(path).LoadOrSeed().ActiveSnapshot;
         var living = loaded.FindCategory(SampleBudget.LivingExpensesId);
         failures += Expect(living is not null, "legacy load finds living expenses");
         if (living is null)
@@ -174,7 +175,8 @@ internal static class CrudVerifier
         var failures = 0;
         var path = Path.Combine(tempDir, "subcategory-budget.json");
         var store = new BudgetStore(path);
-        var snapshot = store.LoadOrSeed();
+        var archive = store.LoadOrSeed();
+        var snapshot = archive.ActiveSnapshot;
         var living = snapshot.FindCategory(SampleBudget.LivingExpensesId)
             ?? throw new InvalidOperationException("Living Expenses missing.");
 
@@ -190,8 +192,8 @@ internal static class CrudVerifier
         failures += Expect(updated is not null && updated.FillHex == "#F8EFC4", "recolour updates subcategory fill");
         failures += Expect(updated is not null && updated.AccentHex == "#B59A3A", "recolour updates subcategory accent");
 
-        store.Save(snapshot);
-        var reloaded = new BudgetStore(path).LoadOrSeed();
+        store.Save(archive);
+        var reloaded = new BudgetStore(path).LoadOrSeed().ActiveSnapshot;
         var reloadedLiving = reloaded.FindCategory(SampleBudget.LivingExpensesId);
         var persisted = reloadedLiving?.FindSubcategory(added.Id);
         failures += Expect(persisted is not null && persisted.Name == "Pets & Vet", "reload keeps renamed subcategory");
@@ -206,9 +208,9 @@ internal static class CrudVerifier
         failures += Expect(living.RemoveSubcategory(added.Id), "delete empty subcategory succeeds");
         snapshot.Recalculate();
         failures += Expect(living.FindSubcategory(added.Id) is null, "deleted subcategory is gone");
-        store.Save(snapshot);
+        store.Save(archive);
 
-        var afterDelete = new BudgetStore(path).LoadOrSeed();
+        var afterDelete = new BudgetStore(path).LoadOrSeed().ActiveSnapshot;
         var afterLiving = afterDelete.FindCategory(SampleBudget.LivingExpensesId);
         failures += Expect(afterLiving is not null && afterLiving.FindSubcategory(added.Id) is null, "reload keeps deleted subcategory removed");
         failures += Expect(afterLiving is not null && afterLiving.Subcategories.Count == 8, "reload restores original subcategory count");
@@ -229,7 +231,7 @@ internal static class CrudVerifier
             }
             """);
 
-        var loaded = new BudgetStore(path).LoadOrSeed();
+        var loaded = new BudgetStore(path).LoadOrSeed().ActiveSnapshot;
         failures += Expect(!loaded.IsSampleData, "older budget.json without isSampleData defaults to false");
         return failures;
     }
@@ -240,7 +242,8 @@ internal static class CrudVerifier
 
         var zeroPath = Path.Combine(tempDir, "zero-budget.json");
         var zeroStore = new BudgetStore(zeroPath);
-        var zeroSnapshot = zeroStore.LoadOrSeed();
+        var zeroArchive = zeroStore.LoadOrSeed();
+        var zeroSnapshot = zeroArchive.ActiveSnapshot;
         var zeroLiving = zeroSnapshot.FindCategory(SampleBudget.LivingExpensesId)
             ?? throw new InvalidOperationException("Living Expenses missing.");
         var zeroHouse = zeroLiving.FindSubcategory("house-utilities")
@@ -249,7 +252,7 @@ internal static class CrudVerifier
         var zeroHouseItems = zeroHouse.ItemCount;
         var zeroSubcategoryCount = zeroLiving.Subcategories.Count;
         zeroSnapshot.ZeroAllAmounts();
-        zeroStore.Save(zeroSnapshot);
+        zeroStore.Save(zeroArchive);
         failures += Expect(!zeroSnapshot.IsSampleData, "zero all amounts clears sample flag");
         failures += Expect(zeroSnapshot.IncomeYearly == 0m, "zero all amounts clears income");
         failures += Expect(zeroSnapshot.OutgoingYearly == 0m, "zero all amounts clears outgoing");
@@ -258,27 +261,28 @@ internal static class CrudVerifier
         failures += Expect(zeroLiving.Subcategories.Count == zeroSubcategoryCount, "zero all amounts keeps subcategories");
         failures += Expect(zeroHouse.ItemCount == zeroHouseItems, "zero all amounts keeps house items");
         failures += Expect(AllAmountsAreZero(zeroSnapshot), "zero all amounts sets every amount to 0");
-        var zeroReloaded = new BudgetStore(zeroPath).LoadOrSeed();
+        var zeroReloaded = new BudgetStore(zeroPath).LoadOrSeed().ActiveSnapshot;
         failures += Expect(!zeroReloaded.IsSampleData, "reload keeps sample flag cleared after zero");
         failures += Expect(zeroReloaded.IncomeYearly == 0m && zeroReloaded.OutgoingYearly == 0m, "reload keeps zeroed totals");
         failures += Expect(CountItems(zeroReloaded) == zeroItemCount, "reload keeps checklist items after zero");
 
         var clearPath = Path.Combine(tempDir, "clear-budget.json");
         var clearStore = new BudgetStore(clearPath);
-        var clearSnapshot = clearStore.LoadOrSeed();
+        var clearArchive = clearStore.LoadOrSeed();
+        var clearSnapshot = clearArchive.ActiveSnapshot;
         var clearLiving = clearSnapshot.FindCategory(SampleBudget.LivingExpensesId)
             ?? throw new InvalidOperationException("Living Expenses missing.");
         var clearSubcategoryCount = clearLiving.Subcategories.Count;
         var outgoingCount = clearSnapshot.OutgoingCategories.Count;
         clearSnapshot.ClearAllItems();
-        clearStore.Save(clearSnapshot);
+        clearStore.Save(clearArchive);
         failures += Expect(!clearSnapshot.IsSampleData, "clear all items clears sample flag");
         failures += Expect(CountItems(clearSnapshot) == 0, "clear all items removes every item");
         failures += Expect(clearSnapshot.Income.Items.Count == 0, "clear all items empties income");
         failures += Expect(clearLiving.Subcategories.Count == clearSubcategoryCount, "clear all items keeps subcategories");
         failures += Expect(clearSnapshot.OutgoingCategories.Count == outgoingCount, "clear all items keeps categories");
         failures += Expect(clearSnapshot.IncomeYearly == 0m && clearSnapshot.OutgoingYearly == 0m, "clear all items zeros totals");
-        var clearReloaded = new BudgetStore(clearPath).LoadOrSeed();
+        var clearReloaded = new BudgetStore(clearPath).LoadOrSeed().ActiveSnapshot;
         var reloadedLiving = clearReloaded.FindCategory(SampleBudget.LivingExpensesId);
         failures += Expect(!clearReloaded.IsSampleData, "reload keeps sample flag cleared after clear");
         failures += Expect(CountItems(clearReloaded) == 0, "reload keeps items cleared");
@@ -291,7 +295,8 @@ internal static class CrudVerifier
         var failures = 0;
         var path = Path.Combine(tempDir, "income-subcategories.json");
         var store = new BudgetStore(path);
-        var snapshot = store.LoadOrSeed();
+        var archive = store.LoadOrSeed();
+        var snapshot = archive.ActiveSnapshot;
         var income = snapshot.FindCategory(SampleBudget.IncomeId)
             ?? throw new InvalidOperationException("Income missing.");
 
@@ -322,7 +327,7 @@ internal static class CrudVerifier
 
         income.AddItem(BudgetItem.FromInput("Index Fund", 2_400m, BudgetPeriod.Yearly), investments.Id);
         snapshot.Recalculate();
-        store.Save(snapshot);
+        store.Save(archive);
 
         var json = File.ReadAllText(path);
         failures += Expect(json.Contains("\"subcategoriesEnabled\": true", StringComparison.Ordinal), "income enable persists");
@@ -331,7 +336,7 @@ internal static class CrudVerifier
         failures += Expect(json.Contains("\"subcategoryId\": \"" + wages.Id + "\"", StringComparison.Ordinal), "budget.json stores wages item subcategory id");
         failures += Expect(json.Contains("\"subcategoryName\": \"Investments\"", StringComparison.Ordinal), "budget.json stores investments item subcategory name");
 
-        var reloaded = new BudgetStore(path).LoadOrSeed();
+        var reloaded = new BudgetStore(path).LoadOrSeed().ActiveSnapshot;
         var reloadedIncome = reloaded.FindCategory(SampleBudget.IncomeId);
         failures += Expect(reloadedIncome is not null && reloadedIncome.SubcategoriesEnabled, "reload keeps income subcategories enabled");
         failures += Expect(reloadedIncome is not null && reloadedIncome.FindSubcategory(wages.Id)?.ItemCount == 2, "reload keeps wages assignments");
@@ -347,7 +352,8 @@ internal static class CrudVerifier
         var failures = 0;
         var path = Path.Combine(tempDir, "toggle-subcategories.json");
         var store = new BudgetStore(path);
-        var snapshot = store.LoadOrSeed();
+        var archive = store.LoadOrSeed();
+        var snapshot = archive.ActiveSnapshot;
         var income = snapshot.FindCategory(SampleBudget.IncomeId)
             ?? throw new InvalidOperationException("Income missing.");
         var living = snapshot.FindCategory(SampleBudget.LivingExpensesId)
@@ -376,7 +382,7 @@ internal static class CrudVerifier
         income.FindItem(john.Id, out var johnSub);
         failures += Expect(john.SubcategoryId == wages.Id, "turning income subcategories off keeps john subcategory id");
         failures += Expect(johnSub is not null && johnSub.Id == wages.Id, "turning income subcategories off keeps john in wages");
-        store.Save(snapshot);
+        store.Save(archive);
 
         var disabledJson = File.ReadAllText(path);
         failures += Expect(disabledJson.Contains("\"id\": \"income\"", StringComparison.Ordinal), "disabled income category is persisted");
@@ -384,7 +390,7 @@ internal static class CrudVerifier
         failures += Expect(disabledJson.Contains("\"subcategoryId\": \"" + investments.Id + "\"", StringComparison.Ordinal), "disabled income keeps investments subcategory id in budget.json");
         failures += Expect(disabledJson.Contains("\"name\": \"Wages\"", StringComparison.Ordinal), "disabled income keeps wages subcategory in budget.json");
 
-        var reloadedDisabled = new BudgetStore(path).LoadOrSeed();
+        var reloadedDisabled = new BudgetStore(path).LoadOrSeed().ActiveSnapshot;
         var reloadedIncome = reloadedDisabled.FindCategory(SampleBudget.IncomeId)
             ?? throw new InvalidOperationException("Reloaded income missing.");
         failures += Expect(!reloadedIncome.SubcategoriesEnabled, "reload keeps income subcategories off");
@@ -415,12 +421,12 @@ internal static class CrudVerifier
         failures += Expect(livingPage.VisibleLines.Count == living.ItemCount, "flattened living expenses list shows every item");
         failures += Expect(livingPage.VisibleSections.Count == 0, "flattened living expenses hides subcategory headers");
         failures += Expect(rates is not null && rates.SubcategoryId == "house-utilities", "turning living expenses off keeps rates subcategory id");
-        store.Save(snapshot);
+        store.Save(archive);
         var livingDisabledJson = File.ReadAllText(path);
         failures += Expect(livingDisabledJson.Contains("\"subcategoryId\": \"house-utilities\"", StringComparison.Ordinal), "disabled living expenses keeps house utilities ids in budget.json");
         failures += Expect(livingDisabledJson.Contains("\"id\": \"house-utilities\"", StringComparison.Ordinal), "disabled living expenses keeps subcategory list in budget.json");
 
-        var reloadedLivingOff = new BudgetStore(path).LoadOrSeed();
+        var reloadedLivingOff = new BudgetStore(path).LoadOrSeed().ActiveSnapshot;
         var livingOff = reloadedLivingOff.FindCategory(SampleBudget.LivingExpensesId)
             ?? throw new InvalidOperationException("Reloaded living expenses missing.");
         failures += Expect(!livingOff.SubcategoriesEnabled, "reload keeps living expenses subcategories off");
@@ -480,7 +486,7 @@ internal static class CrudVerifier
             }
             """);
 
-        var loaded = new BudgetStore(path).LoadOrSeed();
+        var loaded = new BudgetStore(path).LoadOrSeed().ActiveSnapshot;
         var living = loaded.FindCategory(SampleBudget.LivingExpensesId);
         var income = loaded.FindCategory(SampleBudget.IncomeId);
         failures += Expect(living is not null && living.SubcategoriesEnabled, "legacy file without subcategoriesEnabled defaults living expenses on");
@@ -505,7 +511,7 @@ internal static class CrudVerifier
               ]
             }
             """);
-        var missing = new BudgetStore(missingLivingSubsPath).LoadOrSeed();
+        var missing = new BudgetStore(missingLivingSubsPath).LoadOrSeed().ActiveSnapshot;
         var missingLiving = missing.FindCategory(SampleBudget.LivingExpensesId);
         failures += Expect(missingLiving is not null && missingLiving.SubcategoriesEnabled, "legacy living expenses without the flag defaults on");
         failures += Expect(missingLiving is not null && missingLiving.Subcategories.Count == 8, "legacy living expenses without subcategories seeds the 8 defaults");

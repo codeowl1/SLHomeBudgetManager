@@ -31,5 +31,8 @@
     <DataTemplate DataType="vm:CategoryDetailViewModel">
       <views:CategoryDetailView />
     </DataTemplate>
+    <DataTemplate DataType="vm:HistoryViewModel">
+      <views:HistoryView />
+    </DataTemplate>
   </Application.DataTemplates>
 </Application>

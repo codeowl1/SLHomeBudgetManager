@@ -20,64 +20,67 @@ internal static class BackupVerifier
                 "suggested backup filename uses the requested date stamp");
 
             var store = new BudgetStore(budgetPath);
-            var snapshot = store.LoadOrSeed();
+            var archive = store.LoadOrSeed();
+            var snapshot = archive.ActiveSnapshot;
             failures += ModifyBudget(snapshot);
-            store.Save(snapshot);
+            store.Save(archive);
 
-            var exportedJson = BudgetBackup.Serialize(snapshot);
+            var exportedJson = BudgetBackup.Serialize(archive);
             failures += Expect(exportedJson.Contains('\n', StringComparison.Ordinal), "backup JSON is pretty-printed");
             failures += Expect(exportedJson.Contains("\"subcategoriesEnabled\":", StringComparison.Ordinal), "backup JSON stores subcategory toggles");
-            BudgetBackup.WriteFile(backupPath, snapshot);
+            failures += Expect(exportedJson.Contains("\"activeYear\":", StringComparison.Ordinal), "backup JSON stores activeYear");
+            BudgetBackup.WriteFile(backupPath, archive);
             failures += Expect(File.Exists(backupPath), "export writes the backup file");
-            failures += Expect(File.ReadAllText(backupPath) == exportedJson, "exported file matches serialized snapshot");
+            failures += Expect(File.ReadAllText(backupPath) == exportedJson, "exported file matches serialized archive");
 
             var expected = Capture(snapshot);
             snapshot.ClearAllItems();
             snapshot.Income.SetSubcategoriesEnabled(true);
             snapshot.FindCategory(SampleBudget.LivingExpensesId)!.SetSubcategoriesEnabled(false);
             snapshot.FindCategory(SampleBudget.DebtId)!.SetSubcategoriesEnabled(true);
-            store.Save(snapshot);
+            store.Save(archive);
             failures += Expect(BudgetBackup.CountItems(snapshot) == 0, "cleared budget has no items before restore");
             failures += Expect(snapshot.IncomeYearly == 0m && snapshot.OutgoingYearly == 0m, "cleared budget zeros totals before restore");
 
             failures += Expect(BudgetBackup.TryReadFile(backupPath, out var restored, out var restoreError), "valid backup file parses");
             failures += Expect(string.IsNullOrEmpty(restoreError), "valid backup file reports no error");
-            failures += Expect(restored is not null, "valid backup file returns a snapshot");
+            failures += Expect(restored is not null, "valid backup file returns an archive");
             if (restored is not null)
             {
-                failures += AssertMatches(expected, restored, "file restore");
+                failures += AssertMatches(expected, restored.ActiveSnapshot, "file restore");
             }
 
             var vmPath = Path.Combine(tempDir, "vm-budget.json");
             var vmStore = new BudgetStore(vmPath);
-            var vmSnapshot = vmStore.LoadOrSeed();
+            var vmArchive = vmStore.LoadOrSeed();
+            var vmSnapshot = vmArchive.ActiveSnapshot;
             failures += ModifyBudget(vmSnapshot);
-            vmStore.Save(vmSnapshot);
+            vmStore.Save(vmArchive);
             var vmExpected = Capture(vmSnapshot);
-            var vm = new MainWindowViewModel(vmSnapshot, vmStore, checkForUpdatesOnStartup: false);
+            var vm = new MainWindowViewModel(vmArchive, vmStore, checkForUpdatesOnStartup: false);
             vm.ShowPage(SampleBudget.IncomeId);
             failures += Expect(vm.ExportBackupToPath(backupPath), "view model exports the modified budget");
             vmSnapshot.ClearAllItems();
             vmSnapshot.FindCategory(SampleBudget.IncomeId)!.SetSubcategoriesEnabled(false);
-            vmStore.Save(vmSnapshot);
+            vmStore.Save(vmArchive);
             vm.ShowPage(MainWindowViewModel.DashboardPageId);
 
             failures += Expect(vm.TryPrepareBackupRestore(backupPath, out var prepareError), "view model accepts a valid backup");
             failures += Expect(string.IsNullOrEmpty(prepareError), "valid backup prepare reports no error");
             failures += Expect(vm.IsRestoreConfirmVisible, "valid backup opens the restore confirmation");
             failures += Expect(vm.RestoreConfirmMessage.Contains("SLHomeBudget-Backup-2026-12-28.json", StringComparison.Ordinal), "restore confirmation includes the filename");
-            failures += Expect(vm.RestoreConfirmMessage.Contains(vmExpected.ItemCount + " items", StringComparison.Ordinal), "restore confirmation includes the item count");
+            failures += Expect(vm.RestoreConfirmMessage.Contains("1 year, " + vmExpected.ItemCount + " items", StringComparison.Ordinal), "restore confirmation includes the year and item count");
             failures += Expect(BudgetBackup.CountItems(vmSnapshot) == 0, "preparing a restore leaves the current budget untouched");
 
             vm.ConfirmLoadBackupCommand.Execute(null);
             var restoredLive = vm.Snapshot;
             failures += Expect(!vm.IsRestoreConfirmVisible, "confirming restore closes the modal");
-            failures += Expect(vm.BackupStatusText == "Restored " + vmExpected.ItemCount + " items", "restore reports the restored item count");
+            failures += Expect(vm.BackupStatusText == "Restored 1 year, " + vmExpected.ItemCount + " items", "restore reports the restored year and item count");
             failures += AssertMatches(vmExpected, restoredLive, "view model restore");
             failures += Expect(!vm.IsSampleDataVisible, "restore clears the sample-data banner when the backup is not sample data");
             failures += Expect(vm.Dashboard.Income.YearlyText == MoneyMath.Format(vmExpected.IncomeYearly), "restore refreshes dashboard income");
             failures += Expect(vm.CategoryPage is null, "restore from dashboard stays on dashboard");
-            failures += AssertMatches(vmExpected, new BudgetStore(vmPath).LoadOrSeed(), "budget.json after restore");
+            failures += AssertMatches(vmExpected, new BudgetStore(vmPath).LoadOrSeed().ActiveSnapshot, "budget.json after restore");
 
             vm.ShowPage(SampleBudget.LivingExpensesId);
             failures += Expect(vm.CategoryPage is not null, "living expenses tab opens after restore");
@@ -134,6 +137,9 @@ internal static class BackupVerifier
             var unreadablePath = Path.Combine(tempDir, "missing-file.json");
             failures += Expect(!BudgetBackup.TryReadFile(unreadablePath, out _, out var unreadableError), "missing backup file is rejected");
             failures += Expect(unreadableError.Contains("Could not read", StringComparison.Ordinal), "missing backup file reports a read error");
+
+            failures += VerifyMultiYearRoundTrip(tempDir);
+            failures += VerifySingleYearBackupCompatibility(tempDir);
         }
         finally
         {
@@ -330,6 +336,116 @@ internal static class BackupVerifier
             failures += Expect(actualItem.SubcategoryName == expectedItem.SubcategoryName, label + " keeps item subcategory name " + expectedItem.Name);
         }
 
+        return failures;
+    }
+
+    private static int VerifyMultiYearRoundTrip(string tempDir)
+    {
+        var failures = 0;
+        var path = Path.Combine(tempDir, "multi-year-budget.json");
+        var backupPath = Path.Combine(tempDir, "multi-year-backup.json");
+        var archive = SampleBudget.CreateHistoryPreview();
+        var store = new BudgetStore(path);
+        store.Save(archive);
+
+        BudgetBackup.WriteFile(backupPath, archive);
+        var json = File.ReadAllText(backupPath);
+        failures += Expect(json.Contains("\"activeYear\": 2028", StringComparison.Ordinal), "multi-year backup stores activeYear");
+        failures += Expect(json.Contains("\"2026\":", StringComparison.Ordinal), "multi-year backup stores 2026");
+        failures += Expect(json.Contains("\"2027\":", StringComparison.Ordinal), "multi-year backup stores 2027");
+        failures += Expect(json.Contains("\"2028\":", StringComparison.Ordinal), "multi-year backup stores 2028");
+
+        failures += Expect(BudgetBackup.TryReadFile(backupPath, out var restored, out var error), "multi-year backup parses");
+        failures += Expect(string.IsNullOrEmpty(error), "multi-year backup reports no error");
+        failures += Expect(restored is not null && restored.YearCount == 3, "multi-year backup restores three years");
+        failures += Expect(restored is not null && restored.ActiveYear == 2028, "multi-year backup restores active year");
+        if (restored is not null)
+        {
+            failures += Expect(restored.GetYear(2026)!.IncomeYearly == archive.GetYear(2026)!.IncomeYearly, "multi-year restore keeps 2026 income");
+            failures += Expect(restored.GetYear(2028)!.IncomeYearly == archive.GetYear(2028)!.IncomeYearly, "multi-year restore keeps 2028 income");
+            failures += Expect(
+                restored.GetYear(2027)!.FindCategory(SampleBudget.LivingExpensesId)!.SubcategoriesEnabled,
+                "multi-year restore keeps living subcategory toggle");
+        }
+
+        var vmPath = Path.Combine(tempDir, "multi-year-vm.json");
+        var vmStore = new BudgetStore(vmPath);
+        vmStore.Save(SampleBudget.CreateArchive());
+        var vm = new MainWindowViewModel(vmStore.LoadOrSeed(), vmStore, checkForUpdatesOnStartup: false);
+        var itemCount = BudgetBackup.CountItems(archive);
+        failures += Expect(vm.TryPrepareBackupRestore(backupPath, out _), "view model accepts a multi-year backup");
+        failures += Expect(vm.RestoreConfirmMessage.Contains("3 years, " + itemCount + " items", StringComparison.Ordinal), "multi-year restore confirmation includes year and item counts");
+        vm.ConfirmLoadBackupCommand.Execute(null);
+        failures += Expect(vm.Archive.YearCount == 3, "view model restore keeps three years");
+        failures += Expect(vm.Archive.ActiveYear == 2028, "view model restore keeps active year 2028");
+        failures += Expect(vm.BackupStatusText == "Restored 3 years, " + itemCount + " items", "multi-year restore reports year and item counts");
+        failures += Expect(new BudgetStore(vmPath).LoadOrSeed().YearCount == 3, "budget.json after multi-year restore keeps three years");
+        return failures;
+    }
+
+    private static int VerifySingleYearBackupCompatibility(string tempDir)
+    {
+        var failures = 0;
+        var path = Path.Combine(tempDir, "legacy-v013-backup.json");
+        File.WriteAllText(path, """
+            {
+              "version": 3,
+              "title": "Budget Summary",
+              "isSampleData": false,
+              "categories": [
+                {
+                  "id": "income",
+                  "subcategoriesEnabled": false,
+                  "items": [
+                    { "id": "john", "name": "John Doe Wage", "amount": 88400.00, "period": "Yearly" },
+                    { "id": "jane", "name": "Jane Doe Wage", "amount": 31200.00, "period": "Yearly" }
+                  ],
+                  "subcategories": []
+                },
+                {
+                  "id": "living-expenses",
+                  "subcategoriesEnabled": true,
+                  "items": [],
+                  "subcategories": [
+                    { "id": "house-utilities", "name": "House & Utilities", "fillHex": "#D9EAD3", "accentHex": "#5B8A4A", "items": [ { "id": "rates", "name": "Rates", "amount": 2632.00, "period": "Yearly" } ] },
+                    { "id": "insurance", "name": "Insurance", "fillHex": "#CFE2F3", "accentHex": "#4F7FA8", "items": [ { "id": "house-ins", "name": "House Insurance", "amount": 1335.44, "period": "Yearly" } ] },
+                    { "id": "vehicles", "name": "Vehicles", "fillHex": "#D0E0E3", "accentHex": "#4F7C84", "items": [] },
+                    { "id": "internet", "name": "Internet", "fillHex": "#D9EAD3", "accentHex": "#5B8A4A", "items": [] },
+                    { "id": "food", "name": "Food", "fillHex": "#FCE5CD", "accentHex": "#C4843A", "items": [] },
+                    { "id": "dogs", "name": "Dogs", "fillHex": "#E6B8AF", "accentHex": "#B56A5C", "items": [] },
+                    { "id": "dental-medical", "name": "Dental / Medical", "fillHex": "#D9D2E9", "accentHex": "#7A6BA8", "items": [] },
+                    { "id": "supplements", "name": "Supplements", "fillHex": "#C9DAF8", "accentHex": "#4F73B5", "items": [] }
+                  ]
+                },
+                { "id": "debt", "subcategoriesEnabled": false, "items": [ { "id": "mortgage", "name": "Mortgage", "amount": 52000.00, "period": "Yearly" } ], "subcategories": [] },
+                { "id": "savings", "subcategoriesEnabled": false, "items": [], "subcategories": [] },
+                { "id": "charity", "subcategoriesEnabled": false, "items": [], "subcategories": [] },
+                { "id": "entertainment", "subcategoriesEnabled": false, "items": [], "subcategories": [] }
+              ]
+            }
+            """);
+
+        failures += Expect(BudgetBackup.TryReadFile(path, out var restored, out var error), "v0.1.13 single-year backup parses");
+        failures += Expect(string.IsNullOrEmpty(error), "v0.1.13 single-year backup reports no error");
+        failures += Expect(restored is not null && restored.YearCount == 1, "v0.1.13 single-year backup restores one year");
+        failures += Expect(restored is not null && restored.ActiveYear == BudgetArchive.CurrentCalendarYear, "v0.1.13 single-year backup migrates into the current year");
+        if (restored is not null)
+        {
+            failures += Expect(restored.ActiveSnapshot.IncomeYearly == 119_600.00m, "v0.1.13 single-year backup keeps income");
+            failures += Expect(BudgetBackup.CountItems(restored) == 5, "v0.1.13 single-year backup keeps item count");
+            failures += Expect(
+                restored.ActiveSnapshot.FindCategory(SampleBudget.LivingExpensesId)!.SubcategoriesEnabled,
+                "v0.1.13 single-year backup keeps living subcategory toggle");
+        }
+
+        var vmPath = Path.Combine(tempDir, "legacy-v013-vm.json");
+        var vmStore = new BudgetStore(vmPath);
+        var vm = new MainWindowViewModel(vmStore.LoadOrSeed(), vmStore, checkForUpdatesOnStartup: false);
+        failures += Expect(vm.TryPrepareBackupRestore(path, out _), "view model accepts a v0.1.13 single-year backup");
+        failures += Expect(vm.RestoreConfirmMessage.Contains("1 year, 5 items", StringComparison.Ordinal), "single-year restore confirmation includes year and item counts");
+        vm.ConfirmLoadBackupCommand.Execute(null);
+        failures += Expect(vm.Archive.YearCount == 1, "single-year restore leaves one yearly snapshot");
+        failures += Expect(vm.Snapshot.IncomeYearly == 119_600.00m, "single-year restore applies income");
         return failures;
     }
 

@@ -165,8 +165,8 @@
     <Border IsVisible="{Binding IsStartFreshVisible}"
             Background="#990E1519"
             PointerPressed="OnStartFreshBackdropPressed">
-      <Border Width="560"
-              MaxWidth="560"
+      <Border Width="600"
+              MaxWidth="600"
               Margin="32"
               Background="#FFFCF8"
               BorderBrush="#E4DDD0"

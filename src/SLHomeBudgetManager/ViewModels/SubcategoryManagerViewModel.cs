@@ -10,6 +10,7 @@ public sealed class SubcategoryManagerViewModel : ViewModelBase
     private readonly Action _onChanged;
     private readonly Action _onClosed;
     private bool _isOpen;
+    private bool _isAddFormOpen;
     private string _newName = string.Empty;
     private string _newFillHex = SubcategoryPalette.Default.FillHex;
     private string _validationMessage = string.Empty;
@@ -21,6 +22,8 @@ public sealed class SubcategoryManagerViewModel : ViewModelBase
         _onChanged = onChanged;
         _onClosed = onClosed;
         CloseCommand = new RelayCommand(Close);
+        ShowAddFormCommand = new RelayCommand(ShowAddForm);
+        CancelAddCommand = new RelayCommand(CancelAdd);
         AddCommand = new RelayCommand(Add);
         DeleteCommand = new RelayCommand(Delete);
         SelectNewColourCommand = new RelayCommand(SelectNewColour);
@@ -35,6 +38,10 @@ public sealed class SubcategoryManagerViewModel : ViewModelBase
 
     public ICommand CloseCommand { get; }
 
+    public ICommand ShowAddFormCommand { get; }
+
+    public ICommand CancelAddCommand { get; }
+
     public ICommand AddCommand { get; }
 
     public ICommand DeleteCommand { get; }
@@ -45,6 +52,12 @@ public sealed class SubcategoryManagerViewModel : ViewModelBase
     {
         get => _isOpen;
         private set => SetProperty(ref _isOpen, value);
+    }
+
+    public bool IsAddFormOpen
+    {
+        get => _isAddFormOpen;
+        private set => SetProperty(ref _isAddFormOpen, value);
     }
 
     public string NewName
@@ -76,10 +89,20 @@ public sealed class SubcategoryManagerViewModel : ViewModelBase
     public void Open()
     {
         RefreshRows();
-        NewName = string.Empty;
-        SelectNewFill(SubcategoryPalette.Default.FillHex);
+        ResetAddForm();
         ValidationMessage = string.Empty;
         IsOpen = true;
+    }
+
+    public void ShowAddForm()
+    {
+        if (!IsOpen)
+        {
+            Open();
+        }
+
+        ResetAddForm();
+        IsAddFormOpen = true;
     }
 
     public void Close()
@@ -90,6 +113,7 @@ public sealed class SubcategoryManagerViewModel : ViewModelBase
         }
 
         IsOpen = false;
+        ResetAddForm();
         ValidationMessage = string.Empty;
         _onClosed();
     }
@@ -125,10 +149,23 @@ public sealed class SubcategoryManagerViewModel : ViewModelBase
         var fillHex = _selectedNewSwatch?.FillHex ?? SubcategoryPalette.Default.FillHex;
         var accentHex = _selectedNewSwatch?.AccentHex ?? SubcategoryPalette.AccentForFill(fillHex);
         _category.AddSubcategory(name, fillHex, accentHex);
-        NewName = string.Empty;
+        ResetAddForm();
         ValidationMessage = string.Empty;
         RefreshRows();
         _onChanged();
+    }
+
+    private void CancelAdd()
+    {
+        ResetAddForm();
+        ValidationMessage = string.Empty;
+    }
+
+    private void ResetAddForm()
+    {
+        NewName = string.Empty;
+        SelectNewFill(SubcategoryPalette.Default.FillHex);
+        IsAddFormOpen = false;
     }
 
     private void Rename(ManagedSubcategoryViewModel row, string name)

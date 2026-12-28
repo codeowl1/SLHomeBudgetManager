@@ -76,12 +76,16 @@
                              FontSize="13"
                              TextWrapping="Wrap" />
                   <Button Classes="sidebar-update-primary"
-                          Content="Open Release"
-                          Command="{Binding OpenReleaseCommand}"
+                          Content="Download &amp; Install"
+                          Command="{Binding DownloadAndInstallCommand}"
                           HorizontalAlignment="Stretch" />
                   <Button Classes="sidebar-update-secondary"
                           Content="Release Notes"
                           Command="{Binding OpenReleaseNotesCommand}"
+                          HorizontalAlignment="Stretch" />
+                  <Button Classes="sidebar-update-secondary"
+                          Content="View Release Page"
+                          Command="{Binding OpenReleaseCommand}"
                           HorizontalAlignment="Stretch" />
                   <Button Classes="sidebar-update-ghost"
                           Content="Dismiss"
@@ -179,9 +183,12 @@
             <Button Classes="ghost"
                     Content="Close"
                     Command="{Binding CloseReleaseNotesCommand}" />
-            <Button Classes="primary"
-                    Content="Open Release"
+            <Button Classes="ghost"
+                    Content="View Release Page"
                     Command="{Binding OpenReleaseCommand}" />
+            <Button Classes="primary"
+                    Content="Download &amp; Install"
+                    Command="{Binding DownloadAndInstallCommand}" />
           </StackPanel>
           <ScrollViewer Margin="0,16,0,0" VerticalScrollBarVisibility="Auto">
             <TextBlock Text="{Binding ReleaseNotesBody}"

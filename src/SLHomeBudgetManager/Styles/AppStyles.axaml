@@ -137,6 +137,11 @@
     <Setter Property="HorizontalContentAlignment" Value="Center" />
   </Style>
 
+  <Style Selector="Button.sidebar-update-primary:disabled /template/ ContentPresenter">
+    <Setter Property="Background" Value="#C5D2D8" />
+    <Setter Property="Foreground" Value="#5C6B73" />
+  </Style>
+
   <Style Selector="Button.sidebar-update-secondary">
     <Setter Property="Background" Value="#2A3F38" />
     <Setter Property="BorderBrush" Value="#3DDC84" />

@@ -31,8 +31,10 @@ public sealed class MainWindowViewModel : ViewModelBase
     private string _availableUpdateLabel = string.Empty;
     private IBrush _updatePanelBorderBrush = IdleUpdatePanelBorder;
     private string? _updateReleaseUrl;
+    private GitHubRelease? _availableRelease;
     private string _updateStatusText = string.Empty;
     private bool _isCheckingForUpdates;
+    private bool _isInstallingUpdate;
     private bool _isReleaseNotesVisible;
     private string _releaseNotesTitle = string.Empty;
     private string _releaseNotesMeta = string.Empty;
@@ -61,11 +63,12 @@ public sealed class MainWindowViewModel : ViewModelBase
         OpenCategoryCommand = new RelayCommand(OpenCategory);
         OpenSubcategoryCommand = new RelayCommand(OpenSubcategory);
         SelectPeriodCommand = new RelayCommand(SelectPeriod);
-        CheckForUpdatesCommand = new RelayCommand(_ => _ = CheckForUpdatesAsync(manual: true), _ => !_isCheckingForUpdates);
-        OpenReleaseCommand = new RelayCommand(OpenRelease, _ => !string.IsNullOrWhiteSpace(_updateReleaseUrl));
-        OpenReleaseNotesCommand = new RelayCommand(OpenReleaseNotes, _ => _isUpdateAvailable);
+        CheckForUpdatesCommand = new RelayCommand(_ => _ = CheckForUpdatesAsync(manual: true), _ => !_isCheckingForUpdates && !_isInstallingUpdate);
+        OpenReleaseCommand = new RelayCommand(OpenRelease, _ => !string.IsNullOrWhiteSpace(_updateReleaseUrl) && !_isInstallingUpdate);
+        DownloadAndInstallCommand = new RelayCommand(_ => _ = DownloadAndInstallAsync(), _ => _isUpdateAvailable && !_isInstallingUpdate);
+        OpenReleaseNotesCommand = new RelayCommand(OpenReleaseNotes, _ => _isUpdateAvailable && !_isInstallingUpdate);
         CloseReleaseNotesCommand = new RelayCommand(CloseReleaseNotes);
-        DismissUpdateCommand = new RelayCommand(DismissUpdate);
+        DismissUpdateCommand = new RelayCommand(DismissUpdate, _ => !_isInstallingUpdate);
 
         NavItems =
         [
@@ -100,7 +103,7 @@ public sealed class MainWindowViewModel : ViewModelBase
 
     public string HouseholdLabel { get; } = "2022 household budget";
 
-    public string AppVersionDisplay { get; } = AppVersion.Display;
+    public string AppVersionDisplay { get; } = "Installed: " + AppVersion.Display;
 
     public ObservableCollection<NavItemViewModel> NavItems { get; }
 
@@ -119,6 +122,8 @@ public sealed class MainWindowViewModel : ViewModelBase
     public ICommand CheckForUpdatesCommand { get; }
 
     public ICommand OpenReleaseCommand { get; }
+
+    public ICommand DownloadAndInstallCommand { get; }
 
     public ICommand OpenReleaseNotesCommand { get; }
 
@@ -209,7 +214,7 @@ public sealed class MainWindowViewModel : ViewModelBase
             if (SetProperty(ref _isUpdateAvailable, value))
             {
                 UpdatePanelBorderBrush = value ? AvailableUpdatePanelBorder : IdleUpdatePanelBorder;
-                RaiseCommand(OpenReleaseNotesCommand);
+                RaiseUpdateCommands();
             }
         }
     }
@@ -248,6 +253,18 @@ public sealed class MainWindowViewModel : ViewModelBase
             if (SetProperty(ref _isCheckingForUpdates, value))
             {
                 RaiseCommand(CheckForUpdatesCommand);
+            }
+        }
+    }
+
+    public bool IsInstallingUpdate
+    {
+        get => _isInstallingUpdate;
+        private set
+        {
+            if (SetProperty(ref _isInstallingUpdate, value))
+            {
+                RaiseUpdateCommands();
             }
         }
     }
@@ -330,7 +347,7 @@ public sealed class MainWindowViewModel : ViewModelBase
 
     private async Task CheckForUpdatesAsync(bool manual)
     {
-        if (IsCheckingForUpdates)
+        if (IsCheckingForUpdates || IsInstallingUpdate)
         {
             return;
         }
@@ -384,8 +401,41 @@ public sealed class MainWindowViewModel : ViewModelBase
         UpdateStatusText = "Could not check for updates";
     }
 
+    private async Task DownloadAndInstallAsync()
+    {
+        if (IsInstallingUpdate || _availableRelease is null)
+        {
+            return;
+        }
+
+        IsInstallingUpdate = true;
+        IsReleaseNotesVisible = false;
+        UpdateStatusText = "Downloading…";
+
+        try
+        {
+            using var installer = new UpdateInstaller();
+            var progress = new Progress<string>(text => UpdateStatusText = text);
+            var result = await installer.InstallAsync(_availableRelease, progress).ConfigureAwait(true);
+            UpdateStatusText = result.Message;
+            if (result.Status == UpdateInstallStatus.FallbackToReleasePage)
+            {
+                BrowserLauncher.Open(_updateReleaseUrl);
+            }
+        }
+        catch (Exception)
+        {
+            UpdateStatusText = "Could not download or verify the installer.";
+        }
+        finally
+        {
+            IsInstallingUpdate = false;
+        }
+    }
+
     private void ApplyAvailableUpdate(GitHubRelease release, string? latestDisplay)
     {
+        _availableRelease = release;
         _updateReleaseUrl = release.HtmlUrl;
         AvailableUpdateLabel = (latestDisplay ?? "A newer release") + " available";
         ReleaseNotesTitle = string.IsNullOrWhiteSpace(release.Name)
@@ -395,7 +445,7 @@ public sealed class MainWindowViewModel : ViewModelBase
         ReleaseNotesBody = ReleaseNotesFormatter.ToDisplayText(release.Body);
         UpdateStatusText = string.Empty;
         IsUpdateAvailable = true;
-        RaiseCommand(OpenReleaseCommand);
+        RaiseUpdateCommands();
     }
 
     private void OpenRelease(object? parameter)
@@ -424,6 +474,18 @@ public sealed class MainWindowViewModel : ViewModelBase
         IsUpdateAvailable = false;
         AvailableUpdateLabel = string.Empty;
         UpdateStatusText = string.Empty;
+        _availableRelease = null;
+        _updateReleaseUrl = null;
+        RaiseUpdateCommands();
+    }
+
+    private void RaiseUpdateCommands()
+    {
+        RaiseCommand(CheckForUpdatesCommand);
+        RaiseCommand(OpenReleaseCommand);
+        RaiseCommand(DownloadAndInstallCommand);
+        RaiseCommand(OpenReleaseNotesCommand);
+        RaiseCommand(DismissUpdateCommand);
     }
 
     private void OpenCategory(object? parameter)

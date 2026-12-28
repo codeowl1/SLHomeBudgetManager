@@ -82,6 +82,19 @@ internal static class ScreenshotRunner
                 Name = "v0.1.8",
                 HtmlUrl = "https://github.com/codeowl1/SLHomeBudgetManager/releases/tag/v0.1.8",
                 PublishedAt = "2026-12-28T04:59:30Z",
+                Assets =
+                [
+                    new GitHubReleaseAsset
+                    {
+                        Name = "SLHomeBudgetManager-Setup-0.1.8-win-x64.exe",
+                        BrowserDownloadUrl = "https://github.com/codeowl1/SLHomeBudgetManager/releases/download/v0.1.8/SLHomeBudgetManager-Setup-0.1.8-win-x64.exe"
+                    },
+                    new GitHubReleaseAsset
+                    {
+                        Name = "SHA256SUMS.txt",
+                        BrowserDownloadUrl = "https://github.com/codeowl1/SLHomeBudgetManager/releases/download/v0.1.8/SHA256SUMS.txt"
+                    }
+                ],
                 Body = """
                     ## What's Changed
                     * Soften dashboard totals, scope period switcher, and add editable budget items

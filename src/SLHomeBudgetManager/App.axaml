@@ -1,0 +1,35 @@
+<Application xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:views="using:SLHomeBudgetManager.Views"
+             xmlns:vm="using:SLHomeBudgetManager.ViewModels"
+             xmlns:conv="using:SLHomeBudgetManager.Converters"
+             x:Class="SLHomeBudgetManager.App"
+             RequestedThemeVariant="Light">
+  <Application.Resources>
+    <conv:CurrencyConverter x:Key="CurrencyConverter" />
+    <conv:PercentConverter x:Key="PercentConverter" />
+    <SolidColorBrush x:Key="AppBackgroundBrush" Color="#F3F0E8" />
+    <SolidColorBrush x:Key="SurfaceBrush" Color="#FFFcf8" />
+    <SolidColorBrush x:Key="SidebarBrush" Color="#1C2830" />
+    <SolidColorBrush x:Key="InkBrush" Color="#1C2830" />
+    <SolidColorBrush x:Key="MutedInkBrush" Color="#5C6B73" />
+    <SolidColorBrush x:Key="LineBrush" Color="#E4DDD0" />
+    <SolidColorBrush x:Key="IncomeBrush" Color="#1F8A4C" />
+    <SolidColorBrush x:Key="OutgoingBrush" Color="#C23B3B" />
+    <SolidColorBrush x:Key="RemainingBrush" Color="#D97706" />
+  </Application.Resources>
+
+  <Application.Styles>
+    <FluentTheme />
+    <StyleInclude Source="avares://SLHomeBudgetManager/Styles/AppStyles.axaml" />
+  </Application.Styles>
+
+  <Application.DataTemplates>
+    <DataTemplate DataType="vm:DashboardViewModel">
+      <views:DashboardView />
+    </DataTemplate>
+    <DataTemplate DataType="vm:CategoryDetailViewModel">
+      <views:CategoryDetailView />
+    </DataTemplate>
+  </Application.DataTemplates>
+</Application>

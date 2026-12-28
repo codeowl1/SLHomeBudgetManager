@@ -1,1 +1,134 @@
-# SLHomeBudgetManager
+# SL Home Budget Manager
+
+Avalonia desktop app for Scotty's **Budget Template 1.1** household spreadsheet. The app keeps the sheet's seven-tab structure and colour identity, with softened fills so the figures stay readable.
+
+## Requirements
+
+- .NET 11 SDK (`net11.0`)
+- Avalonia 11.3.24 packages only (`Avalonia`, `Avalonia.Desktop`, `Avalonia.Themes.Fluent`, `Avalonia.Fonts.Inter`, `Avalonia.Headless`)
+- Native AOT toolchain (`clang` and `zlib` development headers on Linux)
+- [Inno Setup 6](https://jrsoftware.org/isinfo.php) to compile the Windows installer locally
+
+MVVM is hand-written with `INotifyPropertyChanged` and `ICommand`. The project does not reference CommunityToolkit.Mvvm, updater frameworks, or other optional third-party libraries.
+
+## Run
+
+```bash
+dotnet run --project src/SLHomeBudgetManager/SLHomeBudgetManager.csproj
+```
+
+## Local builds
+
+```bash
+dotnet build src/SLHomeBudgetManager/SLHomeBudgetManager.csproj
+```
+
+The build must complete with 0 warnings and 0 errors.
+
+## Automatic per-commit versioning
+
+Every build derives the product version from the Git commit count:
+
+```text
+0.1.<git-commit-count>
+```
+
+`Directory.Build.props` runs `git rev-list --count HEAD` and sets:
+
+| Property | Value |
+| --- | --- |
+| `Version` | `0.1.<count>` |
+| `AssemblyVersion` | `0.1.<count>.0` |
+| `FileVersion` | `0.1.<count>.0` |
+| `InformationalVersion` | `0.1.<count>+<short-sha>` |
+
+Pass an explicit override from CI or a local publish:
+
+```bash
+dotnet publish src/SLHomeBudgetManager/SLHomeBudgetManager.csproj -c Release -p:Version=0.1.12
+```
+
+If `.git` is absent, the version falls back to `0.1.0`. The running version is shown in the sidebar footer (for example `v0.1.1`).
+
+## Native AOT publish
+
+Linux:
+
+```bash
+dotnet publish src/SLHomeBudgetManager/SLHomeBudgetManager.csproj -c Release -r linux-x64 --self-contained true
+```
+
+Windows:
+
+```bash
+dotnet publish src/SLHomeBudgetManager/SLHomeBudgetManager.csproj -c Release -r win-x64 --self-contained true
+```
+
+Publish output is a Native AOT binary. Source-generated `System.Text.Json` is used for update checks so trimming stays reflection-free.
+
+## Windows installer
+
+Publish the `win-x64` Native AOT binary, then compile the Inno Setup script:
+
+```bash
+dotnet publish src/SLHomeBudgetManager/SLHomeBudgetManager.csproj -c Release -r win-x64 -p:Version=0.1.12 --self-contained true
+iscc /DMyAppVersion=0.1.12 installer/SLHomeBudgetManager.iss
+```
+
+The script at `installer/SLHomeBudgetManager.iss` produces `SLHomeBudgetManager-Setup-<version>-win-x64.exe` and:
+
+- Installs per-user by default (`PrivilegesRequired=lowest`, with `PrivilegesRequiredOverridesAllowed=dialog`)
+- Adds a Start Menu shortcut and an optional Desktop shortcut
+- Registers a clean Add/Remove Programs entry and uninstaller
+- Upgrades in place over an older install of the same application
+
+## GitHub Releases
+
+`.github/workflows/release.yml` runs on pushes to `main` and on `workflow_dispatch`:
+
+1. Checks out the full history (`fetch-depth: 0`) so `git rev-list --count HEAD` is exact
+2. Computes `VERSION="0.1.$(git rev-list --count HEAD)"`
+3. Installs the .NET 11 SDK from `global.json`
+4. Publishes the Native AOT `win-x64` binary with `-p:Version=$VERSION`
+5. Compiles the Inno Setup installer (`iscc` on `windows-latest`, with a `choco install innosetup` fallback)
+6. Writes `SHA256SUMS.txt` for the installer
+7. Creates a GitHub Release tagged `v$VERSION` with generated notes, attaching the installer and checksum file
+
+If that tag already exists, the release step exits without failing the workflow.
+
+## Built-in startup update checker
+
+On startup the app quietly asks GitHub for the latest release:
+
+```text
+GET https://api.github.com/repos/codeowl1/SLHomeBudgetManager/releases/latest
+User-Agent: SLHomeBudgetManager/<version>
+```
+
+The checker uses only `HttpClient` and source-generated `System.Text.Json`. It times out after about 8 seconds and stays silent when the machine is offline or GitHub cannot be reached.
+
+The response `tag_name` is stripped of a leading `v` and compared with `System.Version` against the running version, so `0.1.10` is newer than `0.1.9`. When a newer release exists, a banner at the top of the main window shows the new version with **Open Release** (opens `html_url` in the system browser) and **Dismiss**.
+
+Use **Check for updates** in the sidebar footer to run the same check manually. A manual check reports **Up to date** or shows the update banner.
+
+Verify parsing and comparison without launching the UI:
+
+```bash
+dotnet run --project src/SLHomeBudgetManager/SLHomeBudgetManager.csproj -- --verify-updates
+```
+
+## Headless screenshots
+
+```bash
+dotnet run --project src/SLHomeBudgetManager/SLHomeBudgetManager.csproj -- --screenshot --out ./screenshots
+```
+
+## Sample data
+
+Figures come from Budget Template 1.1:
+
+- Total Income: $2,300.00 weekly / $119,600.00 yearly
+- Total Outgoing: $2,287.37 weekly / $118,943.05 yearly
+- Total Remaining: $12.63 weekly / $656.95 yearly
+
+Living Expenses subcategory labels use the corrected spellings **Vehicles** and **Supplements**. Item names stay as they appear in the sheet.

@@ -42,60 +42,95 @@ jobs:
             --self-contained true
 
       - name: Ensure Inno Setup
-        shell: bash
+        shell: pwsh
         run: |
-          if command -v iscc >/dev/null 2>&1; then
-            echo "iscc is already available"
-          elif [ -x "/c/Program Files (x86)/Inno Setup 6/ISCC.exe" ]; then
-            echo "Found Inno Setup at Program Files (x86)"
-            echo "/c/Program Files (x86)/Inno Setup 6" >> "$GITHUB_PATH"
-          else
-            choco install innosetup --no-progress -y
-          fi
+          $iscc = Get-Command iscc -ErrorAction SilentlyContinue
+          if ($iscc) {
+            Write-Host "iscc is already available at $($iscc.Source)"
+            exit 0
+          }
+
+          $candidate = Join-Path ${env:ProgramFiles(x86)} "Inno Setup 6\ISCC.exe"
+          if (Test-Path $candidate) {
+            Write-Host "Found Inno Setup at $candidate"
+            Add-Content -Path $env:GITHUB_PATH -Value (Split-Path $candidate)
+            exit 0
+          }
+
+          choco install innosetup --no-progress -y
+          if ($LASTEXITCODE -ne 0) {
+            throw "Failed to install Inno Setup"
+          }
 
       - name: Compile Windows installer
-        shell: bash
+        shell: pwsh
         run: |
-          VERSION="${{ steps.version.outputs.VERSION }}"
-          mkdir -p artifacts/installer
-          if command -v iscc >/dev/null 2>&1; then
-            ISCC=iscc
-          elif [ -x "/c/Program Files (x86)/Inno Setup 6/ISCC.exe" ]; then
-            ISCC="/c/Program Files (x86)/Inno Setup 6/ISCC.exe"
-          else
-            ISCC="iscc"
-          fi
-          "$ISCC" \
-            "/DMyAppVersion=${VERSION}" \
-            "/DPublishDir=..\\src\\SLHomeBudgetManager\\bin\\Release\\net11.0\\win-x64\\publish" \
-            "/DOutputDir=..\\artifacts\\installer" \
-            installer/SLHomeBudgetManager.iss
+          $version = "${{ steps.version.outputs.VERSION }}"
+          New-Item -ItemType Directory -Force -Path "artifacts\installer" | Out-Null
+
+          $iscc = Get-Command iscc -ErrorAction SilentlyContinue
+          if ($iscc) {
+            $isccPath = $iscc.Source
+          } else {
+            $isccPath = Join-Path ${env:ProgramFiles(x86)} "Inno Setup 6\ISCC.exe"
+          }
+
+          if (-not (Test-Path $isccPath)) {
+            throw "ISCC.exe was not found"
+          }
+
+          # PowerShell keeps /D switches intact. Git Bash rewrites them as paths.
+          & $isccPath `
+            "/DMyAppVersion=$version" `
+            "/DPublishDir=..\src\SLHomeBudgetManager\bin\Release\net11.0\win-x64\publish" `
+            "/DOutputDir=..\artifacts\installer" `
+            "installer\SLHomeBudgetManager.iss"
+
+          if ($LASTEXITCODE -ne 0) {
+            throw "Inno Setup compilation failed with exit code $LASTEXITCODE"
+          }
 
       - name: Generate SHA256SUMS
-        shell: bash
+        shell: pwsh
         run: |
-          VERSION="${{ steps.version.outputs.VERSION }}"
-          INSTALLER="artifacts/installer/SLHomeBudgetManager-Setup-${VERSION}-win-x64.exe"
-          test -f "$INSTALLER"
-          (
-            cd artifacts/installer
-            sha256sum "SLHomeBudgetManager-Setup-${VERSION}-win-x64.exe" > SHA256SUMS.txt
-          )
-          cat artifacts/installer/SHA256SUMS.txt
+          $version = "${{ steps.version.outputs.VERSION }}"
+          $installerName = "SLHomeBudgetManager-Setup-$version-win-x64.exe"
+          $installerPath = Join-Path "artifacts\installer" $installerName
+          if (-not (Test-Path $installerPath)) {
+            throw "Installer not found: $installerPath"
+          }
+
+          $hash = (Get-FileHash -Algorithm SHA256 -Path $installerPath).Hash.ToLowerInvariant()
+          $sumsPath = Join-Path "artifacts\installer" "SHA256SUMS.txt"
+          Set-Content -Path $sumsPath -Value "$hash  $installerName" -Encoding ascii
+          Get-Content $sumsPath
 
       - name: Create GitHub Release
-        shell: bash
+        shell: pwsh
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          VERSION="${{ steps.version.outputs.VERSION }}"
-          TAG="v${VERSION}"
-          if git rev-parse "$TAG" >/dev/null 2>&1 || gh release view "$TAG" >/dev/null 2>&1; then
-            echo "Tag or release $TAG already exists; skipping."
+          $version = "${{ steps.version.outputs.VERSION }}"
+          $tag = "v$version"
+          $installer = "artifacts\installer\SLHomeBudgetManager-Setup-$version-win-x64.exe"
+          $sums = "artifacts\installer\SHA256SUMS.txt"
+
+          git rev-parse $tag 2>$null | Out-Null
+          $tagExists = $LASTEXITCODE -eq 0
+          gh release view $tag 2>$null | Out-Null
+          $releaseExists = $LASTEXITCODE -eq 0
+
+          if ($tagExists -or $releaseExists) {
+            Write-Host "Tag or release $tag already exists; skipping."
             exit 0
-          fi
-          gh release create "$TAG" \
-            --generate-notes \
-            --title "$TAG" \
-            "artifacts/installer/SLHomeBudgetManager-Setup-${VERSION}-win-x64.exe" \
-            "artifacts/installer/SHA256SUMS.txt"
+          }
+
+          gh release create $tag `
+            --generate-notes `
+            --title $tag `
+            $installer `
+            $sums
+
+          if ($LASTEXITCODE -ne 0) {
+            throw "gh release create failed with exit code $LASTEXITCODE"
+          }

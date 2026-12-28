@@ -90,7 +90,7 @@ The script at `installer/SLHomeBudgetManager.iss` produces `SLHomeBudgetManager-
 2. Computes `VERSION="0.1.$(git rev-list --count HEAD)"`
 3. Installs the .NET 11 SDK from `global.json`
 4. Publishes the Native AOT `win-x64` binary with `-p:Version=$VERSION`
-5. Compiles the Inno Setup installer (`iscc` on `windows-latest`, with a `choco install innosetup` fallback)
+5. Compiles the Inno Setup installer from PowerShell (`iscc` on `windows-latest`, with a `choco install innosetup` fallback)
 6. Writes `SHA256SUMS.txt` for the installer
 7. Creates a GitHub Release tagged `v$VERSION` with generated notes, attaching the installer and checksum file
 

@@ -26,6 +26,11 @@ internal static class Program
             return CrudVerifier.Run();
         }
 
+        if (HasFlag(args, "--verify-backup"))
+        {
+            return BackupVerifier.Run();
+        }
+
         AppInstanceMutex.Acquire();
         BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
         return 0;

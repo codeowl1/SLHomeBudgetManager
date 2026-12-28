@@ -107,6 +107,15 @@ internal static class ScreenshotRunner
                 vm.OpenStartFreshCommand.Execute(null);
             }
         });
+        Capture(outputDir, "dashboard", "sidebar-backup.png", 1440, 980);
+        Capture(outputDir, "dashboard", "sidebar-backup-min.png", 1180, 760);
+        Capture(outputDir, "dashboard", "restore-backup-modal.png", 1440, 980, window =>
+        {
+            if (window.DataContext is MainWindowViewModel vm)
+            {
+                vm.ShowPreviewRestoreConfirm("SLHomeBudget-Backup-2026-12-28.json", 48);
+            }
+        });
         Capture(outputDir, "living-expenses", "living_expenses_clean_default.png", 1440, 1280);
         CaptureLivingExpensesRowHover(outputDir, "living_expenses_row_hover.png", 1440, 1280);
         Capture(outputDir, "income", "income_subcategories_off.png", 1440, 900);

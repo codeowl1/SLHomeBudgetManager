@@ -142,6 +142,20 @@ Verify add/edit/delete recalculation and JSON round-trip without launching the U
 dotnet run --project src/SLHomeBudgetManager/SLHomeBudgetManager.csproj -- --verify-crud
 ```
 
+## Backup and restore
+
+The **BACKUP** card in the left sidebar can save the full current budget to a JSON file and restore from a previously saved backup.
+
+- **Back up data** opens a save dialog with the suggested name `SLHomeBudget-Backup-yyyy-MM-dd.json` and writes pretty-printed JSON for every category, item, subcategory, and per-category subcategory toggle.
+- **Load backup** opens a JSON file, validates it first, and leaves the current budget untouched if the file is unreadable or missing required budget data.
+- A valid file opens a confirmation overlay that shows the filename and item count. **Load Backup** replaces the active budget, writes `budget.json`, refreshes the dashboard and category tabs, and hides the sample-data card when the restored file is not sample data.
+
+Verify export, restore, and corrupt-file rejection without launching the UI:
+
+```bash
+dotnet run --project src/SLHomeBudgetManager/SLHomeBudgetManager.csproj -- --verify-backup
+```
+
 ## Headless screenshots
 
 ```bash

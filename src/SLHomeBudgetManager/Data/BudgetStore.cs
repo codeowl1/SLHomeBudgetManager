@@ -5,6 +5,8 @@ namespace SLHomeBudgetManager.Data;
 
 public sealed class BudgetStore
 {
+    public const int CurrentDocumentVersion = 2;
+
     public BudgetStore(string filePath)
     {
         FilePath = filePath;
@@ -69,8 +71,9 @@ public sealed class BudgetStore
     {
         var document = new BudgetDocument
         {
-            Version = 1,
-            Title = snapshot.Title
+            Version = CurrentDocumentVersion,
+            Title = snapshot.Title,
+            IsSampleData = snapshot.IsSampleData
         };
 
         document.Categories.Add(ToCategoryDocument(snapshot.Income));
@@ -96,14 +99,7 @@ public sealed class BudgetStore
 
             if (category.HasSubcategories)
             {
-                for (var s = 0; s < category.Subcategories.Count; s++)
-                {
-                    var subcategory = category.Subcategories[s];
-                    var subcategoryDocument = FindSubcategory(categoryDocument, subcategory.Id);
-                    subcategory.ReplaceItems(subcategoryDocument is null
-                        ? []
-                        : ToItems(subcategoryDocument.Items));
-                }
+                ApplySubcategories(category, categoryDocument, document.Version);
             }
             else
             {
@@ -111,8 +107,80 @@ public sealed class BudgetStore
             }
         }
 
+        snapshot.IsSampleData = document.IsSampleData;
         snapshot.Recalculate();
         return snapshot;
+    }
+
+    private static void ApplySubcategories(
+        BudgetCategory category,
+        BudgetCategoryDocument categoryDocument,
+        int documentVersion)
+    {
+        if (ShouldSeedDefaultSubcategories(categoryDocument, documentVersion))
+        {
+            for (var s = 0; s < category.Subcategories.Count; s++)
+            {
+                var subcategory = category.Subcategories[s];
+                var subcategoryDocument = FindSubcategory(categoryDocument, subcategory.Id);
+                subcategory.ReplaceItems(subcategoryDocument is null
+                    ? []
+                    : ToItems(subcategoryDocument.Items));
+            }
+
+            return;
+        }
+
+        var rebuilt = new List<BudgetSubcategory>(categoryDocument.Subcategories.Count);
+        for (var s = 0; s < categoryDocument.Subcategories.Count; s++)
+        {
+            var subcategoryDocument = categoryDocument.Subcategories[s];
+            if (string.IsNullOrWhiteSpace(subcategoryDocument.Id))
+            {
+                continue;
+            }
+
+            var fallback = category.FindSubcategory(subcategoryDocument.Id);
+            var name = FirstNonEmpty(subcategoryDocument.Name, fallback?.Name, subcategoryDocument.Id);
+            var fillHex = FirstNonEmpty(subcategoryDocument.FillHex, fallback?.FillHex, SubcategoryPalette.Default.FillHex);
+            var accentHex = FirstNonEmpty(
+                subcategoryDocument.AccentHex,
+                fallback?.AccentHex,
+                SubcategoryPalette.AccentForFill(fillHex));
+
+            rebuilt.Add(new BudgetSubcategory(
+                subcategoryDocument.Id,
+                name,
+                fillHex,
+                accentHex,
+                ToItems(subcategoryDocument.Items)));
+        }
+
+        category.ReplaceSubcategories(rebuilt);
+    }
+
+    private static bool ShouldSeedDefaultSubcategories(BudgetCategoryDocument categoryDocument, int documentVersion)
+    {
+        if (categoryDocument.Subcategories.Count == 0)
+        {
+            return documentVersion < CurrentDocumentVersion;
+        }
+
+        if (documentVersion >= CurrentDocumentVersion)
+        {
+            return false;
+        }
+
+        for (var i = 0; i < categoryDocument.Subcategories.Count; i++)
+        {
+            var subcategory = categoryDocument.Subcategories[i];
+            if (!string.IsNullOrWhiteSpace(subcategory.Name) || !string.IsNullOrWhiteSpace(subcategory.FillHex))
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     private static BudgetCategoryDocument ToCategoryDocument(BudgetCategory category)
@@ -123,7 +191,13 @@ public sealed class BudgetStore
             for (var i = 0; i < category.Subcategories.Count; i++)
             {
                 var subcategory = category.Subcategories[i];
-                var subcategoryDocument = new BudgetSubcategoryDocument { Id = subcategory.Id };
+                var subcategoryDocument = new BudgetSubcategoryDocument
+                {
+                    Id = subcategory.Id,
+                    Name = subcategory.Name,
+                    FillHex = subcategory.FillHex,
+                    AccentHex = subcategory.AccentHex
+                };
                 AddItems(subcategoryDocument.Items, subcategory.Items);
                 document.Subcategories.Add(subcategoryDocument);
             }
@@ -189,5 +263,20 @@ public sealed class BudgetStore
         }
 
         return null;
+    }
+
+    private static string FirstNonEmpty(string? first, string? second, string fallback)
+    {
+        if (!string.IsNullOrWhiteSpace(first))
+        {
+            return first.Trim();
+        }
+
+        if (!string.IsNullOrWhiteSpace(second))
+        {
+            return second.Trim();
+        }
+
+        return fallback;
     }
 }

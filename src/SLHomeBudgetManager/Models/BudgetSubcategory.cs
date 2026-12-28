@@ -16,11 +16,11 @@ public sealed class BudgetSubcategory
 
     public string Id { get; }
 
-    public string Name { get; }
+    public string Name { get; private set; }
 
-    public string FillHex { get; }
+    public string FillHex { get; private set; }
 
-    public string AccentHex { get; }
+    public string AccentHex { get; private set; }
 
     public IReadOnlyList<BudgetItem> Items => _items;
 
@@ -33,6 +33,13 @@ public sealed class BudgetSubcategory
     public decimal MonthlyAmount => MoneyMath.MonthlyFromYearly(YearlyAmount);
 
     public int ItemCount => _items.Count;
+
+    public void Update(string name, string fillHex, string accentHex)
+    {
+        Name = name;
+        FillHex = fillHex;
+        AccentHex = accentHex;
+    }
 
     public BudgetItem? FindItem(string itemId)
     {

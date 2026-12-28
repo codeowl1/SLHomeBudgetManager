@@ -129,9 +129,10 @@ public static class SampleBudget
         ]);
 
         return new BudgetSnapshot(
-            "2022 Budget Summary",
+            "Budget Summary",
             income,
-            [living, debt, savings, charity, entertainment]);
+            [living, debt, savings, charity, entertainment],
+            isSampleData: true);
     }
 
     private static BudgetCategory Flat(

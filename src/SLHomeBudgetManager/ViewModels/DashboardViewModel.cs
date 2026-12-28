@@ -7,6 +7,7 @@ namespace SLHomeBudgetManager.ViewModels;
 public sealed class DashboardViewModel : ViewModelBase
 {
     private readonly BudgetSnapshot _snapshot;
+    private readonly ICommand _openSubcategoryCommand;
     private string _heroPeriodLabel = "Weekly";
     private string _incomeHero = string.Empty;
     private string _outgoingHero = string.Empty;
@@ -20,6 +21,7 @@ public sealed class DashboardViewModel : ViewModelBase
     public DashboardViewModel(BudgetSnapshot snapshot, ICommand openCategoryCommand, ICommand openSubcategoryCommand)
     {
         _snapshot = snapshot;
+        _openSubcategoryCommand = openSubcategoryCommand;
         Title = snapshot.Title;
         Income = new SummaryMetricViewModel(
             "Total Income",
@@ -106,13 +108,13 @@ public sealed class DashboardViewModel : ViewModelBase
         LivingYearlyText = MoneyMath.Format(living.YearlyAmount);
         SurplusNote = "Weekly surplus " + Remaining.WeeklyText + " · yearly surplus " + Remaining.YearlyText + ". Income covers outgoing with a small buffer.";
 
-        for (var i = 0; i < LivingSubcategories.Count; i++)
+        LivingSubcategories.Clear();
+        for (var i = 0; i < living.Subcategories.Count; i++)
         {
-            var subcategory = living.FindSubcategory(LivingSubcategories[i].Id);
-            if (subcategory is not null)
-            {
-                LivingSubcategories[i].Update(subcategory, living.YearlyAmount);
-            }
+            LivingSubcategories.Add(new SubcategoryCardViewModel(
+                living.Subcategories[i],
+                living.YearlyAmount,
+                _openSubcategoryCommand));
         }
 
         ApplyPeriod(_period);

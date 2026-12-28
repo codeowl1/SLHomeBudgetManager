@@ -54,6 +54,14 @@ internal static class ScreenshotRunner
                 }
             }
         });
+        CaptureEditorOverScrolledList(outputDir, "editor-shadow-scrolled-list.png", 1440, 900);
+        Capture(outputDir, "living-expenses", "manage-subcategories.png", 1440, 1280, window =>
+        {
+            if (window.DataContext is MainWindowViewModel vm)
+            {
+                vm.CategoryPage?.BeginManageSubcategories();
+            }
+        });
         CaptureSubcategoryJump(outputDir, "supplements", "subcategory-jump-supplements.png", 1440, 900);
         Capture(outputDir, "dashboard", "sidebar-update-available.png", 1440, 980, ShowPreviewUpdate);
         Capture(outputDir, "dashboard", "sidebar-update-available-min.png", 1180, 760, ShowPreviewUpdate);
@@ -63,6 +71,13 @@ internal static class ScreenshotRunner
             if (window.DataContext is MainWindowViewModel vm)
             {
                 vm.OpenReleaseNotesCommand.Execute(null);
+            }
+        });
+        Capture(outputDir, "dashboard", "start-fresh-modal.png", 1440, 980, window =>
+        {
+            if (window.DataContext is MainWindowViewModel vm)
+            {
+                vm.OpenStartFreshCommand.Execute(null);
             }
         });
         return 0;
@@ -127,6 +142,73 @@ internal static class ScreenshotRunner
 
         SaveFrame(window, outputDir, fileName, pageId);
         window.Close();
+    }
+
+    private static void CaptureEditorOverScrolledList(
+        string outputDir,
+        string fileName,
+        double width,
+        double height)
+    {
+        var window = App.CreateMainWindow("living-expenses", checkForUpdatesOnStartup: false);
+        window.Width = width;
+        window.Height = height;
+        window.WindowState = WindowState.Normal;
+        window.Show();
+        Pump();
+        Pump();
+
+        CategoryDetailView? detailView = null;
+        for (var attempt = 0; attempt < 8 && detailView is null; attempt++)
+        {
+            Pump();
+            detailView = FindCategoryDetailView(window);
+        }
+
+        detailView?.ScrollItemList(220);
+        Pump();
+
+        if (window.DataContext is MainWindowViewModel vm && vm.CategoryPage is not null)
+        {
+            var itemId = FindFirstVisibleItemId(vm.CategoryPage);
+            if (itemId is not null)
+            {
+                vm.CategoryPage.EditItemCommand.Execute(itemId);
+            }
+            else
+            {
+                vm.CategoryPage.BeginAdd();
+                vm.CategoryPage.Editor.Name = "Garden mulch";
+                vm.CategoryPage.Editor.AmountText = "180";
+            }
+        }
+
+        Pump();
+        detailView?.ScrollItemList(220);
+        Pump();
+        Pump();
+
+        SaveFrame(window, outputDir, fileName, "living-expenses");
+        window.Close();
+    }
+
+    private static string? FindFirstVisibleItemId(CategoryDetailViewModel page)
+    {
+        if (page.VisibleLines.Count > 0)
+        {
+            return page.VisibleLines[0].Id;
+        }
+
+        for (var i = 0; i < page.VisibleSections.Count; i++)
+        {
+            var lines = page.VisibleSections[i].Lines;
+            if (lines.Count > 0)
+            {
+                return lines[0].Id;
+            }
+        }
+
+        return null;
     }
 
     private static void CaptureSubcategoryJump(

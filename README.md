@@ -152,6 +152,20 @@ Verify multi-year migration, cloning, trend math, and persistence:
 dotnet run --project src/SLHomeBudgetManager/SLHomeBudgetManager.csproj -- --verify-history
 ```
 
+## Backup and restore
+
+The **BACKUP** card in the left sidebar can save the complete multi-year budget store to a JSON file and restore from a previously saved backup.
+
+- **Back up data** opens a save dialog with the suggested name `SLHomeBudget-Backup-yyyy-MM-dd.json` and writes pretty-printed JSON for `activeYear` plus every saved year, including categories, items, subcategories, and per-category subcategory toggles.
+- **Load backup** opens a JSON file, validates it first, and leaves the current budget untouched if the file is unreadable or missing required budget data. Multi-year backups restore every saved year. Single-year backup files from v0.1.13 remain supported and load as one yearly snapshot.
+- A valid file opens a confirmation overlay that shows the filename plus year count and item count, for example `3 years, 144 items` or `1 year, 48 items`. **Load Backup** replaces the active store, writes `budget.json`, refreshes the dashboard, category tabs, and History, and hides the sample-data card when the restored file is not sample data.
+
+Verify export, restore, multi-year round-trip, and single-year backward compatibility without launching the UI:
+
+```bash
+dotnet run --project src/SLHomeBudgetManager/SLHomeBudgetManager.csproj -- --verify-backup
+```
+
 ## Headless screenshots
 
 ```bash

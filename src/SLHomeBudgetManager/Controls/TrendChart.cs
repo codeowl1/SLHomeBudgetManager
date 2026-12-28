@@ -90,8 +90,8 @@ public sealed class TrendChart : Control
             return;
         }
 
-        const double left = 78;
-        const double right = 22;
+        const double left = 92;
+        const double right = 64;
         const double top = 28;
         const double bottom = 42;
         var plot = new Rect(
@@ -106,7 +106,7 @@ public sealed class TrendChart : Control
         var drawPointLabels = series.Count <= 3;
         for (var s = 0; s < series.Count; s++)
         {
-            DrawSeries(context, plot, series[s], years, minAmount, maxAmount, drawPointLabels, s);
+            DrawSeries(context, bounds, plot, series[s], years, minAmount, maxAmount, drawPointLabels, s);
         }
 
         if (_hoverPoint is not null && !string.IsNullOrWhiteSpace(_tooltipText))
@@ -125,8 +125,8 @@ public sealed class TrendChart : Control
         }
 
         var bounds = new Rect(Bounds.Size);
-        const double left = 78;
-        const double right = 22;
+        const double left = 92;
+        const double right = 64;
         const double top = 28;
         const double bottom = 42;
         var plot = new Rect(
@@ -314,6 +314,7 @@ public sealed class TrendChart : Control
 
     private static void DrawSeries(
         DrawingContext context,
+        Rect bounds,
         Rect plot,
         TrendChartSeries series,
         List<int> years,
@@ -358,7 +359,36 @@ public sealed class TrendChart : Control
                     labelY = mapped.Y - valueText.Height - 6;
                 }
 
-                context.DrawText(valueText, new Point(mapped.X - (valueText.Width / 2), labelY));
+                double labelX;
+                if (i == 0)
+                {
+                    labelX = mapped.X + 8;
+                }
+                else if (i == series.Points.Count - 1)
+                {
+                    labelX = mapped.X - valueText.Width - 8;
+                }
+                else
+                {
+                    labelX = mapped.X - (valueText.Width / 2);
+                }
+
+                if (labelX < 6)
+                {
+                    labelX = 6;
+                }
+
+                if (labelX + valueText.Width > bounds.Width - 6)
+                {
+                    labelX = bounds.Width - 6 - valueText.Width;
+                }
+
+                if (labelX < plot.Left + 4 && i == 0)
+                {
+                    labelX = plot.Left + 4;
+                }
+
+                context.DrawText(valueText, new Point(labelX, labelY));
             }
 
             previous = mapped;

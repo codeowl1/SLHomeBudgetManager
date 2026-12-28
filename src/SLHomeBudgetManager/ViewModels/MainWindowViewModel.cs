@@ -15,9 +15,10 @@ public sealed class MainWindowViewModel : ViewModelBase
     private static readonly IBrush IdleUpdatePanelBorder = Brush.Parse("#24343D");
     private static readonly IBrush AvailableUpdatePanelBorder = Brush.Parse("#3DDC84");
 
-    private readonly BudgetArchive _archive;
+    private BudgetArchive _archive;
     private BudgetSnapshot _snapshot;
     private readonly BudgetStore? _store;
+    private BudgetArchive? _pendingBackup;
     private ViewModelBase _currentPage = null!;
     private string _currentPageId = DashboardPageId;
     private BudgetPeriod _selectedPeriod = BudgetPeriod.Weekly;
@@ -42,6 +43,11 @@ public sealed class MainWindowViewModel : ViewModelBase
     private bool _isReleaseNotesVisible;
     private bool _isStartFreshVisible;
     private bool _isSampleDataVisible;
+    private bool _isBackupBusy;
+    private bool _isRestoreConfirmVisible;
+    private bool _backupStatusIsError;
+    private string _backupStatusText = string.Empty;
+    private string _restoreConfirmMessage = string.Empty;
     private string _releaseNotesTitle = string.Empty;
     private string _releaseNotesMeta = string.Empty;
     private string _releaseNotesBody = ReleaseNotesFormatter.EmptyFallback;
@@ -100,17 +106,21 @@ public sealed class MainWindowViewModel : ViewModelBase
         OpenDeleteYearCommand = new RelayCommand(OpenDeleteYear, _ => _archive.CanDeleteYear);
         CloseDeleteYearCommand = new RelayCommand(CloseDeleteYear);
         ConfirmDeleteYearCommand = new RelayCommand(ConfirmDeleteYear, _ => _archive.CanDeleteYear);
+        ExportBackupCommand = new RelayCommand(_ => RequestExportBackup(), _ => !_isBackupBusy && !_isRestoreConfirmVisible);
+        LoadBackupCommand = new RelayCommand(_ => RequestLoadBackup(), _ => !_isBackupBusy && !_isRestoreConfirmVisible);
+        CancelLoadBackupCommand = new RelayCommand(CancelLoadBackup);
+        ConfirmLoadBackupCommand = new RelayCommand(ConfirmLoadBackup, _ => _pendingBackup is not null);
 
         NavItems =
         [
-            new NavItemViewModel(DashboardPageId, "Dashboard", "#E8EEF2", NavigateCommand),
+            new NavItemViewModel(DashboardPageId, "Dashboard", "#E8EEF2", NavigateCommand, showDividerAfter: true),
             new NavItemViewModel(SampleBudget.IncomeId, "Income", "#3DDC84", NavigateCommand),
             new NavItemViewModel(SampleBudget.LivingExpensesId, "Living Expenses", "#E07A5F", NavigateCommand),
             new NavItemViewModel(SampleBudget.DebtId, "Debt", "#E06A6A", NavigateCommand),
             new NavItemViewModel(SampleBudget.SavingsId, "Savings", "#8FCB74", NavigateCommand),
             new NavItemViewModel(SampleBudget.CharityId, "Charity", "#B3A4DC", NavigateCommand),
             new NavItemViewModel(SampleBudget.EntertainmentId, "Entertainment", "#7FB8C2", NavigateCommand),
-            new NavItemViewModel(HistoryPageId, "History", "#F0C36A", NavigateCommand)
+            new NavItemViewModel(HistoryPageId, "History", "#F0C36A", NavigateCommand, showDividerBefore: true)
         ];
 
         YearOptions = [];
@@ -203,6 +213,22 @@ public sealed class MainWindowViewModel : ViewModelBase
     public ICommand CloseDeleteYearCommand { get; }
 
     public ICommand ConfirmDeleteYearCommand { get; }
+
+    public ICommand ExportBackupCommand { get; }
+
+    public ICommand LoadBackupCommand { get; }
+
+    public ICommand CancelLoadBackupCommand { get; }
+
+    public ICommand ConfirmLoadBackupCommand { get; }
+
+    internal event EventHandler? ExportBackupRequested;
+
+    internal event EventHandler? LoadBackupRequested;
+
+    internal BudgetSnapshot Snapshot => _snapshot;
+
+    internal BudgetArchive Archive => _archive;
 
     public ViewModelBase CurrentPage
     {
@@ -380,6 +406,65 @@ public sealed class MainWindowViewModel : ViewModelBase
         private set => SetProperty(ref _isSampleDataVisible, value);
     }
 
+    public bool IsBackupBusy
+    {
+        get => _isBackupBusy;
+        private set
+        {
+            if (SetProperty(ref _isBackupBusy, value))
+            {
+                RaiseBackupCommands();
+            }
+        }
+    }
+
+    public bool IsRestoreConfirmVisible
+    {
+        get => _isRestoreConfirmVisible;
+        private set
+        {
+            if (SetProperty(ref _isRestoreConfirmVisible, value))
+            {
+                RaiseBackupCommands();
+            }
+        }
+    }
+
+    public string BackupStatusText
+    {
+        get => _backupStatusText;
+        private set
+        {
+            if (SetProperty(ref _backupStatusText, value))
+            {
+                OnPropertyChanged(nameof(HasBackupStatusText));
+                OnPropertyChanged(nameof(HasBackupSuccessText));
+            }
+        }
+    }
+
+    public bool HasBackupStatusText => !string.IsNullOrWhiteSpace(_backupStatusText);
+
+    public bool HasBackupSuccessText => HasBackupStatusText && !_backupStatusIsError;
+
+    public bool BackupStatusIsError
+    {
+        get => _backupStatusIsError;
+        private set
+        {
+            if (SetProperty(ref _backupStatusIsError, value))
+            {
+                OnPropertyChanged(nameof(HasBackupSuccessText));
+            }
+        }
+    }
+
+    public string RestoreConfirmMessage
+    {
+        get => _restoreConfirmMessage;
+        private set => SetProperty(ref _restoreConfirmMessage, value);
+    }
+
     public string ReleaseNotesTitle
     {
         get => _releaseNotesTitle;
@@ -452,6 +537,75 @@ public sealed class MainWindowViewModel : ViewModelBase
         UpdateStatusText = "Downloading…";
     }
 
+    internal void ShowPreviewRestoreConfirm(string fileName, int yearCount, int itemCount)
+    {
+        _pendingBackup = _archive;
+        RestoreConfirmMessage = BuildRestoreConfirmMessage(fileName, yearCount, itemCount);
+        IsRestoreConfirmVisible = true;
+        RaiseCommand(ConfirmLoadBackupCommand);
+    }
+
+    internal string CreateBackupJson() => BudgetBackup.Serialize(_archive);
+
+    internal bool ExportBackupToPath(string filePath)
+    {
+        try
+        {
+            BudgetBackup.WriteFile(filePath, _archive);
+            ReportBackupSaved(Path.GetFileName(filePath));
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            ReportBackupError("Could not save the backup file.");
+            return false;
+        }
+    }
+
+    internal void ReportBackupSaved(string fileName)
+    {
+        BackupStatusIsError = false;
+        BackupStatusText = "Saved " + fileName;
+    }
+
+    internal void ReportBackupError(string message)
+    {
+        BackupStatusIsError = true;
+        BackupStatusText = string.IsNullOrWhiteSpace(message)
+            ? "Could not complete the backup action."
+            : message;
+    }
+
+    internal void BeginBackupOperation() => IsBackupBusy = true;
+
+    internal void EndBackupOperation() => IsBackupBusy = false;
+
+    internal bool TryPrepareBackupRestore(string filePath, out string error)
+    {
+        error = string.Empty;
+        if (!BudgetBackup.TryReadFile(filePath, out var archive, out error) || archive is null)
+        {
+            ReportBackupError(error);
+            return false;
+        }
+
+        PrepareBackupRestore(archive, Path.GetFileName(filePath));
+        return true;
+    }
+
+    internal bool TryPrepareBackupRestoreFromJson(string json, string fileName, out string error)
+    {
+        error = string.Empty;
+        if (!BudgetBackup.TryParse(json, out var archive, out error) || archive is null)
+        {
+            ReportBackupError(error);
+            return false;
+        }
+
+        PrepareBackupRestore(archive, fileName);
+        return true;
+    }
+
     private static BudgetArchive LoadDefaultArchive(out BudgetStore store)
     {
         store = BudgetStore.CreateDefault();
@@ -522,6 +676,107 @@ public sealed class MainWindowViewModel : ViewModelBase
         IsSampleDataVisible = _snapshot.IsSampleData;
         RaiseCommand(OpenStartFreshCommand);
         RaiseCommand(DismissSampleDataCommand);
+    }
+
+    private void RequestExportBackup()
+    {
+        if (IsBackupBusy || IsRestoreConfirmVisible)
+        {
+            return;
+        }
+
+        ExportBackupRequested?.Invoke(this, EventArgs.Empty);
+    }
+
+    private void RequestLoadBackup()
+    {
+        if (IsBackupBusy || IsRestoreConfirmVisible)
+        {
+            return;
+        }
+
+        LoadBackupRequested?.Invoke(this, EventArgs.Empty);
+    }
+
+    private void PrepareBackupRestore(BudgetArchive archive, string fileName)
+    {
+        _pendingBackup = archive;
+        RestoreConfirmMessage = BuildRestoreConfirmMessage(
+            fileName,
+            archive.YearCount,
+            BudgetBackup.CountItems(archive));
+        BackupStatusText = string.Empty;
+        BackupStatusIsError = false;
+        IsRestoreConfirmVisible = true;
+        RaiseCommand(ConfirmLoadBackupCommand);
+    }
+
+    private void CancelLoadBackup(object? parameter)
+    {
+        _pendingBackup = null;
+        RestoreConfirmMessage = string.Empty;
+        IsRestoreConfirmVisible = false;
+        RaiseCommand(ConfirmLoadBackupCommand);
+    }
+
+    private void ConfirmLoadBackup(object? parameter)
+    {
+        if (_pendingBackup is null)
+        {
+            return;
+        }
+
+        var restored = _pendingBackup;
+        var summary = BudgetBackup.FormatYearItemSummary(restored.YearCount, BudgetBackup.CountItems(restored));
+        _pendingBackup = null;
+        RestoreConfirmMessage = string.Empty;
+        IsRestoreConfirmVisible = false;
+        ReplaceArchive(restored);
+        BackupStatusIsError = false;
+        BackupStatusText = "Restored " + summary;
+        RaiseCommand(ConfirmLoadBackupCommand);
+    }
+
+    private void ReplaceArchive(BudgetArchive restored)
+    {
+        _archive = restored;
+        _snapshot = restored.ActiveSnapshot;
+        Dashboard = new DashboardViewModel(_snapshot, OpenCategoryCommand, OpenSubcategoryCommand, PeriodOptions);
+        OnPropertyChanged(nameof(Dashboard));
+        HistoryPage = new HistoryViewModel(_archive, OpenNewYearFromHistory);
+        RefreshYearOptions();
+        OnPropertyChanged(nameof(ActiveYearLabel));
+        OnPropertyChanged(nameof(CanDeleteActiveYear));
+        OnPropertyChanged(nameof(CopyYearOptionLabel));
+        RaiseCommand(OpenDeleteYearCommand);
+        RaiseCommand(ConfirmDeleteYearCommand);
+
+        var pageId = _currentPageId;
+        var focusSubcategoryId = _categoryPage?.FocusSubcategoryId;
+        if (string.Equals(pageId, DashboardPageId, StringComparison.Ordinal))
+        {
+            ShowDashboard();
+        }
+        else
+        {
+            ShowPage(pageId, focusSubcategoryId);
+        }
+
+        ApplyPeriodSelection();
+        RefreshSampleDataState();
+        SaveArchive();
+    }
+
+    private static string BuildRestoreConfirmMessage(string fileName, int yearCount, int itemCount)
+        => "Load backup from " + fileName + "? This will replace your current budget with "
+            + BudgetBackup.FormatYearItemSummary(yearCount, itemCount) + ".";
+
+
+    private void RaiseBackupCommands()
+    {
+        RaiseCommand(ExportBackupCommand);
+        RaiseCommand(LoadBackupCommand);
+        RaiseCommand(ConfirmLoadBackupCommand);
     }
 
     private async Task CheckForUpdatesAsync(bool manual)

@@ -108,6 +108,15 @@ internal static class ScreenshotRunner
                 vm.OpenStartFreshCommand.Execute(null);
             }
         });
+        Capture(outputDir, "dashboard", "sidebar-backup.png", 1440, 980);
+        Capture(outputDir, "dashboard", "sidebar-backup-min.png", 1180, 760);
+        Capture(outputDir, "dashboard", "restore-backup-modal.png", 1440, 980, window =>
+        {
+            if (window.DataContext is MainWindowViewModel vm)
+            {
+                vm.ShowPreviewRestoreConfirm("SLHomeBudget-Backup-2026-12-28.json", 1, 48);
+            }
+        });
         Capture(outputDir, "living-expenses", "living_expenses_clean_default.png", 1440, 1280);
         CaptureLivingExpensesRowHover(outputDir, "living_expenses_row_hover.png", 1440, 1280);
         Capture(outputDir, "income", "income_subcategories_off.png", 1440, 900);
@@ -128,6 +137,9 @@ internal static class ScreenshotRunner
             }
         });
         CaptureHistory(outputDir, "history-overview.png", 1440, 1180, vm => vm.HistoryPage.ShowScope(HistoryViewModel.OverviewScopeId));
+        CaptureHistory(outputDir, "history-overview-fixed.png", 1440, 1180, vm => vm.HistoryPage.ShowScope(HistoryViewModel.OverviewScopeId));
+        CaptureHistory(outputDir, "sidebar-dividers.png", 1440, 980, vm => vm.ShowPage(MainWindowViewModel.DashboardPageId));
+        CaptureHistoryMin(outputDir, "sidebar-dividers-min.png", 1180, 760);
         CaptureHistory(outputDir, "history-categories.png", 1440, 1280, vm => vm.HistoryPage.ShowScope(HistoryViewModel.CategoriesScopeId));
         CaptureHistory(outputDir, "history-subcategories.png", 1440, 1480, vm => vm.HistoryPage.ShowScope(HistoryViewModel.SubcategoriesScopeId, SampleBudget.LivingExpensesId));
         CaptureHistory(outputDir, "history-item.png", 1440, 1100, vm => vm.HistoryPage.ShowScope(HistoryViewModel.ItemScopeId, SampleBudget.LivingExpensesId, "House Insurance"));
@@ -158,6 +170,19 @@ internal static class ScreenshotRunner
         Pump();
         Pump();
         SaveFrame(window, outputDir, fileName, "history");
+        window.Close();
+    }
+
+    private static void CaptureHistoryMin(string outputDir, string fileName, double width, double height)
+    {
+        var window = App.CreateMainWindow("dashboard", checkForUpdatesOnStartup: false, historyPreview: true);
+        window.Width = width;
+        window.Height = height;
+        window.WindowState = WindowState.Normal;
+        window.Show();
+        Pump();
+        Pump();
+        SaveFrame(window, outputDir, fileName, "dashboard");
         window.Close();
     }
 

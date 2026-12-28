@@ -6,13 +6,20 @@ namespace SLHomeBudgetManager.ViewModels;
 
 public sealed class DashboardViewModel : ViewModelBase
 {
+    private readonly BudgetSnapshot _snapshot;
     private string _heroPeriodLabel = "Weekly";
     private string _incomeHero = string.Empty;
     private string _outgoingHero = string.Empty;
     private string _remainingHero = string.Empty;
+    private string _livingWeeklyText = string.Empty;
+    private string _livingMonthlyText = string.Empty;
+    private string _livingYearlyText = string.Empty;
+    private string _surplusNote = string.Empty;
+    private BudgetPeriod _period = BudgetPeriod.Weekly;
 
     public DashboardViewModel(BudgetSnapshot snapshot, ICommand openCategoryCommand, ICommand openSubcategoryCommand)
     {
+        _snapshot = snapshot;
         Title = snapshot.Title;
         Income = new SummaryMetricViewModel(
             "Total Income",
@@ -33,9 +40,9 @@ public sealed class DashboardViewModel : ViewModelBase
             "#D97706",
             "#FFF4E5");
 
-        IncomeRow = new PeriodTotalsRowViewModel("Total Income", snapshot.IncomeYearly, "#1F8A4C", "#FFFFFF", "#E8F8EE");
-        OutgoingRow = new PeriodTotalsRowViewModel("Total Outgoing", snapshot.OutgoingYearly, "#C23B3B", "#FFFFFF", "#FDECEC");
-        RemainingRow = new PeriodTotalsRowViewModel("Total Remaining", snapshot.RemainingYearly, "#D97706", "#FFFFFF", "#FFF4E5");
+        IncomeRow = new PeriodTotalsRowViewModel("Total Income", snapshot.IncomeYearly, "#1F8A4C", "#1C2830", "#E5F6EB");
+        OutgoingRow = new PeriodTotalsRowViewModel("Total Outgoing", snapshot.OutgoingYearly, "#C23B3B", "#1C2830", "#FDECEC");
+        RemainingRow = new PeriodTotalsRowViewModel("Total Remaining", snapshot.RemainingYearly, "#D97706", "#1C2830", "#FFF4E5");
 
         var outgoingRows = new List<OutgoingCategoryRowViewModel>(snapshot.OutgoingCategories.Count);
         for (var i = 0; i < snapshot.OutgoingCategories.Count; i++)
@@ -58,21 +65,57 @@ public sealed class DashboardViewModel : ViewModelBase
         }
 
         LivingSubcategories = new ObservableCollection<SubcategoryCardViewModel>(cards);
-        LivingWeeklyText = MoneyMath.Format(living.WeeklyAmount);
-        LivingMonthlyText = MoneyMath.Format(living.MonthlyAmount);
-        LivingYearlyText = MoneyMath.Format(living.YearlyAmount);
-        SurplusNote = "Weekly surplus " + Remaining.WeeklyText + " · yearly surplus " + Remaining.YearlyText + ". Income covers outgoing with a small buffer.";
         OpenIncomeCommand = openCategoryCommand;
         OpenLivingCommand = openCategoryCommand;
+        Refresh();
         ApplyPeriod(BudgetPeriod.Weekly);
     }
 
     public void ApplyPeriod(BudgetPeriod period)
     {
+        _period = period;
         HeroPeriodLabel = MoneyMath.FormatPeriod(period);
         IncomeHero = Income.AmountFor(period);
         OutgoingHero = Outgoing.AmountFor(period);
         RemainingHero = Remaining.AmountFor(period);
+    }
+
+    public void Refresh()
+    {
+        Income.Update(_snapshot.IncomeYearly);
+        Outgoing.Update(_snapshot.OutgoingYearly);
+        Remaining.Update(_snapshot.RemainingYearly);
+        IncomeRow.Update(_snapshot.IncomeYearly);
+        OutgoingRow.Update(_snapshot.OutgoingYearly);
+        RemainingRow.Update(_snapshot.RemainingYearly);
+
+        for (var i = 0; i < OutgoingCategories.Count; i++)
+        {
+            var category = _snapshot.FindCategory(OutgoingCategories[i].Id);
+            if (category is not null)
+            {
+                OutgoingCategories[i].Update(category, _snapshot.OutgoingYearly);
+            }
+        }
+
+        var living = _snapshot.FindCategory("living-expenses")
+            ?? throw new InvalidOperationException("Living Expenses category is missing from the sample budget.");
+
+        LivingWeeklyText = MoneyMath.Format(living.WeeklyAmount);
+        LivingMonthlyText = MoneyMath.Format(living.MonthlyAmount);
+        LivingYearlyText = MoneyMath.Format(living.YearlyAmount);
+        SurplusNote = "Weekly surplus " + Remaining.WeeklyText + " · yearly surplus " + Remaining.YearlyText + ". Income covers outgoing with a small buffer.";
+
+        for (var i = 0; i < LivingSubcategories.Count; i++)
+        {
+            var subcategory = living.FindSubcategory(LivingSubcategories[i].Id);
+            if (subcategory is not null)
+            {
+                LivingSubcategories[i].Update(subcategory, living.YearlyAmount);
+            }
+        }
+
+        ApplyPeriod(_period);
     }
 
     public string Title { get; }
@@ -93,13 +136,29 @@ public sealed class DashboardViewModel : ViewModelBase
 
     public ObservableCollection<SubcategoryCardViewModel> LivingSubcategories { get; }
 
-    public string LivingWeeklyText { get; }
+    public string LivingWeeklyText
+    {
+        get => _livingWeeklyText;
+        private set => SetProperty(ref _livingWeeklyText, value);
+    }
 
-    public string LivingMonthlyText { get; }
+    public string LivingMonthlyText
+    {
+        get => _livingMonthlyText;
+        private set => SetProperty(ref _livingMonthlyText, value);
+    }
 
-    public string LivingYearlyText { get; }
+    public string LivingYearlyText
+    {
+        get => _livingYearlyText;
+        private set => SetProperty(ref _livingYearlyText, value);
+    }
 
-    public string SurplusNote { get; }
+    public string SurplusNote
+    {
+        get => _surplusNote;
+        private set => SetProperty(ref _surplusNote, value);
+    }
 
     public ICommand OpenIncomeCommand { get; }
 

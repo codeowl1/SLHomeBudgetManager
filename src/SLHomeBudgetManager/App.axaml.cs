@@ -32,7 +32,9 @@ public partial class App : Application
 
     public static MainWindow CreateMainWindow(string? initialPageId, bool checkForUpdatesOnStartup = true)
     {
-        var vm = new MainWindowViewModel(SampleBudget.Create(), checkForUpdatesOnStartup);
+        var vm = checkForUpdatesOnStartup
+            ? new MainWindowViewModel()
+            : new MainWindowViewModel(SampleBudget.Create(), store: null, checkForUpdatesOnStartup: false);
         if (!string.IsNullOrWhiteSpace(initialPageId))
         {
             vm.ShowPage(initialPageId);

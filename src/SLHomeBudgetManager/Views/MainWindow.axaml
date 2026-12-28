@@ -4,6 +4,7 @@
         x:Class="SLHomeBudgetManager.Views.MainWindow"
         x:DataType="vm:MainWindowViewModel"
         Title="SL Home Budget Manager"
+        Icon="avares://SLHomeBudgetManager/Assets/app-icon.ico"
         Width="1440"
         Height="960"
         MinWidth="1180"
@@ -34,8 +35,18 @@
       <Border Grid.Column="0" Background="{StaticResource SidebarBrush}" Padding="18,22">
         <DockPanel>
           <StackPanel DockPanel.Dock="Top" Spacing="4" Margin="6,0,6,22">
-            <TextBlock Text="{Binding AppTitle}" FontSize="20" FontWeight="SemiBold" Foreground="#F7F4EE" />
-            <TextBlock Text="{Binding HouseholdLabel}" FontSize="12" Foreground="#9AADB8" />
+            <StackPanel Orientation="Horizontal" Spacing="10">
+              <Image Source="avares://SLHomeBudgetManager/Assets/app-icon.png"
+                     Width="28"
+                     Height="28"
+                     VerticalAlignment="Center" />
+              <TextBlock Text="{Binding AppTitle}"
+                         FontSize="20"
+                         FontWeight="SemiBold"
+                         Foreground="#F7F4EE"
+                         VerticalAlignment="Center" />
+            </StackPanel>
+            <TextBlock Text="{Binding HouseholdLabel}" FontSize="12" Foreground="#9AADB8" Margin="38,0,0,0" />
           </StackPanel>
 
           <Border DockPanel.Dock="Bottom" Background="#24343D" CornerRadius="12" Padding="12" Margin="0,16,0,0">
@@ -85,9 +96,12 @@
           <Grid ColumnDefinitions="*,Auto">
             <StackPanel Spacing="2">
               <TextBlock Text="HOUSEHOLD BUDGET" Classes="eyebrow" />
-              <TextBlock Text="{Binding SelectedPeriodLabel, StringFormat='{}{0} view'}" FontSize="14" Foreground="#5C6B73" />
+              <TextBlock Text="{Binding HeaderSubtitle}" FontSize="14" Foreground="#5C6B73" />
             </StackPanel>
-            <ItemsControl Grid.Column="1" ItemsSource="{Binding PeriodOptions}" VerticalAlignment="Center">
+            <ItemsControl Grid.Column="1"
+                          ItemsSource="{Binding PeriodOptions}"
+                          VerticalAlignment="Center"
+                          IsVisible="{Binding IsPeriodSwitcherVisible}">
               <ItemsControl.ItemsPanel>
                 <ItemsPanelTemplate>
                   <StackPanel Orientation="Horizontal" Spacing="8" />

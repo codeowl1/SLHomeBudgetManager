@@ -7,15 +7,7 @@ public sealed class BudgetSnapshot
         Title = title;
         Income = income;
         OutgoingCategories = outgoingCategories;
-
-        decimal outgoingYearly = 0m;
-        for (var i = 0; i < outgoingCategories.Count; i++)
-        {
-            outgoingYearly += outgoingCategories[i].YearlyAmount;
-        }
-
-        OutgoingYearly = outgoingYearly;
-        RemainingYearly = income.YearlyAmount - outgoingYearly;
+        Recalculate();
     }
 
     public string Title { get; }
@@ -26,9 +18,9 @@ public sealed class BudgetSnapshot
 
     public decimal IncomeYearly => Income.YearlyAmount;
 
-    public decimal OutgoingYearly { get; }
+    public decimal OutgoingYearly { get; private set; }
 
-    public decimal RemainingYearly { get; }
+    public decimal RemainingYearly { get; private set; }
 
     public BudgetCategory? FindCategory(string id)
     {
@@ -46,5 +38,20 @@ public sealed class BudgetSnapshot
         }
 
         return null;
+    }
+
+    public void Recalculate()
+    {
+        Income.Recalculate();
+
+        decimal outgoingYearly = 0m;
+        for (var i = 0; i < OutgoingCategories.Count; i++)
+        {
+            OutgoingCategories[i].Recalculate();
+            outgoingYearly += OutgoingCategories[i].YearlyAmount;
+        }
+
+        OutgoingYearly = outgoingYearly;
+        RemainingYearly = Income.YearlyAmount - outgoingYearly;
     }
 }

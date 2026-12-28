@@ -21,6 +21,15 @@ public static class MoneyMath
         _ => yearly
     };
 
+    public static decimal YearlyFromPeriod(decimal amount, BudgetPeriod period) => period switch
+    {
+        BudgetPeriod.Weekly => amount * 52m,
+        BudgetPeriod.Fortnightly => amount * 26m,
+        BudgetPeriod.Monthly => amount * 12m,
+        BudgetPeriod.Yearly => amount,
+        _ => amount
+    };
+
     public static string Format(decimal amount) => amount.ToString("C2", CurrencyCulture);
 
     public static string FormatPeriod(BudgetPeriod period) => period switch
@@ -31,4 +40,30 @@ public static class MoneyMath
         BudgetPeriod.Yearly => "Yearly",
         _ => period.ToString()
     };
+
+    public static bool TryParseAmount(string? text, out decimal amount)
+    {
+        amount = 0m;
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            return false;
+        }
+
+        var trimmed = text.Trim();
+        if (trimmed.StartsWith('$'))
+        {
+            trimmed = trimmed[1..].Trim();
+        }
+
+        if (!decimal.TryParse(trimmed, NumberStyles.Number, CurrencyCulture, out amount)
+            && !decimal.TryParse(trimmed, NumberStyles.Number, CultureInfo.InvariantCulture, out amount))
+        {
+            return false;
+        }
+
+        return amount >= 0m;
+    }
+
+    public static bool TryParsePeriod(string? text, out BudgetPeriod period)
+        => Enum.TryParse(text, ignoreCase: true, out period);
 }

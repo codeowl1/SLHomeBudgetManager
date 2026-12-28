@@ -9,25 +9,35 @@ public sealed class CategoryDetailViewModel : ViewModelBase
 {
     private readonly BudgetCategory _category;
     private readonly Action _goBack;
+    private readonly Action _onBudgetChanged;
     private string _searchText = string.Empty;
-    private string _statusMessage = "Sample data from Budget Template 1.1. Add Item is a mockup stub.";
-    private bool _highlightWeekly = true;
-    private bool _highlightMonthly;
-    private bool _highlightYearly;
+    private string _statusMessage = "Add, edit, or delete items. Changes save automatically.";
+    private string _subtotalWeeklyText = string.Empty;
+    private string _subtotalMonthlyText = string.Empty;
+    private string _subtotalYearlyText = string.Empty;
+    private string _subtotalFortnightlyText = string.Empty;
+    private string _itemCountText = string.Empty;
+    private string? _pendingDeleteItemId;
+    private string _pendingDeleteName = string.Empty;
 
-    public CategoryDetailViewModel(BudgetCategory category, Action goBack, string? focusSubcategoryId = null)
+    public CategoryDetailViewModel(
+        BudgetCategory category,
+        Action goBack,
+        Action onBudgetChanged,
+        string? focusSubcategoryId = null)
     {
         _category = category;
         _goBack = goBack;
+        _onBudgetChanged = onBudgetChanged;
         FocusSubcategoryId = focusSubcategoryId;
+        if (!string.IsNullOrWhiteSpace(focusSubcategoryId))
+        {
+            _searchText = string.Empty;
+        }
+
         Title = category.Name;
         Breadcrumb = "Dashboard  /  " + category.Name;
         NameColumnHeader = category.IsIncome ? "Source" : "Item";
-        SubtotalWeeklyText = MoneyMath.Format(category.WeeklyAmount);
-        SubtotalMonthlyText = MoneyMath.Format(category.MonthlyAmount);
-        SubtotalYearlyText = MoneyMath.Format(category.YearlyAmount);
-        SubtotalFortnightlyText = MoneyMath.Format(category.FortnightlyAmount);
-        ItemCountText = category.ItemCount == 1 ? "1 item" : category.ItemCount + " items";
         AccentBrush = Brush.Parse(category.AccentHex);
         TitleBarBrush = Brush.Parse(category.TitleBarHex);
         SoftFillBrush = Brush.Parse(category.SoftFillHex);
@@ -35,9 +45,13 @@ public sealed class CategoryDetailViewModel : ViewModelBase
         IsFlatList = !category.HasSubcategories;
         SearchPlaceholder = category.IsIncome ? "Filter income sources" : "Filter items";
         GoBackCommand = new RelayCommand(GoBack);
-        AddItemCommand = new RelayCommand(AddItem);
-        SelectPeriodCommand = new RelayCommand(SelectPeriod);
-        RebuildVisibleRows();
+        AddItemCommand = new RelayCommand(BeginAdd);
+        EditItemCommand = new RelayCommand(BeginEdit);
+        RequestDeleteCommand = new RelayCommand(RequestDelete);
+        ConfirmDeleteCommand = new RelayCommand(ConfirmDelete);
+        CancelDeleteCommand = new RelayCommand(CancelDelete);
+        Editor = new ItemEditorViewModel(SaveEditor, CancelEditor);
+        Refresh();
     }
 
     public string Title { get; }
@@ -45,16 +59,6 @@ public sealed class CategoryDetailViewModel : ViewModelBase
     public string Breadcrumb { get; }
 
     public string NameColumnHeader { get; }
-
-    public string SubtotalWeeklyText { get; }
-
-    public string SubtotalMonthlyText { get; }
-
-    public string SubtotalYearlyText { get; }
-
-    public string SubtotalFortnightlyText { get; }
-
-    public string ItemCountText { get; }
 
     public IBrush AccentBrush { get; }
 
@@ -70,6 +74,8 @@ public sealed class CategoryDetailViewModel : ViewModelBase
 
     public string? FocusSubcategoryId { get; }
 
+    public ItemEditorViewModel Editor { get; }
+
     public ObservableCollection<SubcategorySectionViewModel> VisibleSections { get; } = [];
 
     public ObservableCollection<BudgetLineViewModel> VisibleLines { get; } = [];
@@ -78,7 +84,43 @@ public sealed class CategoryDetailViewModel : ViewModelBase
 
     public ICommand AddItemCommand { get; }
 
-    public ICommand SelectPeriodCommand { get; }
+    public ICommand EditItemCommand { get; }
+
+    public ICommand RequestDeleteCommand { get; }
+
+    public ICommand ConfirmDeleteCommand { get; }
+
+    public ICommand CancelDeleteCommand { get; }
+
+    public string SubtotalWeeklyText
+    {
+        get => _subtotalWeeklyText;
+        private set => SetProperty(ref _subtotalWeeklyText, value);
+    }
+
+    public string SubtotalMonthlyText
+    {
+        get => _subtotalMonthlyText;
+        private set => SetProperty(ref _subtotalMonthlyText, value);
+    }
+
+    public string SubtotalYearlyText
+    {
+        get => _subtotalYearlyText;
+        private set => SetProperty(ref _subtotalYearlyText, value);
+    }
+
+    public string SubtotalFortnightlyText
+    {
+        get => _subtotalFortnightlyText;
+        private set => SetProperty(ref _subtotalFortnightlyText, value);
+    }
+
+    public string ItemCountText
+    {
+        get => _itemCountText;
+        private set => SetProperty(ref _itemCountText, value);
+    }
 
     public string SearchText
     {
@@ -98,39 +140,167 @@ public sealed class CategoryDetailViewModel : ViewModelBase
         private set => SetProperty(ref _statusMessage, value);
     }
 
-    public bool HighlightWeekly
+    public bool IsDeleteConfirmVisible => !string.IsNullOrWhiteSpace(_pendingDeleteItemId);
+
+    public string DeleteConfirmText
+        => string.IsNullOrWhiteSpace(_pendingDeleteName)
+            ? "Delete this item?"
+            : "Delete \"" + _pendingDeleteName + "\"?";
+
+    public void Refresh()
     {
-        get => _highlightWeekly;
-        private set => SetProperty(ref _highlightWeekly, value);
+        SubtotalWeeklyText = MoneyMath.Format(_category.WeeklyAmount);
+        SubtotalMonthlyText = MoneyMath.Format(_category.MonthlyAmount);
+        SubtotalYearlyText = MoneyMath.Format(_category.YearlyAmount);
+        SubtotalFortnightlyText = MoneyMath.Format(_category.FortnightlyAmount);
+        ItemCountText = _category.ItemCount == 1 ? "1 item" : _category.ItemCount + " items";
+        RebuildVisibleRows();
     }
 
-    public bool HighlightMonthly
+    public void BeginAdd()
     {
-        get => _highlightMonthly;
-        private set => SetProperty(ref _highlightMonthly, value);
+        CancelDelete();
+        Editor.OpenAdd(_category);
+        StatusMessage = "Enter the new item details, then save.";
     }
 
-    public bool HighlightYearly
+    public void ClearSearchFilter()
     {
-        get => _highlightYearly;
-        private set => SetProperty(ref _highlightYearly, value);
+        if (!string.IsNullOrEmpty(SearchText))
+        {
+            SearchText = string.Empty;
+        }
+    }
+
+    public SubcategorySectionViewModel? FindVisibleSection(string subcategoryId)
+    {
+        for (var i = 0; i < VisibleSections.Count; i++)
+        {
+            if (string.Equals(VisibleSections[i].Id, subcategoryId, StringComparison.Ordinal))
+            {
+                return VisibleSections[i];
+            }
+        }
+
+        return null;
+    }
+
+    public void SetPulseHighlight(string? subcategoryId, bool highlighted)
+    {
+        for (var i = 0; i < VisibleSections.Count; i++)
+        {
+            var match = subcategoryId is not null
+                && string.Equals(VisibleSections[i].Id, subcategoryId, StringComparison.Ordinal);
+            VisibleSections[i].IsPulseHighlighted = highlighted && match;
+        }
+    }
+
+    private void BeginEdit(object? parameter)
+    {
+        if (parameter is not string itemId)
+        {
+            return;
+        }
+
+        var item = _category.FindItem(itemId, out var subcategory);
+        if (item is null)
+        {
+            return;
+        }
+
+        CancelDelete();
+        Editor.OpenEdit(_category, item, subcategory?.Id);
+        StatusMessage = "Update the item details, then save.";
+    }
+
+    private void RequestDelete(object? parameter)
+    {
+        if (parameter is not string itemId)
+        {
+            return;
+        }
+
+        var item = _category.FindItem(itemId, out _);
+        if (item is null)
+        {
+            return;
+        }
+
+        Editor.Close();
+        _pendingDeleteItemId = item.Id;
+        _pendingDeleteName = item.Name;
+        OnPropertyChanged(nameof(IsDeleteConfirmVisible));
+        OnPropertyChanged(nameof(DeleteConfirmText));
+        StatusMessage = "Confirm delete to remove this item.";
+        RebuildVisibleRows();
+    }
+
+    private void ConfirmDelete()
+    {
+        if (string.IsNullOrWhiteSpace(_pendingDeleteItemId))
+        {
+            return;
+        }
+
+        var name = _pendingDeleteName;
+        if (_category.RemoveItem(_pendingDeleteItemId))
+        {
+            CancelDelete();
+            _onBudgetChanged();
+            Refresh();
+            StatusMessage = "Deleted \"" + name + "\".";
+        }
+    }
+
+    private void CancelDelete()
+    {
+        if (_pendingDeleteItemId is null && string.IsNullOrEmpty(_pendingDeleteName))
+        {
+            return;
+        }
+
+        _pendingDeleteItemId = null;
+        _pendingDeleteName = string.Empty;
+        OnPropertyChanged(nameof(IsDeleteConfirmVisible));
+        OnPropertyChanged(nameof(DeleteConfirmText));
+        RebuildVisibleRows();
+    }
+
+    private void SaveEditor()
+    {
+        if (!Editor.TryGetValues(out var name, out var amount, out var period, out var subcategoryId))
+        {
+            return;
+        }
+
+        if (Editor.IsEditing && Editor.ItemId is not null)
+        {
+            if (!_category.UpdateItem(Editor.ItemId, name, amount, period, subcategoryId))
+            {
+                StatusMessage = "Could not update that item.";
+                return;
+            }
+
+            StatusMessage = "Updated \"" + name + "\".";
+        }
+        else
+        {
+            _category.AddItem(BudgetItem.FromInput(name, amount, period), subcategoryId);
+            StatusMessage = "Added \"" + name + "\".";
+        }
+
+        Editor.Close();
+        _onBudgetChanged();
+        Refresh();
+    }
+
+    private void CancelEditor()
+    {
+        Editor.Close();
+        StatusMessage = "Add, edit, or delete items. Changes save automatically.";
     }
 
     private void GoBack() => _goBack();
-
-    private void AddItem()
-    {
-        StatusMessage = "Add Item is a mockup stub in this build. Sample rows stay read-only so the spreadsheet figures remain intact.";
-    }
-
-    private void SelectPeriod(object? parameter)
-    {
-        var period = parameter as string;
-        HighlightWeekly = string.Equals(period, "Weekly", StringComparison.Ordinal);
-        HighlightMonthly = string.Equals(period, "Monthly", StringComparison.Ordinal);
-        HighlightYearly = string.Equals(period, "Yearly", StringComparison.Ordinal);
-        StatusMessage = "Highlighting " + period + " amounts. Weekly, monthly, and yearly columns stay visible.";
-    }
 
     private void RebuildVisibleRows()
     {
@@ -143,8 +313,8 @@ public sealed class CategoryDetailViewModel : ViewModelBase
             for (var i = 0; i < _category.Subcategories.Count; i++)
             {
                 var subcategory = _category.Subcategories[i];
-                var lines = FilterItems(subcategory.Items, subcategory.FillHex, query, subcategory.Name);
-                if (lines.Count == 0)
+                var lines = FilterItems(subcategory.Items, subcategory.FillHex, query, subcategory.Name, subcategory.Id);
+                if (lines.Count == 0 && query.Length > 0)
                 {
                     continue;
                 }
@@ -152,21 +322,25 @@ public sealed class CategoryDetailViewModel : ViewModelBase
                 VisibleSections.Add(new SubcategorySectionViewModel(subcategory, lines));
             }
 
+            ApplyPendingDeleteHighlight();
             return;
         }
 
-        var flat = FilterItems(_category.Items, fillHex: null, query, categoryName: null);
+        var flat = FilterItems(_category.Items, fillHex: null, query, categoryName: null, subcategoryId: null);
         for (var i = 0; i < flat.Count; i++)
         {
             VisibleLines.Add(flat[i]);
         }
+
+        ApplyPendingDeleteHighlight();
     }
 
-    private static List<BudgetLineViewModel> FilterItems(
+    private List<BudgetLineViewModel> FilterItems(
         IReadOnlyList<BudgetItem> items,
         string? fillHex,
         string query,
-        string? categoryName)
+        string? categoryName,
+        string? subcategoryId)
     {
         var lines = new List<BudgetLineViewModel>();
         var categoryMatches = categoryName is not null
@@ -180,10 +354,42 @@ public sealed class CategoryDetailViewModel : ViewModelBase
                 || categoryMatches
                 || item.Name.Contains(query, StringComparison.OrdinalIgnoreCase))
             {
-                lines.Add(new BudgetLineViewModel(item, fillHex));
+                lines.Add(new BudgetLineViewModel(
+                    item,
+                    EditItemCommand,
+                    RequestDeleteCommand,
+                    fillHex,
+                    subcategoryId));
             }
         }
 
         return lines;
+    }
+
+    private void ApplyPendingDeleteHighlight()
+    {
+        if (string.IsNullOrWhiteSpace(_pendingDeleteItemId))
+        {
+            return;
+        }
+
+        if (_category.HasSubcategories)
+        {
+            for (var s = 0; s < VisibleSections.Count; s++)
+            {
+                var lines = VisibleSections[s].Lines;
+                for (var i = 0; i < lines.Count; i++)
+                {
+                    lines[i].IsPendingDelete = string.Equals(lines[i].Id, _pendingDeleteItemId, StringComparison.Ordinal);
+                }
+            }
+
+            return;
+        }
+
+        for (var i = 0; i < VisibleLines.Count; i++)
+        {
+            VisibleLines[i].IsPendingDelete = string.Equals(VisibleLines[i].Id, _pendingDeleteItemId, StringComparison.Ordinal);
+        }
     }
 }

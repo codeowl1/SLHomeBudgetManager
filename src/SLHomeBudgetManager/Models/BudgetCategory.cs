@@ -2,6 +2,9 @@ namespace SLHomeBudgetManager.Models;
 
 public sealed class BudgetCategory
 {
+    private readonly List<BudgetItem> _items;
+    private readonly List<BudgetSubcategory> _subcategories;
+
     public BudgetCategory(
         string id,
         string name,
@@ -18,9 +21,9 @@ public sealed class BudgetCategory
         AccentHex = accentHex;
         SoftFillHex = softFillHex;
         IsIncome = isIncome;
-        Items = items;
-        Subcategories = subcategories;
-        YearlyAmount = ComputeYearly(items, subcategories);
+        _items = [.. items];
+        _subcategories = [.. subcategories];
+        YearlyAmount = ComputeYearly();
     }
 
     public string Id { get; }
@@ -35,13 +38,13 @@ public sealed class BudgetCategory
 
     public bool IsIncome { get; }
 
-    public bool HasSubcategories => Subcategories.Count > 0;
+    public bool HasSubcategories => _subcategories.Count > 0;
 
-    public IReadOnlyList<BudgetItem> Items { get; }
+    public IReadOnlyList<BudgetItem> Items => _items;
 
-    public IReadOnlyList<BudgetSubcategory> Subcategories { get; }
+    public IReadOnlyList<BudgetSubcategory> Subcategories => _subcategories;
 
-    public decimal YearlyAmount { get; }
+    public decimal YearlyAmount { get; private set; }
 
     public decimal WeeklyAmount => MoneyMath.WeeklyFromYearly(YearlyAmount);
 
@@ -49,43 +52,182 @@ public sealed class BudgetCategory
 
     public decimal MonthlyAmount => MoneyMath.MonthlyFromYearly(YearlyAmount);
 
+    public BudgetPeriod DefaultInputPeriod
+        => string.Equals(Id, "living-expenses", StringComparison.Ordinal)
+            ? BudgetPeriod.Yearly
+            : BudgetPeriod.Weekly;
+
     public int ItemCount
     {
         get
         {
-            if (Subcategories.Count == 0)
+            if (_subcategories.Count == 0)
             {
-                return Items.Count;
+                return _items.Count;
             }
 
             var count = 0;
-            for (var i = 0; i < Subcategories.Count; i++)
+            for (var i = 0; i < _subcategories.Count; i++)
             {
-                count += Subcategories[i].ItemCount;
+                count += _subcategories[i].ItemCount;
             }
 
             return count;
         }
     }
 
-    private static decimal ComputeYearly(IReadOnlyList<BudgetItem> items, IReadOnlyList<BudgetSubcategory> subcategories)
+    public BudgetSubcategory? FindSubcategory(string subcategoryId)
     {
-        decimal total = 0m;
-        if (subcategories.Count > 0)
+        for (var i = 0; i < _subcategories.Count; i++)
         {
-            for (var i = 0; i < subcategories.Count; i++)
+            if (string.Equals(_subcategories[i].Id, subcategoryId, StringComparison.Ordinal))
             {
-                total += subcategories[i].YearlyAmount;
+                return _subcategories[i];
+            }
+        }
+
+        return null;
+    }
+
+    public BudgetItem? FindItem(string itemId, out BudgetSubcategory? subcategory)
+    {
+        subcategory = null;
+        if (_subcategories.Count == 0)
+        {
+            for (var i = 0; i < _items.Count; i++)
+            {
+                if (string.Equals(_items[i].Id, itemId, StringComparison.Ordinal))
+                {
+                    return _items[i];
+                }
+            }
+
+            return null;
+        }
+
+        for (var i = 0; i < _subcategories.Count; i++)
+        {
+            var found = _subcategories[i].FindItem(itemId);
+            if (found is not null)
+            {
+                subcategory = _subcategories[i];
+                return found;
+            }
+        }
+
+        return null;
+    }
+
+    public void AddItem(BudgetItem item, string? subcategoryId)
+    {
+        if (_subcategories.Count == 0)
+        {
+            _items.Add(item);
+            Recalculate();
+            return;
+        }
+
+        var subcategory = subcategoryId is null ? null : FindSubcategory(subcategoryId);
+        if (subcategory is null)
+        {
+            throw new InvalidOperationException("Living Expenses items require a subcategory.");
+        }
+
+        subcategory.AddItem(item);
+        Recalculate();
+    }
+
+    public bool RemoveItem(string itemId)
+    {
+        if (_subcategories.Count == 0)
+        {
+            for (var i = 0; i < _items.Count; i++)
+            {
+                if (string.Equals(_items[i].Id, itemId, StringComparison.Ordinal))
+                {
+                    _items.RemoveAt(i);
+                    Recalculate();
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        for (var i = 0; i < _subcategories.Count; i++)
+        {
+            if (_subcategories[i].RemoveItem(itemId))
+            {
+                Recalculate();
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    public bool UpdateItem(string itemId, string name, decimal inputAmount, BudgetPeriod inputPeriod, string? subcategoryId)
+    {
+        var item = FindItem(itemId, out var currentSubcategory);
+        if (item is null)
+        {
+            return false;
+        }
+
+        item.Update(name, inputAmount, inputPeriod);
+
+        if (_subcategories.Count > 0
+            && subcategoryId is not null
+            && currentSubcategory is not null
+            && !string.Equals(currentSubcategory.Id, subcategoryId, StringComparison.Ordinal))
+        {
+            var target = FindSubcategory(subcategoryId);
+            if (target is null)
+            {
+                return false;
+            }
+
+            currentSubcategory.RemoveItem(itemId);
+            target.AddItem(item);
+        }
+
+        Recalculate();
+        return true;
+    }
+
+    public void ReplaceItems(IReadOnlyList<BudgetItem> items)
+    {
+        _items.Clear();
+        for (var i = 0; i < items.Count; i++)
+        {
+            _items.Add(items[i]);
+        }
+
+        Recalculate();
+    }
+
+    public void Recalculate() => YearlyAmount = ComputeYearly();
+
+    private decimal ComputeYearly()
+    {
+        if (_subcategories.Count > 0)
+        {
+            decimal total = 0m;
+            for (var i = 0; i < _subcategories.Count; i++)
+            {
+                _subcategories[i].Recalculate();
+                total += _subcategories[i].YearlyAmount;
             }
 
             return total;
         }
 
-        for (var i = 0; i < items.Count; i++)
+        decimal itemsTotal = 0m;
+        for (var i = 0; i < _items.Count; i++)
         {
-            total += items[i].YearlyAmount;
+            itemsTotal += _items[i].YearlyAmount;
         }
 
-        return total;
+        return itemsTotal;
     }
 }

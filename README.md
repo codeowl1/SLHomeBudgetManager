@@ -1,6 +1,6 @@
 # SL Home Budget Manager
 
-Avalonia desktop app for Scotty's **Budget Template 1.1** household spreadsheet. The app keeps the sheet's seven-tab structure and colour identity, with softened fills so the figures stay readable.
+Avalonia desktop app for Scotty's **Budget Template 1.1** household spreadsheet. The app keeps the sheet's seven-tab structure and colour identity, with softened fills so the figures stay readable. Items can be added, edited, and deleted on every category tab, and changes persist locally.
 
 ## Requirements
 
@@ -75,6 +75,8 @@ dotnet publish src/SLHomeBudgetManager/SLHomeBudgetManager.csproj -c Release -r 
 iscc /DMyAppVersion=0.1.12 installer/SLHomeBudgetManager.iss
 ```
 
+The Windows app, window chrome, installer, Start Menu shortcut, Desktop shortcut, and Apps list use `src/SLHomeBudgetManager/Assets/app-icon.ico`. The vector source is `Assets/app-icon.svg`.
+
 The script at `installer/SLHomeBudgetManager.iss` produces `SLHomeBudgetManager-Setup-<version>-win-x64.exe` and:
 
 - Installs per-user by default (`PrivilegesRequired=lowest`, with `PrivilegesRequiredOverridesAllowed=dialog`)
@@ -117,6 +119,22 @@ Verify parsing and comparison without launching the UI:
 dotnet run --project src/SLHomeBudgetManager/SLHomeBudgetManager.csproj -- --verify-updates
 ```
 
+## Local budget persistence
+
+On first launch the app seeds Budget Template 1.1 into:
+
+```text
+%LocalAppData%/SLHomeBudgetManager/budget.json
+```
+
+On Linux that is `$XDG_DATA_HOME` or `~/.local/share/SLHomeBudgetManager/budget.json` via `Environment.SpecialFolder.LocalApplicationData`. Later launches load that file. Add, edit, and delete actions rewrite it with source-generated `System.Text.Json`.
+
+Verify add/edit/delete recalculation and JSON round-trip without launching the UI:
+
+```bash
+dotnet run --project src/SLHomeBudgetManager/SLHomeBudgetManager.csproj -- --verify-crud
+```
+
 ## Headless screenshots
 
 ```bash
@@ -125,7 +143,7 @@ dotnet run --project src/SLHomeBudgetManager/SLHomeBudgetManager.csproj -- --scr
 
 ## Sample data
 
-Figures come from Budget Template 1.1:
+The first-launch seed figures come from Budget Template 1.1:
 
 - Total Income: $2,300.00 weekly / $119,600.00 yearly
 - Total Outgoing: $2,287.37 weekly / $118,943.05 yearly

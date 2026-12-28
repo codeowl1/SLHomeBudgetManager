@@ -3,6 +3,8 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Media.Imaging;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
+using SLHomeBudgetManager.ViewModels;
 using SLHomeBudgetManager.Views;
 
 namespace SLHomeBudgetManager.Screenshot;
@@ -27,10 +29,41 @@ internal static class ScreenshotRunner
         Capture(outputDir, "living-expenses", "living-expenses-detail.png", 1440, 1280);
         Capture(outputDir, "debt", "debt-detail.png", 1440, 900);
         Capture(outputDir, "income", "income-detail.png", 1440, 900);
+        Capture(outputDir, "living-expenses", "add-item.png", 1440, 1280, window =>
+        {
+            if (window.DataContext is MainWindowViewModel vm)
+            {
+                vm.CategoryPage?.BeginAdd();
+                if (vm.CategoryPage is not null)
+                {
+                    vm.CategoryPage.Editor.Name = "Garden mulch";
+                    vm.CategoryPage.Editor.AmountText = "180";
+                }
+            }
+        });
+        Capture(outputDir, "income", "edit-item.png", 1440, 980, window =>
+        {
+            if (window.DataContext is MainWindowViewModel vm && vm.CategoryPage is not null)
+            {
+                var first = vm.CategoryPage.VisibleLines.Count > 0 ? vm.CategoryPage.VisibleLines[0] : null;
+                if (first is not null)
+                {
+                    vm.CategoryPage.EditItemCommand.Execute(first.Id);
+                    vm.CategoryPage.Editor.Name = first.Name;
+                }
+            }
+        });
+        CaptureSubcategoryJump(outputDir, "supplements", "subcategory-jump-supplements.png", 1440, 900);
         return 0;
     }
 
-    private static void Capture(string outputDir, string pageId, string fileName, double width, double height)
+    private static void Capture(
+        string outputDir,
+        string pageId,
+        string fileName,
+        double width,
+        double height,
+        Action<MainWindow>? afterShow = null)
     {
         var window = App.CreateMainWindow(pageId, checkForUpdatesOnStartup: false);
         window.Width = width;
@@ -38,16 +71,89 @@ internal static class ScreenshotRunner
         window.WindowState = WindowState.Normal;
         window.Show();
 
+        Pump();
+        afterShow?.Invoke(window);
+        Pump();
+
+        SaveFrame(window, outputDir, fileName, pageId);
+        window.Close();
+    }
+
+    private static void CaptureSubcategoryJump(
+        string outputDir,
+        string subcategoryId,
+        string fileName,
+        double width,
+        double height)
+    {
+        var window = App.CreateMainWindow("dashboard", checkForUpdatesOnStartup: false);
+        window.Width = width;
+        window.Height = height;
+        window.WindowState = WindowState.Normal;
+        window.Show();
+        Pump();
+
+        if (window.DataContext is MainWindowViewModel vm)
+        {
+            vm.OpenSubcategoryCommand.Execute(subcategoryId);
+        }
+
+        Pump();
+        Pump();
+
+        CategoryDetailView? detailView = null;
+        for (var attempt = 0; attempt < 8 && detailView is null; attempt++)
+        {
+            Pump();
+            detailView = FindCategoryDetailView(window);
+        }
+
+        detailView?.FocusSubcategoryHeader(holdHighlight: true);
+        if (window.DataContext is MainWindowViewModel focused && focused.CategoryPage is not null)
+        {
+            focused.CategoryPage.SetPulseHighlight(subcategoryId, highlighted: true);
+        }
+
+        Pump();
+        detailView?.FocusSubcategoryHeader(holdHighlight: true);
+        if (window.DataContext is MainWindowViewModel highlightedVm && highlightedVm.CategoryPage is not null)
+        {
+            highlightedVm.CategoryPage.SetPulseHighlight(subcategoryId, highlighted: true);
+        }
+
+        Pump();
+
+        SaveFrame(window, outputDir, fileName, subcategoryId);
+        window.Close();
+    }
+
+    private static CategoryDetailView? FindCategoryDetailView(MainWindow window)
+    {
+        foreach (var visual in window.GetVisualDescendants())
+        {
+            if (visual is CategoryDetailView detailView)
+            {
+                return detailView;
+            }
+        }
+
+        return null;
+    }
+
+    private static void Pump()
+    {
         Dispatcher.UIThread.RunJobs();
         AvaloniaHeadlessPlatform.ForceRenderTimerTick();
         Dispatcher.UIThread.RunJobs();
+    }
 
+    private static void SaveFrame(MainWindow window, string outputDir, string fileName, string pageId)
+    {
         var frame = window.CaptureRenderedFrame()
             ?? throw new InvalidOperationException("Headless renderer produced no frame for " + pageId);
 
         var path = Path.Combine(outputDir, fileName);
         frame.Save(path);
-        window.Close();
         Console.WriteLine("Wrote " + path);
     }
 

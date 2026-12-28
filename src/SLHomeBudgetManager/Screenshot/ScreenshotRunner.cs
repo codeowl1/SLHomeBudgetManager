@@ -4,6 +4,7 @@ using Avalonia.Headless;
 using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using SLHomeBudgetManager.Updates;
 using SLHomeBudgetManager.ViewModels;
 using SLHomeBudgetManager.Views;
 
@@ -25,7 +26,7 @@ internal static class ScreenshotRunner
             .WithInterFont()
             .SetupWithoutStarting();
 
-        Capture(outputDir, "dashboard", "dashboard.png", 1440, 980);
+        Capture(outputDir, "dashboard", "dashboard.png", 1440, 980, ShowPreviewUpdate);
         Capture(outputDir, "living-expenses", "living-expenses-detail.png", 1440, 1280);
         Capture(outputDir, "debt", "debt-detail.png", 1440, 900);
         Capture(outputDir, "income", "income-detail.png", 1440, 900);
@@ -54,7 +55,43 @@ internal static class ScreenshotRunner
             }
         });
         CaptureSubcategoryJump(outputDir, "supplements", "subcategory-jump-supplements.png", 1440, 900);
+        Capture(outputDir, "dashboard", "sidebar-update-available.png", 1440, 980, ShowPreviewUpdate);
+        Capture(outputDir, "dashboard", "sidebar-update-available-min.png", 1180, 760, ShowPreviewUpdate);
+        Capture(outputDir, "dashboard", "release-notes-modal.png", 1440, 980, window =>
+        {
+            ShowPreviewUpdate(window);
+            if (window.DataContext is MainWindowViewModel vm)
+            {
+                vm.OpenReleaseNotesCommand.Execute(null);
+            }
+        });
         return 0;
+    }
+
+    private static void ShowPreviewUpdate(MainWindow window)
+    {
+        if (window.DataContext is not MainWindowViewModel vm)
+        {
+            return;
+        }
+
+        vm.ShowPreviewUpdate(
+            new GitHubRelease
+            {
+                TagName = "v0.1.8",
+                Name = "v0.1.8",
+                HtmlUrl = "https://github.com/codeowl1/SLHomeBudgetManager/releases/tag/v0.1.8",
+                PublishedAt = "2026-12-28T04:59:30Z",
+                Body = """
+                    ## What's Changed
+                    * Soften dashboard totals, scope period switcher, and add editable budget items
+                    * Keep update checks in the sidebar so status stays next to Check for updates
+                    * Show GitHub release notes in a scrollable overlay
+
+                    **Full Changelog**: https://github.com/codeowl1/SLHomeBudgetManager/compare/v0.1.6...v0.1.8
+                    """
+            },
+            "v0.1.8");
     }
 
     private static void Capture(

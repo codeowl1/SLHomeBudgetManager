@@ -107,39 +107,61 @@
     <Setter Property="Cursor" Value="Hand" />
   </Style>
 
-  <Style Selector="Button.banner-primary">
-    <Setter Property="Background" Value="#F7F4EE" />
+  <Style Selector="Button.sidebar-check">
+    <Setter Property="Background" Value="#314550" />
     <Setter Property="BorderThickness" Value="0" />
-    <Setter Property="Padding" Value="12,6" />
-    <Setter Property="CornerRadius" Value="8" />
-    <Setter Property="Foreground" Value="#1C2830" />
-    <Setter Property="FontWeight" Value="SemiBold" />
-    <Setter Property="Cursor" Value="Hand" />
-  </Style>
-
-  <Style Selector="Button.banner-ghost">
-    <Setter Property="Background" Value="Transparent" />
-    <Setter Property="BorderBrush" Value="#8FCBB0" />
-    <Setter Property="BorderThickness" Value="1" />
-    <Setter Property="Padding" Value="12,6" />
+    <Setter Property="Padding" Value="8,6" />
     <Setter Property="CornerRadius" Value="8" />
     <Setter Property="Foreground" Value="#F7F4EE" />
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="FontWeight" Value="SemiBold" />
     <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
+    <Setter Property="HorizontalContentAlignment" Value="Center" />
   </Style>
 
-  <Style Selector="Button.footer-link">
-    <Setter Property="Background" Value="Transparent" />
+  <Style Selector="Button.sidebar-check:pointerover /template/ ContentPresenter">
+    <Setter Property="Background" Value="#3B5360" />
+  </Style>
+
+  <Style Selector="Button.sidebar-update-primary">
+    <Setter Property="Background" Value="#F7F4EE" />
     <Setter Property="BorderThickness" Value="0" />
-    <Setter Property="Padding" Value="0,2" />
+    <Setter Property="Padding" Value="8,6" />
+    <Setter Property="CornerRadius" Value="8" />
+    <Setter Property="Foreground" Value="#1C2830" />
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
+    <Setter Property="HorizontalContentAlignment" Value="Center" />
+  </Style>
+
+  <Style Selector="Button.sidebar-update-secondary">
+    <Setter Property="Background" Value="#2A3F38" />
+    <Setter Property="BorderBrush" Value="#3DDC84" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="Padding" Value="8,6" />
+    <Setter Property="CornerRadius" Value="8" />
+    <Setter Property="Foreground" Value="#D8F5E6" />
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
+    <Setter Property="HorizontalContentAlignment" Value="Center" />
+  </Style>
+
+  <Style Selector="Button.sidebar-update-ghost">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderBrush" Value="#4A6270" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="Padding" Value="8,6" />
+    <Setter Property="CornerRadius" Value="8" />
     <Setter Property="Foreground" Value="#C5D2D8" />
     <Setter Property="FontSize" Value="12" />
     <Setter Property="Cursor" Value="Hand" />
-    <Setter Property="HorizontalAlignment" Value="Left" />
-  </Style>
-
-  <Style Selector="Button.footer-link:pointerover /template/ ContentPresenter">
-    <Setter Property="Background" Value="Transparent" />
-    <Setter Property="Foreground" Value="#F7F4EE" />
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
+    <Setter Property="HorizontalContentAlignment" Value="Center" />
   </Style>
 
   <Style Selector="Button.row-hit">

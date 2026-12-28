@@ -48,7 +48,7 @@ Pass an explicit override from CI or a local publish:
 dotnet publish src/SLHomeBudgetManager/SLHomeBudgetManager.csproj -c Release -p:Version=0.1.12
 ```
 
-If `.git` is absent, the version falls back to `0.1.0`. The running version is shown in the sidebar footer (for example `v0.1.1`).
+If `.git` is absent, the version falls back to `0.1.0`. The running version is shown in the sidebar updates panel (for example `v0.1.1`).
 
 ## Native AOT publish
 
@@ -109,9 +109,9 @@ User-Agent: SLHomeBudgetManager/<version>
 
 The checker uses only `HttpClient` and source-generated `System.Text.Json`. It times out after about 8 seconds and stays silent when the machine is offline or GitHub cannot be reached.
 
-The response `tag_name` is stripped of a leading `v` and compared with `System.Version` against the running version, so `0.1.10` is newer than `0.1.9`. When a newer release exists, a banner at the top of the main window shows the new version with **Open Release** (opens `html_url` in the system browser) and **Dismiss**.
+The response `tag_name` is stripped of a leading `v` and compared with `System.Version` against the running version, so `0.1.10` is newer than `0.1.9`. The same JSON payload also supplies `name`, `body`, `published_at`, and `html_url`.
 
-Use **Check for updates** in the sidebar footer to run the same check manually. A manual check reports **Up to date** or shows the update banner.
+The version and **Check for updates** live in a dedicated card at the bottom of the left sidebar. A manual check always reports status directly under the button: **Checking…**, then **Up to date** or a short error. When a newer release exists, that card expands in place with the available version, **Open Release** (opens `html_url` in the system browser), **Release Notes**, and **Dismiss**. Release notes open in a scrollable overlay and use the GitHub `body` already returned by `/releases/latest`. Empty notes show **No release notes provided.** Escape, **Close**, or the dimmed backdrop dismiss the overlay.
 
 Verify parsing and comparison without launching the UI:
 

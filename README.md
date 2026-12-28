@@ -83,6 +83,9 @@ The script at `installer/SLHomeBudgetManager.iss` produces `SLHomeBudgetManager-
 - Adds a Start Menu shortcut and an optional Desktop shortcut
 - Registers a clean Add/Remove Programs entry and uninstaller
 - Upgrades in place over an older install of the same application
+- Detects a running `SLHomeBudgetManager` instance through the `SLHomeBudgetManager_SingleInstance` mutex, force-closes it before replacing `SLHomeBudgetManager.exe`, and restarts the app after a successful upgrade
+
+On Windows, **Download & Install** starts the verified installer and then shuts the running app down on the UI thread so the executable lock is released before Setup copies files.
 
 ## GitHub Releases
 
@@ -156,3 +159,5 @@ Sample seed totals:
 - Total Remaining: $12.63 weekly / $656.95 yearly
 
 Living Expenses subcategory labels use the corrected spellings **Vehicles** and **Supplements**. Item names stay as they appear in the sheet.
+
+Each of the six category tabs has a **Subcategories** on/off toggle. Living Expenses starts with subcategories on and its eight default groups. Income, Debt, Savings, Charity, and Entertainment start with subcategories off and an empty group list. Turning the toggle off flattens that tab into a plain item list and hides the manage-subcategories button and subcategory picker, while keeping every item's saved subcategory assignment in `budget.json`. Turning it back on restores the colour groups. Older `budget.json` files without `subcategoriesEnabled` default Living Expenses to on and the other five categories to off.

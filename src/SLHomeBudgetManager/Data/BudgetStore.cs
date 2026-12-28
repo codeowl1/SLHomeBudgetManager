@@ -5,7 +5,7 @@ namespace SLHomeBudgetManager.Data;
 
 public sealed class BudgetStore
 {
-    public const int CurrentDocumentVersion = 2;
+    public const int CurrentDocumentVersion = 3;
 
     public BudgetStore(string filePath)
     {
@@ -97,14 +97,7 @@ public sealed class BudgetStore
                 continue;
             }
 
-            if (category.HasSubcategories)
-            {
-                ApplySubcategories(category, categoryDocument, document.Version);
-            }
-            else
-            {
-                category.ReplaceItems(ToItems(categoryDocument.Items));
-            }
+            ApplyCategory(category, categoryDocument, document.Version);
         }
 
         snapshot.IsSampleData = document.IsSampleData;
@@ -112,12 +105,27 @@ public sealed class BudgetStore
         return snapshot;
     }
 
+    private static void ApplyCategory(
+        BudgetCategory category,
+        BudgetCategoryDocument categoryDocument,
+        int documentVersion)
+    {
+        var enabled = categoryDocument.SubcategoriesEnabled
+            ?? BudgetCategory.DefaultSubcategoriesEnabled(category.Id);
+        category.SetSubcategoriesEnabled(enabled);
+
+        ApplySubcategories(category, categoryDocument, documentVersion);
+        ApplyUngroupedItems(category, categoryDocument);
+        category.StampSubcategoryAssignments();
+        category.Recalculate();
+    }
+
     private static void ApplySubcategories(
         BudgetCategory category,
         BudgetCategoryDocument categoryDocument,
         int documentVersion)
     {
-        if (ShouldSeedDefaultSubcategories(categoryDocument, documentVersion))
+        if (ShouldSeedDefaultSubcategories(category, categoryDocument, documentVersion))
         {
             for (var s = 0; s < category.Subcategories.Count; s++)
             {
@@ -125,7 +133,7 @@ public sealed class BudgetStore
                 var subcategoryDocument = FindSubcategory(categoryDocument, subcategory.Id);
                 subcategory.ReplaceItems(subcategoryDocument is null
                     ? []
-                    : ToItems(subcategoryDocument.Items));
+                    : ToItems(subcategoryDocument.Items, subcategory.Id, subcategory.Name));
             }
 
             return;
@@ -135,7 +143,8 @@ public sealed class BudgetStore
         for (var s = 0; s < categoryDocument.Subcategories.Count; s++)
         {
             var subcategoryDocument = categoryDocument.Subcategories[s];
-            if (string.IsNullOrWhiteSpace(subcategoryDocument.Id))
+            if (string.IsNullOrWhiteSpace(subcategoryDocument.Id)
+                || BudgetCategory.IsUncategorizedId(subcategoryDocument.Id))
             {
                 continue;
             }
@@ -153,14 +162,53 @@ public sealed class BudgetStore
                 name,
                 fillHex,
                 accentHex,
-                ToItems(subcategoryDocument.Items)));
+                ToItems(subcategoryDocument.Items, subcategoryDocument.Id, name)));
         }
 
         category.ReplaceSubcategories(rebuilt);
     }
 
-    private static bool ShouldSeedDefaultSubcategories(BudgetCategoryDocument categoryDocument, int documentVersion)
+    private static void ApplyUngroupedItems(BudgetCategory category, BudgetCategoryDocument categoryDocument)
     {
+        var ungrouped = new List<BudgetItem>();
+        var documents = categoryDocument.Items;
+        for (var i = 0; i < documents.Count; i++)
+        {
+            var item = ToItem(documents[i]);
+            if (item is null)
+            {
+                continue;
+            }
+
+            var subcategoryId = documents[i].SubcategoryId;
+            if (!string.IsNullOrWhiteSpace(subcategoryId)
+                && !BudgetCategory.IsUncategorizedId(subcategoryId))
+            {
+                var subcategory = category.FindSubcategory(subcategoryId);
+                if (subcategory is not null && subcategory.FindItem(item.Id) is null)
+                {
+                    item.AssignSubcategory(subcategory.Id, subcategory.Name);
+                    subcategory.AddItem(item);
+                    continue;
+                }
+            }
+
+            ungrouped.Add(item);
+        }
+
+        category.ReplaceItems(ungrouped);
+    }
+
+    private static bool ShouldSeedDefaultSubcategories(
+        BudgetCategory category,
+        BudgetCategoryDocument categoryDocument,
+        int documentVersion)
+    {
+        if (!string.Equals(category.Id, SampleBudget.LivingExpensesId, StringComparison.Ordinal))
+        {
+            return false;
+        }
+
         if (categoryDocument.Subcategories.Count == 0)
         {
             return documentVersion < CurrentDocumentVersion;
@@ -185,32 +233,36 @@ public sealed class BudgetStore
 
     private static BudgetCategoryDocument ToCategoryDocument(BudgetCategory category)
     {
-        var document = new BudgetCategoryDocument { Id = category.Id };
-        if (category.HasSubcategories)
+        category.StampSubcategoryAssignments();
+        var document = new BudgetCategoryDocument
         {
-            for (var i = 0; i < category.Subcategories.Count; i++)
+            Id = category.Id,
+            SubcategoriesEnabled = category.SubcategoriesEnabled
+        };
+
+        AddItems(document.Items, category.Items, subcategoryId: null, subcategoryName: null);
+        for (var i = 0; i < category.Subcategories.Count; i++)
+        {
+            var subcategory = category.Subcategories[i];
+            var subcategoryDocument = new BudgetSubcategoryDocument
             {
-                var subcategory = category.Subcategories[i];
-                var subcategoryDocument = new BudgetSubcategoryDocument
-                {
-                    Id = subcategory.Id,
-                    Name = subcategory.Name,
-                    FillHex = subcategory.FillHex,
-                    AccentHex = subcategory.AccentHex
-                };
-                AddItems(subcategoryDocument.Items, subcategory.Items);
-                document.Subcategories.Add(subcategoryDocument);
-            }
-        }
-        else
-        {
-            AddItems(document.Items, category.Items);
+                Id = subcategory.Id,
+                Name = subcategory.Name,
+                FillHex = subcategory.FillHex,
+                AccentHex = subcategory.AccentHex
+            };
+            AddItems(subcategoryDocument.Items, subcategory.Items, subcategory.Id, subcategory.Name);
+            document.Subcategories.Add(subcategoryDocument);
         }
 
         return document;
     }
 
-    private static void AddItems(List<BudgetItemDocument> target, IReadOnlyList<BudgetItem> items)
+    private static void AddItems(
+        List<BudgetItemDocument> target,
+        IReadOnlyList<BudgetItem> items,
+        string? subcategoryId,
+        string? subcategoryName)
     {
         for (var i = 0; i < items.Count; i++)
         {
@@ -220,36 +272,54 @@ public sealed class BudgetStore
                 Id = item.Id,
                 Name = item.Name,
                 Amount = item.InputAmount,
-                Period = MoneyMath.FormatPeriod(item.InputPeriod)
+                Period = MoneyMath.FormatPeriod(item.InputPeriod),
+                SubcategoryId = subcategoryId ?? item.SubcategoryId,
+                SubcategoryName = subcategoryName ?? item.SubcategoryName
             });
         }
     }
 
-    private static List<BudgetItem> ToItems(List<BudgetItemDocument> documents)
+    private static List<BudgetItem> ToItems(
+        List<BudgetItemDocument> documents,
+        string subcategoryId,
+        string subcategoryName)
     {
         var items = new List<BudgetItem>(documents.Count);
         for (var i = 0; i < documents.Count; i++)
         {
-            var document = documents[i];
-            if (string.IsNullOrWhiteSpace(document.Name) || document.Amount < 0m)
+            var item = ToItem(documents[i]);
+            if (item is null)
             {
                 continue;
             }
 
-            if (!MoneyMath.TryParsePeriod(document.Period, out var period))
-            {
-                period = BudgetPeriod.Yearly;
-            }
-
-            items.Add(new BudgetItem(
-                document.Id,
-                document.Name.Trim(),
-                MoneyMath.YearlyFromPeriod(document.Amount, period),
-                document.Amount,
-                period));
+            item.AssignSubcategory(subcategoryId, subcategoryName);
+            items.Add(item);
         }
 
         return items;
+    }
+
+    private static BudgetItem? ToItem(BudgetItemDocument document)
+    {
+        if (string.IsNullOrWhiteSpace(document.Name) || document.Amount < 0m)
+        {
+            return null;
+        }
+
+        if (!MoneyMath.TryParsePeriod(document.Period, out var period))
+        {
+            period = BudgetPeriod.Yearly;
+        }
+
+        return new BudgetItem(
+            document.Id,
+            document.Name.Trim(),
+            MoneyMath.YearlyFromPeriod(document.Amount, period),
+            document.Amount,
+            period,
+            document.SubcategoryId,
+            document.SubcategoryName);
     }
 
     private static BudgetSubcategoryDocument? FindSubcategory(BudgetCategoryDocument category, string subcategoryId)

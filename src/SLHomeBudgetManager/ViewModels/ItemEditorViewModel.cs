@@ -188,9 +188,9 @@ public sealed class ItemEditorViewModel : ViewModelBase
         Period = category.DefaultInputPeriod;
         ConfigureSubcategories(
             category,
-            selectedId: category.HasSubcategories && category.Subcategories.Count > 0
+            selectedId: category.SubcategoriesEnabled && category.Subcategories.Count > 0
                 ? category.Subcategories[0].Id
-                : null);
+                : BudgetCategory.UncategorizedId);
         _showValidation = false;
         IsOpen = true;
         RefreshPreview();
@@ -233,13 +233,14 @@ public sealed class ItemEditorViewModel : ViewModelBase
     private void ConfigureSubcategories(BudgetCategory category, string? selectedId)
     {
         Subcategories.Clear();
-        ShowSubcategoryPicker = category.HasSubcategories;
-        if (!category.HasSubcategories)
+        ShowSubcategoryPicker = category.SubcategoriesEnabled;
+        if (!category.SubcategoriesEnabled)
         {
             SelectedSubcategory = null;
             return;
         }
 
+        Subcategories.Add(new SubcategoryOptionViewModel(BudgetCategory.UncategorizedId, BudgetCategory.UncategorizedName));
         SubcategoryOptionViewModel? selected = null;
         for (var i = 0; i < category.Subcategories.Count; i++)
         {
@@ -251,7 +252,12 @@ public sealed class ItemEditorViewModel : ViewModelBase
             }
         }
 
-        SelectedSubcategory = selected ?? (Subcategories.Count > 0 ? Subcategories[0] : null);
+        if (selected is null && BudgetCategory.IsUncategorizedId(selectedId))
+        {
+            selected = Subcategories[0];
+        }
+
+        SelectedSubcategory = selected ?? (category.Subcategories.Count > 0 ? Subcategories[1] : Subcategories[0]);
     }
 
     private void SelectPeriod(object? parameter)

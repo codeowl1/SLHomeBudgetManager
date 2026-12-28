@@ -92,13 +92,15 @@
 
       <Border Classes="card" Padding="0">
         <StackPanel>
-          <Grid ColumnDefinitions="2.2*,*,*,*,*" Margin="18,14,18,8">
-            <TextBlock Text="Source" Classes="muted" FontWeight="SemiBold" />
-            <TextBlock Grid.Column="1" Text="Weekly" Classes="muted" FontWeight="SemiBold" HorizontalAlignment="Right" />
-            <TextBlock Grid.Column="2" Text="Fortnightly" Classes="muted" FontWeight="SemiBold" HorizontalAlignment="Right" />
-            <TextBlock Grid.Column="3" Text="Monthly" Classes="muted" FontWeight="SemiBold" HorizontalAlignment="Right" />
-            <TextBlock Grid.Column="4" Text="Yearly" Classes="muted" FontWeight="SemiBold" HorizontalAlignment="Right" />
-          </Grid>
+          <Border BorderBrush="#5C6B73" BorderThickness="0,0,0,1" Padding="18,14,18,8">
+            <Grid ColumnDefinitions="2.2*,*,*,*,*">
+              <TextBlock Text="Source" Classes="muted" FontWeight="SemiBold" />
+              <TextBlock Grid.Column="1" Text="Weekly" Classes="muted" FontWeight="SemiBold" HorizontalAlignment="Right" />
+              <TextBlock Grid.Column="2" Text="Fortnightly" Classes="muted" FontWeight="SemiBold" HorizontalAlignment="Right" />
+              <TextBlock Grid.Column="3" Text="Monthly" Classes="muted" FontWeight="SemiBold" HorizontalAlignment="Right" />
+              <TextBlock Grid.Column="4" Text="Yearly" Classes="muted" FontWeight="SemiBold" HorizontalAlignment="Right" />
+            </Grid>
+          </Border>
 
           <Button Classes="row-hit" Command="{Binding OpenIncomeCommand}" CommandParameter="income">
             <Border Background="{Binding IncomeRow.FillBrush}" BorderBrush="{Binding IncomeRow.AccentBrush}" BorderThickness="4,0,0,1" Padding="14,12,18,12">
@@ -191,10 +193,17 @@
               <TextBlock Text="Living Expenses subcategories" Classes="section-title" />
               <TextBlock Text="{Binding LivingYearlyText, StringFormat='Yearly living costs {0}. Click a colour group to drill in.'}"
                          Classes="muted"
-                         TextWrapping="Wrap" />
+                         TextWrapping="Wrap"
+                         IsVisible="{Binding ShowLivingSubcategoryCards}" />
+              <TextBlock Text="{Binding LivingSubcategoriesNote}"
+                         Classes="muted"
+                         TextWrapping="Wrap"
+                         IsVisible="{Binding ShowLivingSubcategoriesNote}" />
             </StackPanel>
 
-            <ItemsControl ItemsSource="{Binding LivingSubcategories}" Margin="12,0,12,12">
+            <ItemsControl ItemsSource="{Binding LivingSubcategories}"
+                          Margin="12,0,12,12"
+                          IsVisible="{Binding ShowLivingSubcategoryCards}">
               <ItemsControl.ItemsPanel>
                 <ItemsPanelTemplate>
                   <UniformGrid Columns="2" />

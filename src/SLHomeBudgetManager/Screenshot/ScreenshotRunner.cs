@@ -28,6 +28,7 @@ internal static class ScreenshotRunner
             .SetupWithoutStarting();
 
         Capture(outputDir, "dashboard", "dashboard.png", 1440, 980, ShowPreviewUpdate);
+        Capture(outputDir, "dashboard", "dashboard_source_header_border.png", 1440, 980);
         Capture(outputDir, "living-expenses", "living-expenses-detail.png", 1440, 1280);
         Capture(outputDir, "debt", "debt-detail.png", 1440, 900);
         Capture(outputDir, "income", "income-detail.png", 1440, 900);
@@ -75,6 +76,7 @@ internal static class ScreenshotRunner
         CaptureSubcategoryJump(outputDir, "supplements", "subcategory-jump-supplements.png", 1440, 900);
         Capture(outputDir, "dashboard", "sidebar-update-available.png", 1440, 980, ShowPreviewUpdate);
         Capture(outputDir, "dashboard", "sidebar-update-available-min.png", 1180, 760, ShowPreviewUpdate);
+        CaptureSidebarUpdateHover(outputDir, "sidebar_update_hover.png", 1440, 980);
         Capture(outputDir, "dashboard", "release-notes-modal.png", 1440, 980, window =>
         {
             ShowPreviewUpdate(window);
@@ -92,7 +94,101 @@ internal static class ScreenshotRunner
         });
         Capture(outputDir, "living-expenses", "living_expenses_clean_default.png", 1440, 1280);
         CaptureLivingExpensesRowHover(outputDir, "living_expenses_row_hover.png", 1440, 1280);
+        Capture(outputDir, "income", "income_subcategories_off.png", 1440, 900);
+        Capture(outputDir, "income", "income_subcategories_on.png", 1440, 980, EnableIncomeSubcategories);
+        Capture(outputDir, "living-expenses", "living_expenses_flattened.png", 1440, 1280, window =>
+        {
+            if (window.DataContext is MainWindowViewModel vm)
+            {
+                vm.CategoryPage?.SetSubcategoriesEnabled(false);
+            }
+        });
+        Capture(outputDir, "living-expenses", "dashboard_living_subcategories_off.png", 1440, 980, window =>
+        {
+            if (window.DataContext is MainWindowViewModel vm)
+            {
+                vm.CategoryPage?.SetSubcategoriesEnabled(false);
+                vm.ShowPage(MainWindowViewModel.DashboardPageId);
+            }
+        });
         return 0;
+    }
+
+    private static void EnableIncomeSubcategories(MainWindow window)
+    {
+        if (window.DataContext is not MainWindowViewModel vm || vm.CategoryPage is null)
+        {
+            return;
+        }
+
+        var page = vm.CategoryPage;
+        page.SetSubcategoriesEnabled(true);
+        page.BeginManageSubcategories();
+        page.Manager.ShowAddForm();
+        page.Manager.NewName = "Wages";
+        page.Manager.AddCommand.Execute(null);
+        page.Manager.ShowAddForm();
+        page.Manager.NewName = "Investments";
+        page.Manager.AddCommand.Execute(null);
+        page.Manager.Close();
+
+        AssignVisibleIncomeItem(page, "John Doe Wage", "wages");
+        AssignVisibleIncomeItem(page, "Jane Doe Wage", "wages");
+        page.BeginAdd();
+        page.Editor.Name = "Index Fund";
+        page.Editor.AmountText = "2400";
+        SelectEditorSubcategory(page, "investments");
+        page.Editor.SaveCommand.Execute(null);
+    }
+
+    private static void AssignVisibleIncomeItem(CategoryDetailViewModel page, string itemName, string subcategoryId)
+    {
+        string? itemId = null;
+        for (var s = 0; s < page.VisibleSections.Count && itemId is null; s++)
+        {
+            var lines = page.VisibleSections[s].Lines;
+            for (var i = 0; i < lines.Count; i++)
+            {
+                if (string.Equals(lines[i].Name, itemName, StringComparison.Ordinal))
+                {
+                    itemId = lines[i].Id;
+                    break;
+                }
+            }
+        }
+
+        if (itemId is null)
+        {
+            for (var i = 0; i < page.VisibleLines.Count; i++)
+            {
+                if (string.Equals(page.VisibleLines[i].Name, itemName, StringComparison.Ordinal))
+                {
+                    itemId = page.VisibleLines[i].Id;
+                    break;
+                }
+            }
+        }
+
+        if (itemId is null)
+        {
+            return;
+        }
+
+        page.EditItemCommand.Execute(itemId);
+        SelectEditorSubcategory(page, subcategoryId);
+        page.Editor.SaveCommand.Execute(null);
+    }
+
+    private static void SelectEditorSubcategory(CategoryDetailViewModel page, string subcategoryId)
+    {
+        for (var i = 0; i < page.Editor.Subcategories.Count; i++)
+        {
+            if (string.Equals(page.Editor.Subcategories[i].Id, subcategoryId, StringComparison.Ordinal))
+            {
+                page.Editor.SelectedSubcategory = page.Editor.Subcategories[i];
+                return;
+            }
+        }
     }
 
     private static void ShowPreviewUpdate(MainWindow window)
@@ -154,6 +250,70 @@ internal static class ScreenshotRunner
 
         SaveFrame(window, outputDir, fileName, pageId);
         window.Close();
+    }
+
+    private static void CaptureSidebarUpdateHover(
+        string outputDir,
+        string fileName,
+        double width,
+        double height)
+    {
+        var window = App.CreateMainWindow("dashboard", checkForUpdatesOnStartup: false);
+        window.Width = width;
+        window.Height = height;
+        window.WindowState = WindowState.Normal;
+        window.Show();
+        Pump();
+        ShowPreviewUpdate(window);
+        Pump();
+        Pump();
+
+        Button? downloadButton = null;
+        for (var attempt = 0; attempt < 8 && downloadButton is null; attempt++)
+        {
+            Pump();
+            downloadButton = FindButtonByContent(window, "Download & Install");
+        }
+
+        if (downloadButton is null)
+        {
+            throw new InvalidOperationException("Could not find the Download & Install button to hover.");
+        }
+
+        var origin = downloadButton.TranslatePoint(new Point(0, 0), window)
+            ?? throw new InvalidOperationException("Could not map the Download & Install button into window coordinates.");
+        var hoverPoint = new Point(
+            origin.X + (downloadButton.Bounds.Width / 2),
+            origin.Y + (downloadButton.Bounds.Height / 2));
+        window.MouseMove(hoverPoint, RawInputModifiers.None);
+        Pump();
+        Thread.Sleep(180);
+        Pump();
+        Pump();
+
+        if (!downloadButton.IsPointerOver)
+        {
+            throw new InvalidOperationException("Headless pointer hover did not activate Download & Install.");
+        }
+
+        SaveFrame(window, outputDir, fileName, "sidebar-update-hover");
+        window.Close();
+    }
+
+    private static Button? FindButtonByContent(MainWindow window, string content)
+    {
+        foreach (var visual in window.GetVisualDescendants())
+        {
+            if (visual is Button button
+                && button.Content is string text
+                && string.Equals(text, content, StringComparison.Ordinal)
+                && button.Bounds.Height > 0)
+            {
+                return button;
+            }
+        }
+
+        return null;
     }
 
     private static void CaptureLivingExpensesRowHover(

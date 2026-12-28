@@ -21,12 +21,6 @@ public sealed class MainWindowViewModel : ViewModelBase
     private ViewModelBase _currentPage = null!;
     private string _currentPageId = DashboardPageId;
     private BudgetPeriod _selectedPeriod = BudgetPeriod.Weekly;
-    private string _selectedPeriodLabel = "Weekly";
-    private string _headerSubtitle = "Weekly view";
-    private string _headlineIncome = string.Empty;
-    private string _headlineOutgoing = string.Empty;
-    private string _headlineRemaining = string.Empty;
-    private bool _isDashboardVisible;
     private bool _isCategoryVisible;
     private bool _isHistoryVisible;
     private CategoryDetailViewModel? _categoryPage;
@@ -129,7 +123,7 @@ public sealed class MainWindowViewModel : ViewModelBase
             new PeriodOptionViewModel(BudgetPeriod.Yearly, SelectPeriodCommand)
         ];
 
-        Dashboard = new DashboardViewModel(_snapshot, OpenCategoryCommand, OpenSubcategoryCommand);
+        Dashboard = new DashboardViewModel(_snapshot, OpenCategoryCommand, OpenSubcategoryCommand, PeriodOptions);
         HistoryPage = new HistoryViewModel(_archive, OpenNewYearFromHistory);
         _isSampleDataVisible = _snapshot.IsSampleData;
         RefreshYearOptions();
@@ -227,51 +221,6 @@ public sealed class MainWindowViewModel : ViewModelBase
         get => _selectedPeriod;
         private set => SetProperty(ref _selectedPeriod, value);
     }
-
-    public string SelectedPeriodLabel
-    {
-        get => _selectedPeriodLabel;
-        private set => SetProperty(ref _selectedPeriodLabel, value);
-    }
-
-    public string HeaderSubtitle
-    {
-        get => _headerSubtitle;
-        private set => SetProperty(ref _headerSubtitle, value);
-    }
-
-    public string HeadlineIncome
-    {
-        get => _headlineIncome;
-        private set => SetProperty(ref _headlineIncome, value);
-    }
-
-    public string HeadlineOutgoing
-    {
-        get => _headlineOutgoing;
-        private set => SetProperty(ref _headlineOutgoing, value);
-    }
-
-    public string HeadlineRemaining
-    {
-        get => _headlineRemaining;
-        private set => SetProperty(ref _headlineRemaining, value);
-    }
-
-    public bool IsDashboardVisible
-    {
-        get => _isDashboardVisible;
-        private set
-        {
-            if (SetProperty(ref _isDashboardVisible, value))
-            {
-                OnPropertyChanged(nameof(IsPeriodSwitcherVisible));
-                UpdateHeaderSubtitle();
-            }
-        }
-    }
-
-    public bool IsPeriodSwitcherVisible => IsDashboardVisible;
 
     public bool IsHistoryVisible
     {
@@ -481,11 +430,9 @@ public sealed class MainWindowViewModel : ViewModelBase
         CategoryPage = new CategoryDetailViewModel(category, ShowDashboard, OnBudgetChanged, focusSubcategoryId);
         CurrentPage = CategoryPage;
         CurrentPageId = pageId;
-        IsDashboardVisible = false;
         IsCategoryVisible = true;
         IsHistoryVisible = false;
         UpdateNavSelection();
-        UpdateHeaderSubtitle();
     }
 
     internal void ShowPreviewUpdate(GitHubRelease release, string latestDisplay)
@@ -762,11 +709,9 @@ public sealed class MainWindowViewModel : ViewModelBase
         CurrentPage = Dashboard;
         CurrentPageId = DashboardPageId;
         CategoryPage = null;
-        IsDashboardVisible = true;
         IsCategoryVisible = false;
         IsHistoryVisible = false;
         UpdateNavSelection();
-        UpdateHeaderSubtitle();
     }
 
     private void ShowHistory()
@@ -775,11 +720,9 @@ public sealed class MainWindowViewModel : ViewModelBase
         CurrentPage = HistoryPage;
         CurrentPageId = HistoryPageId;
         CategoryPage = null;
-        IsDashboardVisible = false;
         IsCategoryVisible = false;
         IsHistoryVisible = true;
         UpdateNavSelection();
-        UpdateHeaderSubtitle();
     }
 
     private void SelectYear(object? parameter)
@@ -885,7 +828,7 @@ public sealed class MainWindowViewModel : ViewModelBase
     private void ApplyActiveYear()
     {
         _snapshot = _archive.ActiveSnapshot;
-        Dashboard = new DashboardViewModel(_snapshot, OpenCategoryCommand, OpenSubcategoryCommand);
+        Dashboard = new DashboardViewModel(_snapshot, OpenCategoryCommand, OpenSubcategoryCommand, PeriodOptions);
         OnPropertyChanged(nameof(Dashboard));
         HistoryPage.Refresh();
         RefreshYearOptions();
@@ -927,35 +870,12 @@ public sealed class MainWindowViewModel : ViewModelBase
 
     private void ApplyPeriodSelection()
     {
-        SelectedPeriodLabel = MoneyMath.FormatPeriod(SelectedPeriod);
-        HeadlineIncome = Dashboard.Income.AmountFor(SelectedPeriod);
-        HeadlineOutgoing = Dashboard.Outgoing.AmountFor(SelectedPeriod);
-        HeadlineRemaining = Dashboard.Remaining.AmountFor(SelectedPeriod);
         Dashboard.ApplyPeriod(SelectedPeriod);
 
         for (var i = 0; i < PeriodOptions.Count; i++)
         {
             PeriodOptions[i].IsSelected = PeriodOptions[i].Period == SelectedPeriod;
         }
-
-        UpdateHeaderSubtitle();
-    }
-
-    private void UpdateHeaderSubtitle()
-    {
-        if (IsDashboardVisible)
-        {
-            HeaderSubtitle = _archive.ActiveYear + " · " + SelectedPeriodLabel + " view";
-            return;
-        }
-
-        if (IsHistoryVisible)
-        {
-            HeaderSubtitle = "History · yearly trends";
-            return;
-        }
-
-        HeaderSubtitle = CategoryPage?.Title ?? "Category detail";
     }
 
     private void UpdateNavSelection()

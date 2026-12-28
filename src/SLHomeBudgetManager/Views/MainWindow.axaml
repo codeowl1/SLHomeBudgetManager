@@ -161,37 +161,10 @@
         </DockPanel>
       </Border>
 
-      <DockPanel Grid.Column="1">
-        <Border DockPanel.Dock="Top" Background="#FFFCF8" BorderBrush="#E4DDD0" BorderThickness="0,0,0,1" Padding="28,16">
-          <Grid ColumnDefinitions="*,Auto">
-            <StackPanel Spacing="2">
-              <TextBlock Text="HOUSEHOLD BUDGET" Classes="eyebrow" />
-              <TextBlock Text="{Binding HeaderSubtitle}" FontSize="14" Foreground="#5C6B73" />
-            </StackPanel>
-            <ItemsControl Grid.Column="1"
-                          ItemsSource="{Binding PeriodOptions}"
-                          VerticalAlignment="Center"
-                          IsVisible="{Binding IsPeriodSwitcherVisible}">
-              <ItemsControl.ItemsPanel>
-                <ItemsPanelTemplate>
-                  <StackPanel Orientation="Horizontal" Spacing="8" />
-                </ItemsPanelTemplate>
-              </ItemsControl.ItemsPanel>
-              <ItemsControl.ItemTemplate>
-                <DataTemplate x:DataType="vm:PeriodOptionViewModel">
-                  <Button Classes="period"
-                          Classes.selected="{Binding IsSelected}"
-                          Content="{Binding Label}"
-                          Command="{Binding SelectCommand}"
-                          CommandParameter="{Binding Label}" />
-                </DataTemplate>
-              </ItemsControl.ItemTemplate>
-            </ItemsControl>
-          </Grid>
-        </Border>
-
-        <ContentControl Content="{Binding CurrentPage}" Margin="0" ClipToBounds="False" />
-      </DockPanel>
+      <ContentControl Grid.Column="1"
+                      Content="{Binding CurrentPage}"
+                      Margin="0"
+                      ClipToBounds="False" />
     </Grid>
 
     <Border IsVisible="{Binding IsNewYearVisible}"

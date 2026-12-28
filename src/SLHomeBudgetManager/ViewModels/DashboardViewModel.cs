@@ -21,10 +21,15 @@ public sealed class DashboardViewModel : ViewModelBase
     private bool _showLivingSubcategoriesNote;
     private BudgetPeriod _period = BudgetPeriod.Weekly;
 
-    public DashboardViewModel(BudgetSnapshot snapshot, ICommand openCategoryCommand, ICommand openSubcategoryCommand)
+    public DashboardViewModel(
+        BudgetSnapshot snapshot,
+        ICommand openCategoryCommand,
+        ICommand openSubcategoryCommand,
+        ObservableCollection<PeriodOptionViewModel> periodOptions)
     {
         _snapshot = snapshot;
         _openSubcategoryCommand = openSubcategoryCommand;
+        PeriodOptions = periodOptions;
         Title = snapshot.Title;
         Income = new SummaryMetricViewModel(
             "Total Income",
@@ -145,6 +150,8 @@ public sealed class DashboardViewModel : ViewModelBase
     public PeriodTotalsRowViewModel OutgoingRow { get; }
 
     public PeriodTotalsRowViewModel RemainingRow { get; }
+
+    public ObservableCollection<PeriodOptionViewModel> PeriodOptions { get; }
 
     public ObservableCollection<OutgoingCategoryRowViewModel> OutgoingCategories { get; }
 

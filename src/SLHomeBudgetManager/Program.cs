@@ -36,6 +36,11 @@ internal static class Program
             return BackupVerifier.Run();
         }
 
+        if (HasFlag(args, "--verify-bulk-assign"))
+        {
+            return BulkAssignVerifier.Run();
+        }
+
         AppInstanceMutex.Acquire();
         BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
         return 0;

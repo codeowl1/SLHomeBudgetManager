@@ -59,6 +59,12 @@ public partial class MainWindow : Window
             return;
         }
 
+        if (vm.CategoryPage?.HandleEscape() == true)
+        {
+            e.Handled = true;
+            return;
+        }
+
         if (vm.IsSubcategoryDeleteConfirmVisible)
         {
             vm.CancelSubcategoryDeleteCommand.Execute(null);

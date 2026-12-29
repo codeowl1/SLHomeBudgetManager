@@ -24,6 +24,18 @@ public partial class CategoryDetailView : UserControl
         DataContextChanged += OnDataContextChanged;
     }
 
+    public bool ScrollSubcategoryIntoView(string subcategoryId)
+    {
+        var header = FindSubcategoryHeader(subcategoryId);
+        if (header is null)
+        {
+            return false;
+        }
+
+        ScrollHeaderIntoView(header);
+        return true;
+    }
+
     public void ScrollItemList(double offsetY)
     {
         var scrollViewer = ListScrollViewer;

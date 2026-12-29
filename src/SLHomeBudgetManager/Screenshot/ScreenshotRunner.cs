@@ -6,6 +6,7 @@ using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using SLHomeBudgetManager.Data;
+using SLHomeBudgetManager.Models;
 using SLHomeBudgetManager.Updates;
 using SLHomeBudgetManager.ViewModels;
 using SLHomeBudgetManager.Views;
@@ -178,7 +179,162 @@ internal static class ScreenshotRunner
                 vm.CategoryPage.Editor.AmountText = "180";
             }
         });
+        CaptureBulkAssignToolbar(outputDir, "bulk-assign-toolbar.png", 1440, 980);
+        CaptureBulkAssignMockup(outputDir, "bulk-assign-mode.png", 1440, 980, selectMode: true, openAssignMenu: false);
+        CaptureBulkAssignMockup(outputDir, "bulk-assign-dropdown.png", 1440, 980, selectMode: true, openAssignMenu: true);
         return 0;
+    }
+
+    private static void CaptureBulkAssignToolbar(
+        string outputDir,
+        string fileName,
+        double width,
+        double height)
+    {
+        var window = App.CreateMainWindow(
+            "living-expenses",
+            checkForUpdatesOnStartup: false,
+            bulkAssignPreview: true);
+        window.Width = width;
+        window.Height = height;
+        window.WindowState = WindowState.Normal;
+        window.Show();
+        Pump();
+        Pump();
+
+        CategoryDetailView? detailView = null;
+        for (var attempt = 0; attempt < 8 && detailView is null; attempt++)
+        {
+            Pump();
+            detailView = FindCategoryDetailView(window);
+        }
+
+        for (var attempt = 0; attempt < 8; attempt++)
+        {
+            Pump();
+            if (detailView?.ScrollSubcategoryIntoView(BudgetCategory.UncategorizedId) == true)
+            {
+                break;
+            }
+
+            detailView ??= FindCategoryDetailView(window);
+        }
+
+        Pump();
+        Pump();
+
+        Button? bulkAssignButton = null;
+        for (var attempt = 0; attempt < 8 && bulkAssignButton is null; attempt++)
+        {
+            Pump();
+            bulkAssignButton = FindButtonByAutomationName(window, "Bulk assign");
+        }
+
+        if (bulkAssignButton is null)
+        {
+            throw new InvalidOperationException("Could not find the Bulk assign toolbar button to hover.");
+        }
+
+        var origin = bulkAssignButton.TranslatePoint(new Point(0, 0), window)
+            ?? throw new InvalidOperationException("Could not map the Bulk assign button into window coordinates.");
+        var hoverPoint = new Point(
+            origin.X + (bulkAssignButton.Bounds.Width / 2),
+            origin.Y + (bulkAssignButton.Bounds.Height / 2));
+        window.MouseMove(hoverPoint, RawInputModifiers.None);
+        Pump();
+        Thread.Sleep(1200);
+        Pump();
+        Pump();
+
+        if (!bulkAssignButton.IsPointerOver)
+        {
+            throw new InvalidOperationException("Headless pointer hover did not activate the Bulk assign button.");
+        }
+
+        ToolTip.SetIsOpen(bulkAssignButton, true);
+        Pump();
+        Pump();
+        Thread.Sleep(200);
+        Pump();
+
+        SaveFrame(window, outputDir, fileName, "living-expenses");
+        window.Close();
+    }
+
+    private static void CaptureBulkAssignMockup(
+        string outputDir,
+        string fileName,
+        double width,
+        double height,
+        bool selectMode,
+        bool openAssignMenu)
+    {
+        var window = App.CreateMainWindow(
+            "living-expenses",
+            checkForUpdatesOnStartup: false,
+            bulkAssignPreview: true);
+        window.Width = width;
+        window.Height = height;
+        window.WindowState = WindowState.Normal;
+        window.Show();
+        Pump();
+        Pump();
+
+        if (window.DataContext is MainWindowViewModel vm && vm.CategoryPage is not null)
+        {
+            var page = vm.CategoryPage;
+            if (selectMode)
+            {
+                page.EnterSelectMode();
+                SelectFirstUncategorizedItems(page, 3);
+                if (openAssignMenu)
+                {
+                    page.OpenAssignMenu();
+                }
+            }
+        }
+
+        Pump();
+        Pump();
+
+        CategoryDetailView? detailView = null;
+        for (var attempt = 0; attempt < 8 && detailView is null; attempt++)
+        {
+            Pump();
+            detailView = FindCategoryDetailView(window);
+        }
+
+        for (var attempt = 0; attempt < 8; attempt++)
+        {
+            Pump();
+            if (detailView?.ScrollSubcategoryIntoView(BudgetCategory.UncategorizedId) == true)
+            {
+                break;
+            }
+
+            detailView ??= FindCategoryDetailView(window);
+        }
+
+        Pump();
+        Pump();
+
+        SaveFrame(window, outputDir, fileName, "living-expenses");
+        window.Close();
+    }
+
+    private static void SelectFirstUncategorizedItems(CategoryDetailViewModel page, int count)
+    {
+        var section = page.FindVisibleSection(BudgetCategory.UncategorizedId);
+        if (section is null)
+        {
+            return;
+        }
+
+        var limit = Math.Min(count, section.Lines.Count);
+        for (var i = 0; i < limit; i++)
+        {
+            page.SetItemSelected(section.Lines[i].Id, selected: true);
+        }
     }
 
     private static void CaptureHistory(

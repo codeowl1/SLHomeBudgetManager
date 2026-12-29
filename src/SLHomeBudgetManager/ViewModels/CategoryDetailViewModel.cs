@@ -23,6 +23,10 @@ public sealed class CategoryDetailViewModel : ViewModelBase
     private bool _hasSubcategories;
     private bool _isFlatList;
     private bool _canManageSubcategories;
+    private bool _isSelectMode;
+    private bool _isAssignMenuOpen;
+    private int _selectedCount;
+    private readonly HashSet<string> _selectedItemIds = new(StringComparer.Ordinal);
 
     public CategoryDetailViewModel(
         BudgetCategory category,
@@ -52,12 +56,20 @@ public sealed class CategoryDetailViewModel : ViewModelBase
         RequestDeleteCommand = new RelayCommand(RequestDelete);
         ConfirmDeleteCommand = new RelayCommand(ConfirmDelete);
         CancelDeleteCommand = new RelayCommand(CancelDelete);
-        ManageSubcategoriesCommand = new RelayCommand(BeginManageSubcategories);
-        ToggleSubcategoriesCommand = new RelayCommand(ToggleSubcategories);
-        ApplySubcategoryMode();
+        ManageSubcategoriesCommand = new RelayCommand(_ => BeginManageSubcategories(), _ => IsManageSubcategoriesEnabled);
+        ToggleSubcategoriesCommand = new RelayCommand(_ => ToggleSubcategories(null), _ => CanToggleSubcategories);
+        ToggleSelectModeCommand = new RelayCommand(_ => ToggleSelectMode(null), _ => CanUseBulkAssign);
+        ToggleItemSelectCommand = new RelayCommand(ToggleItemSelect);
+        ToggleSectionSelectCommand = new RelayCommand(ToggleSectionSelect);
+        ToggleAssignMenuCommand = new RelayCommand(ToggleAssignMenu);
+        AssignSelectedCommand = new RelayCommand(AssignSelected);
+        CancelSelectCommand = new RelayCommand(ExitSelectMode);
+        DoneSelectCommand = new RelayCommand(ExitSelectMode);
         Editor = new ItemEditorViewModel(SaveEditor, CancelEditor);
         Editor.PropertyChanged += OnEditorPropertyChanged;
         Manager = new SubcategoryManagerViewModel(category, OnSubcategoriesChanged, OnManagerClosed);
+        Manager.PropertyChanged += OnManagerPropertyChanged;
+        ApplySubcategoryMode();
         Refresh();
     }
 
@@ -97,6 +109,56 @@ public sealed class CategoryDetailViewModel : ViewModelBase
         private set => SetProperty(ref _canManageSubcategories, value);
     }
 
+    public bool CanBulkSelect => SubcategoriesEnabled;
+
+    public bool CanUseBulkAssign
+        => SubcategoriesEnabled
+            && (_isSelectMode || (!Editor.IsOpen && !Manager.IsAddFormOpen));
+
+    public bool CanToggleSubcategories => !_isSelectMode;
+
+    public bool IsManageSubcategoriesEnabled => CanManageSubcategories && !_isSelectMode;
+
+    public bool IsSelectMode
+    {
+        get => _isSelectMode;
+        private set
+        {
+            if (SetProperty(ref _isSelectMode, value))
+            {
+                OnPropertyChanged(nameof(ShowStatusBar));
+                OnPropertyChanged(nameof(HasSelection));
+                RaiseToolbarState();
+            }
+        }
+    }
+
+    public bool ShowStatusBar => !_isSelectMode;
+
+    public bool IsAssignMenuOpen
+    {
+        get => _isAssignMenuOpen;
+        private set => SetProperty(ref _isAssignMenuOpen, value);
+    }
+
+    public int SelectedCount
+    {
+        get => _selectedCount;
+        private set
+        {
+            if (SetProperty(ref _selectedCount, value))
+            {
+                OnPropertyChanged(nameof(SelectedCountText));
+                OnPropertyChanged(nameof(HasSelection));
+            }
+        }
+    }
+
+    public string SelectedCountText
+        => SelectedCount == 1 ? "1 selected" : SelectedCount + " selected";
+
+    public bool HasSelection => SelectedCount > 0;
+
     public string SearchPlaceholder { get; }
 
     public string? FocusSubcategoryId { get; }
@@ -108,6 +170,8 @@ public sealed class CategoryDetailViewModel : ViewModelBase
     public ObservableCollection<SubcategorySectionViewModel> VisibleSections { get; } = [];
 
     public ObservableCollection<BudgetLineViewModel> VisibleLines { get; } = [];
+
+    public ObservableCollection<BulkAssignOptionViewModel> AssignOptions { get; } = [];
 
     public ICommand GoBackCommand { get; }
 
@@ -124,6 +188,20 @@ public sealed class CategoryDetailViewModel : ViewModelBase
     public ICommand ManageSubcategoriesCommand { get; }
 
     public ICommand ToggleSubcategoriesCommand { get; }
+
+    public ICommand ToggleSelectModeCommand { get; }
+
+    public ICommand ToggleItemSelectCommand { get; }
+
+    public ICommand ToggleSectionSelectCommand { get; }
+
+    public ICommand ToggleAssignMenuCommand { get; }
+
+    public ICommand AssignSelectedCommand { get; }
+
+    public ICommand CancelSelectCommand { get; }
+
+    public ICommand DoneSelectCommand { get; }
 
     public string SubtotalWeeklyText
     {
@@ -173,7 +251,7 @@ public sealed class CategoryDetailViewModel : ViewModelBase
         private set => SetProperty(ref _statusMessage, value);
     }
 
-    public bool CanAddItem => !(Editor.IsOpen && !Editor.IsEditing);
+    public bool CanAddItem => !(Editor.IsOpen && !Editor.IsEditing) && !_isSelectMode;
 
     public bool IsDeleteConfirmVisible => !string.IsNullOrWhiteSpace(_pendingDeleteItemId);
 
@@ -195,6 +273,11 @@ public sealed class CategoryDetailViewModel : ViewModelBase
 
     public void SetSubcategoriesEnabled(bool enabled)
     {
+        if (_isSelectMode)
+        {
+            return;
+        }
+
         if (_category.SubcategoriesEnabled == enabled)
         {
             ApplySubcategoryMode();
@@ -206,6 +289,7 @@ public sealed class CategoryDetailViewModel : ViewModelBase
         if (!enabled)
         {
             Manager.Close();
+            ExitSelectMode();
             if (Editor.IsOpen)
             {
                 Editor.RefreshSubcategories(_category);
@@ -222,16 +306,22 @@ public sealed class CategoryDetailViewModel : ViewModelBase
 
     public void BeginAdd()
     {
+        if (_isSelectMode)
+        {
+            return;
+        }
+
         CancelDelete();
         Manager.Close();
         Editor.OpenAdd(_category);
         StatusMessage = "Enter the new item details, then save.";
         RaiseAddItemState();
+        RaiseToolbarState();
     }
 
     public void BeginManageSubcategories()
     {
-        if (!CanManageSubcategories)
+        if (!IsManageSubcategoriesEnabled)
         {
             return;
         }
@@ -240,6 +330,91 @@ public sealed class CategoryDetailViewModel : ViewModelBase
         Editor.Close();
         Manager.Open();
         StatusMessage = "Add, rename, recolour, or delete unused subcategories.";
+        RaiseToolbarState();
+    }
+
+    public void EnterSelectMode()
+    {
+        if (!CanUseBulkAssign || _isSelectMode)
+        {
+            return;
+        }
+
+        CancelDelete();
+        Editor.Close();
+        Manager.Close();
+        _selectedItemIds.Clear();
+        IsAssignMenuOpen = false;
+        IsSelectMode = true;
+        RebuildAssignOptions();
+        RebuildVisibleRows();
+        RefreshSelectionState();
+        StatusMessage = "Tick items, then assign them in bulk.";
+        RaiseToolbarState();
+    }
+
+    public void ExitSelectMode()
+    {
+        if (!_isSelectMode && _selectedItemIds.Count == 0 && !_isAssignMenuOpen)
+        {
+            return;
+        }
+
+        _selectedItemIds.Clear();
+        IsAssignMenuOpen = false;
+        IsSelectMode = false;
+        RebuildVisibleRows();
+        RefreshSelectionState();
+        StatusMessage = "Add, edit, or delete items. Changes save automatically.";
+        RaiseToolbarState();
+    }
+
+    public void CloseAssignMenu()
+    {
+        IsAssignMenuOpen = false;
+    }
+
+    public bool HandleEscape()
+    {
+        if (_isAssignMenuOpen)
+        {
+            CloseAssignMenu();
+            return true;
+        }
+
+        if (_isSelectMode)
+        {
+            ExitSelectMode();
+            return true;
+        }
+
+        return false;
+    }
+
+    public void OpenAssignMenu()
+    {
+        if (!_isSelectMode || SelectedCount == 0)
+        {
+            return;
+        }
+
+        RebuildAssignOptions();
+        IsAssignMenuOpen = true;
+    }
+
+    public void SetItemSelected(string itemId, bool selected)
+    {
+        if (selected)
+        {
+            _selectedItemIds.Add(itemId);
+        }
+        else
+        {
+            _selectedItemIds.Remove(itemId);
+        }
+
+        ApplySelectionToVisibleRows();
+        RefreshSelectionState();
     }
 
     public void ClearSearchFilter()
@@ -286,6 +461,11 @@ public sealed class CategoryDetailViewModel : ViewModelBase
             return;
         }
 
+        if (_isSelectMode)
+        {
+            return;
+        }
+
         CancelDelete();
         Manager.Close();
         Editor.OpenEdit(_category, item, subcategory?.Id ?? item.SubcategoryId);
@@ -300,7 +480,7 @@ public sealed class CategoryDetailViewModel : ViewModelBase
         }
 
         var item = _category.FindItem(itemId, out _);
-        if (item is null)
+        if (item is null || _isSelectMode)
         {
             return;
         }
@@ -380,6 +560,7 @@ public sealed class CategoryDetailViewModel : ViewModelBase
         Editor.Close();
         StatusMessage = "Add, edit, or delete items. Changes save automatically.";
         RaiseAddItemState();
+        RaiseToolbarState();
     }
 
     private void OnEditorPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
@@ -387,13 +568,41 @@ public sealed class CategoryDetailViewModel : ViewModelBase
         if (e.PropertyName is nameof(ItemEditorViewModel.IsOpen) or nameof(ItemEditorViewModel.IsEditing))
         {
             RaiseAddItemState();
+            RaiseToolbarState();
+        }
+    }
+
+    private void OnManagerPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(SubcategoryManagerViewModel.IsOpen)
+            or nameof(SubcategoryManagerViewModel.IsAddFormOpen))
+        {
+            RaiseToolbarState();
         }
     }
 
     private void RaiseAddItemState()
     {
         OnPropertyChanged(nameof(CanAddItem));
-        if (AddItemCommand is RelayCommand relay)
+        RaiseCommand(AddItemCommand);
+    }
+
+    private void RaiseToolbarState()
+    {
+        OnPropertyChanged(nameof(CanBulkSelect));
+        OnPropertyChanged(nameof(CanUseBulkAssign));
+        OnPropertyChanged(nameof(CanToggleSubcategories));
+        OnPropertyChanged(nameof(IsManageSubcategoriesEnabled));
+        OnPropertyChanged(nameof(CanAddItem));
+        RaiseCommand(AddItemCommand);
+        RaiseCommand(ManageSubcategoriesCommand);
+        RaiseCommand(ToggleSubcategoriesCommand);
+        RaiseCommand(ToggleSelectModeCommand);
+    }
+
+    private static void RaiseCommand(ICommand command)
+    {
+        if (command is RelayCommand relay)
         {
             relay.RaiseCanExecuteChanged();
         }
@@ -409,16 +618,26 @@ public sealed class CategoryDetailViewModel : ViewModelBase
         }
 
         StatusMessage = "Subcategories updated. Changes save automatically.";
+        RaiseToolbarState();
     }
 
     private void OnManagerClosed()
     {
         StatusMessage = "Add, edit, or delete items. Changes save automatically.";
+        RaiseToolbarState();
     }
 
     private void GoBack() => _goBack();
 
-    private void ToggleSubcategories(object? parameter) => SetSubcategoriesEnabled(!_category.SubcategoriesEnabled);
+    private void ToggleSubcategories(object? parameter)
+    {
+        if (!CanToggleSubcategories)
+        {
+            return;
+        }
+
+        SetSubcategoriesEnabled(!_category.SubcategoriesEnabled);
+    }
 
     private void ApplySubcategoryMode()
     {
@@ -426,6 +645,11 @@ public sealed class CategoryDetailViewModel : ViewModelBase
         HasSubcategories = _category.SubcategoriesEnabled;
         IsFlatList = !_category.SubcategoriesEnabled;
         CanManageSubcategories = _category.SubcategoriesEnabled;
+        RaiseToolbarState();
+        if (!_category.SubcategoriesEnabled && _isSelectMode)
+        {
+            ExitSelectMode();
+        }
     }
 
     private void RebuildVisibleRows()
@@ -463,6 +687,8 @@ public sealed class CategoryDetailViewModel : ViewModelBase
             }
 
             ApplyPendingDeleteHighlight();
+            ApplySelectionToVisibleRows();
+            RefreshSelectionState();
             return;
         }
 
@@ -474,6 +700,8 @@ public sealed class CategoryDetailViewModel : ViewModelBase
         }
 
         ApplyPendingDeleteHighlight();
+        ApplySelectionToVisibleRows();
+        RefreshSelectionState();
     }
 
     private SubcategorySectionViewModel CreateUncategorizedSection(IReadOnlyList<BudgetLineViewModel> lines)
@@ -549,6 +777,190 @@ public sealed class CategoryDetailViewModel : ViewModelBase
         for (var i = 0; i < VisibleLines.Count; i++)
         {
             VisibleLines[i].IsPendingDelete = string.Equals(VisibleLines[i].Id, _pendingDeleteItemId, StringComparison.Ordinal);
+        }
+    }
+
+    private void ToggleSelectMode(object? parameter)
+    {
+        if (_isSelectMode)
+        {
+            ExitSelectMode();
+            return;
+        }
+
+        EnterSelectMode();
+    }
+
+    private void ToggleItemSelect(object? parameter)
+    {
+        if (!_isSelectMode || parameter is not string itemId)
+        {
+            return;
+        }
+
+        if (_selectedItemIds.Contains(itemId))
+        {
+            _selectedItemIds.Remove(itemId);
+        }
+        else
+        {
+            _selectedItemIds.Add(itemId);
+        }
+
+        IsAssignMenuOpen = false;
+        ApplySelectionToVisibleRows();
+        RefreshSelectionState();
+    }
+
+    private void ToggleSectionSelect(object? parameter)
+    {
+        if (!_isSelectMode || parameter is not string subcategoryId)
+        {
+            return;
+        }
+
+        var section = FindVisibleSection(subcategoryId);
+        if (section is null)
+        {
+            return;
+        }
+
+        var selectAll = !section.AreAllSelected;
+        for (var i = 0; i < section.Lines.Count; i++)
+        {
+            if (selectAll)
+            {
+                _selectedItemIds.Add(section.Lines[i].Id);
+            }
+            else
+            {
+                _selectedItemIds.Remove(section.Lines[i].Id);
+            }
+        }
+
+        IsAssignMenuOpen = false;
+        ApplySelectionToVisibleRows();
+        RefreshSelectionState();
+    }
+
+    private void ToggleAssignMenu(object? parameter)
+    {
+        if (!_isSelectMode || SelectedCount == 0)
+        {
+            return;
+        }
+
+        if (_isAssignMenuOpen)
+        {
+            IsAssignMenuOpen = false;
+            return;
+        }
+
+        OpenAssignMenu();
+    }
+
+    private void AssignSelected(object? parameter)
+    {
+        if (!_isSelectMode || parameter is not string subcategoryId || _selectedItemIds.Count == 0)
+        {
+            return;
+        }
+
+        var assigned = 0;
+        var ids = new string[_selectedItemIds.Count];
+        _selectedItemIds.CopyTo(ids);
+        for (var i = 0; i < ids.Length; i++)
+        {
+            var item = _category.FindItem(ids[i], out _);
+            if (item is null)
+            {
+                continue;
+            }
+
+            if (_category.UpdateItem(item.Id, item.Name, item.InputAmount, item.InputPeriod, subcategoryId))
+            {
+                assigned++;
+            }
+        }
+
+        var targetName = BudgetCategory.IsUncategorizedId(subcategoryId)
+            ? "Uncategorised"
+            : _category.FindSubcategory(subcategoryId)?.Name ?? "subcategory";
+        ExitSelectMode();
+        _onBudgetChanged();
+        Refresh();
+        StatusMessage = assigned == 1
+            ? "Assigned 1 item to " + targetName + "."
+            : "Assigned " + assigned + " items to " + targetName + ".";
+    }
+
+    private void RebuildAssignOptions()
+    {
+        AssignOptions.Clear();
+        AssignOptions.Add(new BulkAssignOptionViewModel(
+            BudgetCategory.UncategorizedId,
+            "Uncategorised",
+            BudgetCategory.UncategorizedFillHex,
+            AssignSelectedCommand));
+        for (var i = 0; i < _category.Subcategories.Count; i++)
+        {
+            var subcategory = _category.Subcategories[i];
+            AssignOptions.Add(new BulkAssignOptionViewModel(
+                subcategory.Id,
+                subcategory.Name,
+                subcategory.FillHex,
+                AssignSelectedCommand));
+        }
+    }
+
+    private void ApplySelectionToVisibleRows()
+    {
+        for (var s = 0; s < VisibleSections.Count; s++)
+        {
+            var section = VisibleSections[s];
+            section.ConfigureSelect(_isSelectMode, ToggleSectionSelectCommand);
+            for (var i = 0; i < section.Lines.Count; i++)
+            {
+                var line = section.Lines[i];
+                line.ConfigureSelect(
+                    _isSelectMode,
+                    _selectedItemIds.Contains(line.Id),
+                    ToggleItemSelectCommand);
+            }
+
+            section.RefreshSelectionState();
+        }
+    }
+
+    private void RefreshSelectionState()
+    {
+        PruneMissingSelections();
+        SelectedCount = _selectedItemIds.Count;
+        if (SelectedCount == 0)
+        {
+            IsAssignMenuOpen = false;
+        }
+    }
+
+    private void PruneMissingSelections()
+    {
+        if (_selectedItemIds.Count == 0)
+        {
+            return;
+        }
+
+        var stale = new List<string>();
+        foreach (var itemId in _selectedItemIds)
+        {
+            if (_category.FindItem(itemId, out _) is null)
+            {
+                stale.Add(itemId);
+            }
+        }
+
+        for (var i = 0; i < stale.Count; i++)
+        {
+            _selectedItemIds.Remove(stale[i]);
         }
     }
 }

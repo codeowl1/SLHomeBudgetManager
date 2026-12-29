@@ -34,7 +34,8 @@ public partial class App : Application
     public static MainWindow CreateMainWindow(
         string? initialPageId,
         bool checkForUpdatesOnStartup = true,
-        bool historyPreview = false)
+        bool historyPreview = false,
+        bool bulkAssignPreview = false)
     {
         MainWindowViewModel vm;
         if (checkForUpdatesOnStartup)
@@ -44,6 +45,10 @@ public partial class App : Application
         else if (historyPreview)
         {
             vm = new MainWindowViewModel(SampleBudget.CreateHistoryPreview(), checkForUpdatesOnStartup: false);
+        }
+        else if (bulkAssignPreview)
+        {
+            vm = new MainWindowViewModel(SampleBudget.CreateBulkAssignPreview(), store: null, checkForUpdatesOnStartup: false);
         }
         else
         {

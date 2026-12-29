@@ -153,6 +153,16 @@ internal static class ScreenshotRunner
         CaptureHistory(outputDir, "sidebar-compact.png", 1440, 980, vm => vm.ShowPage(MainWindowViewModel.DashboardPageId));
         CaptureHistoryMin(outputDir, "sidebar-compact-min.png", 1180, 760);
         CaptureSidebarYearIconHover(outputDir, "sidebar-year-icon-hover.png", 1440, 980);
+        Capture(outputDir, "living-expenses", "unsaved-changes-modal.png", 1440, 980, window =>
+        {
+            if (window.DataContext is MainWindowViewModel vm && vm.CategoryPage is not null)
+            {
+                vm.CategoryPage.BeginAdd();
+                vm.CategoryPage.Editor.Name = "Garden mulch";
+                vm.CategoryPage.Editor.AmountText = "180";
+                vm.ShowPage(MainWindowViewModel.DashboardPageId);
+            }
+        });
         Capture(outputDir, "living-expenses", "delete-item-modal.png", 1440, 980, window =>
         {
             if (window.DataContext is MainWindowViewModel vm && vm.CategoryPage is not null)

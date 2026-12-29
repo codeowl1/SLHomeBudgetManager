@@ -20,6 +20,7 @@ public partial class MainWindow : Window
         InitializeComponent();
         KeyDown += OnWindowKeyDown;
         DataContextChanged += OnDataContextChanged;
+        Closing += OnWindowClosing;
     }
 
     private void OnDataContextChanged(object? sender, EventArgs e)
@@ -29,6 +30,7 @@ public partial class MainWindow : Window
             _viewModel.ExportBackupRequested -= OnExportBackupRequested;
             _viewModel.LoadBackupRequested -= OnLoadBackupRequested;
             _viewModel.PropertyChanged -= OnViewModelPropertyChanged;
+            _viewModel.CloseWindowRequested -= OnCloseWindowRequested;
         }
 
         _viewModel = DataContext as MainWindowViewModel;
@@ -37,6 +39,7 @@ public partial class MainWindow : Window
             _viewModel.ExportBackupRequested += OnExportBackupRequested;
             _viewModel.LoadBackupRequested += OnLoadBackupRequested;
             _viewModel.PropertyChanged += OnViewModelPropertyChanged;
+            _viewModel.CloseWindowRequested += OnCloseWindowRequested;
         }
 
         SyncBulkAssignHintOverlay();
@@ -160,7 +163,7 @@ public partial class MainWindow : Window
             return;
         }
 
-        if (e.Key == Key.Enter && IsDeleteConfirmOpen(vm))
+        if (e.Key == Key.Enter && (IsDeleteConfirmOpen(vm) || vm.IsUnsavedChangesVisible))
         {
             e.Handled = true;
             return;
@@ -168,6 +171,13 @@ public partial class MainWindow : Window
 
         if (e.Key != Key.Escape)
         {
+            return;
+        }
+
+        if (vm.IsUnsavedChangesVisible)
+        {
+            vm.KeepEditingCommand.Execute(null);
+            e.Handled = true;
             return;
         }
 
@@ -224,6 +234,25 @@ public partial class MainWindow : Window
             vm.CloseReleaseNotesCommand.Execute(null);
             e.Handled = true;
         }
+    }
+
+    private bool _allowClose;
+
+    private void OnWindowClosing(object? sender, WindowClosingEventArgs e)
+    {
+        if (_allowClose || DataContext is not MainWindowViewModel vm || !vm.HasUnsavedChanges)
+        {
+            return;
+        }
+
+        e.Cancel = true;
+        vm.RequestWindowClose();
+    }
+
+    private void OnCloseWindowRequested(object? sender, EventArgs e)
+    {
+        _allowClose = true;
+        Close();
     }
 
     private static bool IsDeleteConfirmOpen(MainWindowViewModel vm)
@@ -442,6 +471,20 @@ public partial class MainWindow : Window
     }
 
     private void OnReleaseNotesModalPressed(object? sender, PointerPressedEventArgs e)
+    {
+        e.Handled = true;
+    }
+
+    private void OnUnsavedChangesBackdropPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (DataContext is MainWindowViewModel vm)
+        {
+            vm.KeepEditingCommand.Execute(null);
+            e.Handled = true;
+        }
+    }
+
+    private void OnUnsavedChangesModalPressed(object? sender, PointerPressedEventArgs e)
     {
         e.Handled = true;
     }

@@ -27,6 +27,10 @@ public sealed class ItemEditorViewModel : ViewModelBase
     private bool _highlightMonthly;
     private bool _highlightYearly = true;
     private bool _showValidation;
+    private string _openedName = string.Empty;
+    private string _openedAmountText = string.Empty;
+    private BudgetPeriod _openedPeriod = BudgetPeriod.Yearly;
+    private string? _openedSubcategoryId;
 
     public ItemEditorViewModel(Action save, Action cancel)
     {
@@ -154,6 +158,33 @@ public sealed class ItemEditorViewModel : ViewModelBase
 
     public bool CanSave { get; private set; }
 
+    public bool IsDirty
+        => IsOpen
+            && (!string.Equals(Name, _openedName, StringComparison.Ordinal)
+                || !string.Equals(AmountText, _openedAmountText, StringComparison.Ordinal)
+                || Period != _openedPeriod
+                || !string.Equals(SelectedSubcategory?.Id, _openedSubcategoryId, StringComparison.Ordinal));
+
+    public string UnsavedChangesLabel
+    {
+        get
+        {
+            var current = Name.Trim();
+            if (!string.IsNullOrWhiteSpace(current))
+            {
+                return current;
+            }
+
+            var opened = _openedName.Trim();
+            if (!string.IsNullOrWhiteSpace(opened))
+            {
+                return opened;
+            }
+
+            return "New item";
+        }
+    }
+
     public bool HighlightWeekly
     {
         get => _highlightWeekly;
@@ -194,6 +225,7 @@ public sealed class ItemEditorViewModel : ViewModelBase
         _showValidation = false;
         IsOpen = true;
         RefreshPreview();
+        CaptureOpenedState();
     }
 
     public void OpenEdit(BudgetCategory category, BudgetItem item, string? subcategoryId)
@@ -208,12 +240,21 @@ public sealed class ItemEditorViewModel : ViewModelBase
         _showValidation = false;
         IsOpen = true;
         RefreshPreview();
+        CaptureOpenedState();
     }
 
     public void Close()
     {
         IsOpen = false;
         ValidationMessage = string.Empty;
+    }
+
+    private void CaptureOpenedState()
+    {
+        _openedName = Name;
+        _openedAmountText = AmountText;
+        _openedPeriod = Period;
+        _openedSubcategoryId = SelectedSubcategory?.Id;
     }
 
     public void RefreshSubcategories(BudgetCategory category)

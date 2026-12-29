@@ -46,6 +46,11 @@ internal static class Program
             return RemainingColourVerifier.Run();
         }
 
+        if (HasFlag(args, "--verify-unsaved-changes"))
+        {
+            return UnsavedChangesVerifier.Run();
+        }
+
         AppInstanceMutex.Acquire();
         BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
         return 0;

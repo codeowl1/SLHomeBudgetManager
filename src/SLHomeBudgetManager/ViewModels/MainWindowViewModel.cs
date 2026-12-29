@@ -51,6 +51,11 @@ public sealed class MainWindowViewModel : ViewModelBase
     private string _releaseNotesTitle = string.Empty;
     private string _releaseNotesMeta = string.Empty;
     private string _releaseNotesBody = ReleaseNotesFormatter.EmptyFallback;
+    private bool _isUnsavedChangesVisible;
+    private string _unsavedChangesMessage = string.Empty;
+    private Action? _pendingUnsavedLeave;
+    private bool _bypassUnsavedGuard;
+    private bool _windowCloseRequested;
 
     public MainWindowViewModel()
         : this(LoadDefaultArchive(out var store), store, checkForUpdatesOnStartup: true)
@@ -114,6 +119,8 @@ public sealed class MainWindowViewModel : ViewModelBase
         CancelItemDeleteCommand = new RelayCommand(_ => CategoryPage?.CancelDeleteCommand.Execute(null));
         ConfirmSubcategoryDeleteCommand = new RelayCommand(_ => CategoryPage?.Manager.ConfirmDeleteCommand.Execute(null));
         CancelSubcategoryDeleteCommand = new RelayCommand(_ => CategoryPage?.Manager.CancelDeleteCommand.Execute(null));
+        KeepEditingCommand = new RelayCommand(KeepEditingUnsavedChanges);
+        DiscardUnsavedChangesCommand = new RelayCommand(DiscardUnsavedChanges);
 
         NavItems =
         [
@@ -230,9 +237,15 @@ public sealed class MainWindowViewModel : ViewModelBase
 
     public ICommand CancelSubcategoryDeleteCommand { get; }
 
+    public ICommand KeepEditingCommand { get; }
+
+    public ICommand DiscardUnsavedChangesCommand { get; }
+
     internal event EventHandler? ExportBackupRequested;
 
     internal event EventHandler? LoadBackupRequested;
+
+    internal event EventHandler? CloseWindowRequested;
 
     internal BudgetSnapshot Snapshot => _snapshot;
 
@@ -356,6 +369,22 @@ public sealed class MainWindowViewModel : ViewModelBase
     public string SubcategoryDeleteConfirmText => CategoryPage?.Manager.DeleteConfirmText ?? string.Empty;
 
     public bool IsBulkAssignHintVisible => CategoryPage?.IsBulkAssignHintVisible == true;
+
+    public bool HasUnsavedChanges => CategoryPage?.HasUnsavedChanges == true;
+
+    public bool IsUnsavedChangesVisible
+    {
+        get => _isUnsavedChangesVisible;
+        private set => SetProperty(ref _isUnsavedChangesVisible, value);
+    }
+
+    public string UnsavedChangesMessage
+    {
+        get => _unsavedChangesMessage;
+        private set => SetProperty(ref _unsavedChangesMessage, value);
+    }
+
+    internal bool WindowCloseRequested => _windowCloseRequested;
 
     public bool IsUpdateAvailable
     {
@@ -525,6 +554,11 @@ public sealed class MainWindowViewModel : ViewModelBase
 
     public void ShowPage(string pageId, string? focusSubcategoryId = null)
     {
+        if (!TryLeaveUnsavedChanges(() => ShowPage(pageId, focusSubcategoryId)))
+        {
+            return;
+        }
+
         if (string.Equals(pageId, DashboardPageId, StringComparison.Ordinal))
         {
             ShowDashboard();
@@ -544,7 +578,12 @@ public sealed class MainWindowViewModel : ViewModelBase
             return;
         }
 
-        CategoryPage = new CategoryDetailViewModel(category, ShowDashboard, OnBudgetChanged, focusSubcategoryId);
+        CategoryPage = new CategoryDetailViewModel(
+            category,
+            ShowDashboard,
+            OnBudgetChanged,
+            focusSubcategoryId,
+            TryLeaveUnsavedChanges);
         CurrentPage = CategoryPage;
         CurrentPageId = pageId;
         IsCategoryVisible = true;
@@ -664,6 +703,11 @@ public sealed class MainWindowViewModel : ViewModelBase
             return;
         }
 
+        if (!TryLeaveUnsavedChanges(() => OpenStartFresh(parameter)))
+        {
+            return;
+        }
+
         IsStartFreshVisible = true;
     }
 
@@ -717,12 +761,22 @@ public sealed class MainWindowViewModel : ViewModelBase
             return;
         }
 
+        if (!TryLeaveUnsavedChanges(() => RequestExportBackup()))
+        {
+            return;
+        }
+
         ExportBackupRequested?.Invoke(this, EventArgs.Empty);
     }
 
     private void RequestLoadBackup()
     {
         if (IsBackupBusy || IsRestoreConfirmVisible)
+        {
+            return;
+        }
+
+        if (!TryLeaveUnsavedChanges(() => RequestLoadBackup()))
         {
             return;
         }
@@ -874,6 +928,11 @@ public sealed class MainWindowViewModel : ViewModelBase
             return;
         }
 
+        if (!TryLeaveUnsavedChanges(() => _ = DownloadAndInstallAsync()))
+        {
+            return;
+        }
+
         IsInstallingUpdate = true;
         IsReleaseNotesVisible = false;
         UpdateStatusText = "Downloading…";
@@ -993,6 +1052,11 @@ public sealed class MainWindowViewModel : ViewModelBase
 
     private void ShowDashboard()
     {
+        if (!TryLeaveUnsavedChanges(ShowDashboard))
+        {
+            return;
+        }
+
         CurrentPage = Dashboard;
         CurrentPageId = DashboardPageId;
         CategoryPage = null;
@@ -1003,6 +1067,11 @@ public sealed class MainWindowViewModel : ViewModelBase
 
     private void ShowHistory()
     {
+        if (!TryLeaveUnsavedChanges(ShowHistory))
+        {
+            return;
+        }
+
         HistoryPage.Refresh();
         CurrentPage = HistoryPage;
         CurrentPageId = HistoryPageId;
@@ -1028,6 +1097,11 @@ public sealed class MainWindowViewModel : ViewModelBase
 
     private void SwitchYear(int year)
     {
+        if (!TryLeaveUnsavedChanges(() => SwitchYear(year)))
+        {
+            return;
+        }
+
         if (!_archive.TrySetActiveYear(year))
         {
             return;
@@ -1039,6 +1113,11 @@ public sealed class MainWindowViewModel : ViewModelBase
 
     private void OpenNewYear(object? parameter)
     {
+        if (!TryLeaveUnsavedChanges(() => OpenNewYear(parameter)))
+        {
+            return;
+        }
+
         NewYearText = (_archive.HighestYear + 1).ToString();
         NewYearError = string.Empty;
         CopyCurrentYear = true;
@@ -1086,6 +1165,11 @@ public sealed class MainWindowViewModel : ViewModelBase
     private void OpenDeleteYear(object? parameter)
     {
         if (!_archive.CanDeleteYear)
+        {
+            return;
+        }
+
+        if (!TryLeaveUnsavedChanges(() => OpenDeleteYear(parameter)))
         {
             return;
         }
@@ -1232,5 +1316,71 @@ public sealed class MainWindowViewModel : ViewModelBase
         OnPropertyChanged(nameof(ItemDeleteConfirmText));
         OnPropertyChanged(nameof(IsSubcategoryDeleteConfirmVisible));
         OnPropertyChanged(nameof(SubcategoryDeleteConfirmText));
+        OnPropertyChanged(nameof(HasUnsavedChanges));
+    }
+
+    internal bool TryLeaveUnsavedChanges(Action continueAction)
+    {
+        if (_bypassUnsavedGuard || !HasUnsavedChanges)
+        {
+            return true;
+        }
+
+        if (!IsUnsavedChangesVisible)
+        {
+            _pendingUnsavedLeave = continueAction;
+            var label = CategoryPage?.UnsavedChangesLabel ?? "New item";
+            UnsavedChangesMessage = "You have unsaved changes to \"" + label + "\". Discard them?";
+            IsUnsavedChangesVisible = true;
+        }
+
+        return false;
+    }
+
+    internal void RequestWindowClose()
+    {
+        if (!TryLeaveUnsavedChanges(CompleteWindowClose))
+        {
+            return;
+        }
+
+        CompleteWindowClose();
+    }
+
+    private void CompleteWindowClose()
+    {
+        _windowCloseRequested = true;
+        CloseWindowRequested?.Invoke(this, EventArgs.Empty);
+    }
+
+    private void KeepEditingUnsavedChanges()
+    {
+        _pendingUnsavedLeave = null;
+        IsUnsavedChangesVisible = false;
+        UnsavedChangesMessage = string.Empty;
+    }
+
+    private void DiscardUnsavedChanges()
+    {
+        var pending = _pendingUnsavedLeave;
+        _pendingUnsavedLeave = null;
+        IsUnsavedChangesVisible = false;
+        UnsavedChangesMessage = string.Empty;
+        CategoryPage?.DiscardUnsavedChanges();
+        OnPropertyChanged(nameof(HasUnsavedChanges));
+        if (pending is null)
+        {
+            return;
+        }
+
+        _bypassUnsavedGuard = true;
+        try
+        {
+            pending();
+        }
+        finally
+        {
+            _bypassUnsavedGuard = false;
+        }
     }
 }

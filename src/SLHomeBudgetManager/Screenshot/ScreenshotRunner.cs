@@ -185,6 +185,82 @@ internal static class ScreenshotRunner
         return 0;
     }
 
+    private static void CaptureBulkAssignToolbar(
+        string outputDir,
+        string fileName,
+        double width,
+        double height)
+    {
+        var window = App.CreateMainWindow(
+            "living-expenses",
+            checkForUpdatesOnStartup: false,
+            bulkAssignPreview: true);
+        window.Width = width;
+        window.Height = height;
+        window.WindowState = WindowState.Normal;
+        window.Show();
+        Pump();
+        Pump();
+
+        CategoryDetailView? detailView = null;
+        for (var attempt = 0; attempt < 8 && detailView is null; attempt++)
+        {
+            Pump();
+            detailView = FindCategoryDetailView(window);
+        }
+
+        for (var attempt = 0; attempt < 8; attempt++)
+        {
+            Pump();
+            if (detailView?.ScrollSubcategoryIntoView(BudgetCategory.UncategorizedId) == true)
+            {
+                break;
+            }
+
+            detailView ??= FindCategoryDetailView(window);
+        }
+
+        Pump();
+        Pump();
+
+        Button? bulkAssignButton = null;
+        for (var attempt = 0; attempt < 8 && bulkAssignButton is null; attempt++)
+        {
+            Pump();
+            bulkAssignButton = FindButtonByAutomationName(window, "Bulk assign");
+        }
+
+        if (bulkAssignButton is null)
+        {
+            throw new InvalidOperationException("Could not find the Bulk assign toolbar button to hover.");
+        }
+
+        var origin = bulkAssignButton.TranslatePoint(new Point(0, 0), window)
+            ?? throw new InvalidOperationException("Could not map the Bulk assign button into window coordinates.");
+        var hoverPoint = new Point(
+            origin.X + (bulkAssignButton.Bounds.Width / 2),
+            origin.Y + (bulkAssignButton.Bounds.Height / 2));
+        window.MouseMove(hoverPoint, RawInputModifiers.None);
+        Pump();
+        Thread.Sleep(1200);
+        Pump();
+        Pump();
+
+        if (!bulkAssignButton.IsPointerOver)
+        {
+            throw new InvalidOperationException("Headless pointer hover did not activate the Bulk assign button.");
+        }
+
+        ToolTip.SetIsOpen(bulkAssignButton, true);
+        Pump();
+        Pump();
+        Thread.Sleep(200);
+        Pump();
+
+        SaveFrame(window, outputDir, fileName, "living-expenses");
+        window.Close();
+    }
+
     private static void CaptureBulkAssignMockup(
         string outputDir,
         string fileName,

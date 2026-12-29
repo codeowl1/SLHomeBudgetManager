@@ -146,6 +146,14 @@ Verify add/edit/delete recalculation and JSON round-trip without launching the U
 dotnet run --project src/SLHomeBudgetManager/SLHomeBudgetManager.csproj -- --verify-crud
 ```
 
+On a category tab with subcategories on, **Bulk assign** enters a selection mode. Tick rows or use a group select-all, filter without losing ticks, then **Assign to** a subcategory or **Uncategorised**. **Cancel** or Escape leaves the budget unchanged.
+
+Verify bulk assign, filter-stable selection, persistence, and year isolation:
+
+```bash
+dotnet run --project src/SLHomeBudgetManager/SLHomeBudgetManager.csproj -- --verify-bulk-assign
+```
+
 Verify multi-year migration, cloning, trend math, and persistence:
 
 ```bash

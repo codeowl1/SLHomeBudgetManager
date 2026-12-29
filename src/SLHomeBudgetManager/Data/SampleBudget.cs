@@ -141,7 +141,7 @@ public static class SampleBudget
         => BudgetArchive.FromSingleYear(Create(), BudgetArchive.CurrentCalendarYear);
 
     /// <summary>
-    /// Living Expenses preview with a large Uncategorized group, used by the bulk-assign mockup screenshots.
+    /// Living Expenses preview with a large Uncategorized group, used by the bulk-assign screenshots.
     /// Default sample data stays unchanged so seed totals and verifiers keep matching the workbook.
     /// </summary>
     public static BudgetSnapshot CreateBulkAssignPreview()

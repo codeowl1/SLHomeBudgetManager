@@ -594,6 +594,44 @@
     <Setter Property="Foreground" Value="#1C2830" />
   </Style>
 
+  <Style Selector="Button.subcategory-toggle:disabled">
+    <Setter Property="Background" Value="#F3F0E8" />
+    <Setter Property="BorderBrush" Value="#E4DDD0" />
+    <Setter Property="Foreground" Value="#5C6B73" />
+    <Setter Property="Opacity" Value="1" />
+  </Style>
+
+  <Style Selector="Button.subcategory-toggle:disabled /template/ ContentPresenter">
+    <Setter Property="Background" Value="#F3F0E8" />
+    <Setter Property="BorderBrush" Value="#E4DDD0" />
+    <Setter Property="Foreground" Value="#5C6B73" />
+  </Style>
+
+  <Style Selector="Button.subcategory-toggle:disabled /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="#F3F0E8" />
+    <Setter Property="BorderBrush" Value="#E4DDD0" />
+    <Setter Property="Foreground" Value="#5C6B73" />
+  </Style>
+
+  <Style Selector="Button.subcategory-toggle.on:disabled">
+    <Setter Property="Background" Value="#EFEAE0" />
+    <Setter Property="BorderBrush" Value="#D5CBBA" />
+    <Setter Property="Foreground" Value="#5C6B73" />
+    <Setter Property="Opacity" Value="1" />
+  </Style>
+
+  <Style Selector="Button.subcategory-toggle.on:disabled /template/ ContentPresenter">
+    <Setter Property="Background" Value="#EFEAE0" />
+    <Setter Property="BorderBrush" Value="#D5CBBA" />
+    <Setter Property="Foreground" Value="#5C6B73" />
+  </Style>
+
+  <Style Selector="Button.subcategory-toggle.on:disabled /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="#EFEAE0" />
+    <Setter Property="BorderBrush" Value="#D5CBBA" />
+    <Setter Property="Foreground" Value="#5C6B73" />
+  </Style>
+
   <Style Selector="Border.toggle-track">
     <Setter Property="Width" Value="28" />
     <Setter Property="Height" Value="16" />
@@ -690,6 +728,29 @@
 
   <Style Selector="Button.ghost.icon-manage.on:pressed PathIcon">
     <Setter Property="Foreground" Value="#FFFFFF" />
+  </Style>
+
+  <Style Selector="Button.ghost.icon-manage:disabled">
+    <Setter Property="Background" Value="#F3F0E8" />
+    <Setter Property="BorderBrush" Value="#E4DDD0" />
+    <Setter Property="Foreground" Value="#5C6B73" />
+    <Setter Property="Opacity" Value="1" />
+  </Style>
+
+  <Style Selector="Button.ghost.icon-manage:disabled /template/ ContentPresenter">
+    <Setter Property="Background" Value="#F3F0E8" />
+    <Setter Property="BorderBrush" Value="#E4DDD0" />
+    <Setter Property="Foreground" Value="#5C6B73" />
+  </Style>
+
+  <Style Selector="Button.ghost.icon-manage:disabled /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="#F3F0E8" />
+    <Setter Property="BorderBrush" Value="#E4DDD0" />
+    <Setter Property="Foreground" Value="#5C6B73" />
+  </Style>
+
+  <Style Selector="Button.ghost.icon-manage:disabled PathIcon">
+    <Setter Property="Foreground" Value="#5C6B73" />
   </Style>
 
   <Style Selector="StackPanel.row-actions">

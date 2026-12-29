@@ -155,11 +155,11 @@
                           Content="Download &amp; Install"
                           Command="{Binding DownloadAndInstallCommand}"
                           HorizontalAlignment="Stretch" />
-                  <Button Classes="sidebar-update-secondary"
+                  <Button Classes="sidebar-update-ghost"
                           Content="Release Notes"
                           Command="{Binding OpenReleaseNotesCommand}"
                           HorizontalAlignment="Stretch" />
-                  <Button Classes="sidebar-update-secondary"
+                  <Button Classes="sidebar-update-ghost"
                           Content="View Release Page"
                           Command="{Binding OpenReleaseCommand}"
                           HorizontalAlignment="Stretch" />

@@ -51,6 +51,11 @@ internal static class Program
             return UnsavedChangesVerifier.Run();
         }
 
+        if (HasFlag(args, "--verify-autofocus"))
+        {
+            return AutofocusVerifier.Run();
+        }
+
         AppInstanceMutex.Acquire();
         BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
         return 0;

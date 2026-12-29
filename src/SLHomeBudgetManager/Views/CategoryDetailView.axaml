@@ -52,7 +52,8 @@
 
     <Border DockPanel.Dock="Top" Background="#FFFCF8" BorderBrush="#E4DDD0" BorderThickness="0,0,0,1" Padding="28,12">
       <Grid ColumnDefinitions="*,Auto">
-        <TextBox Classes="search"
+        <TextBox x:Name="FilterBox"
+                 Classes="search"
                  Watermark="{Binding SearchPlaceholder}"
                  Text="{Binding SearchText}"
                  VerticalAlignment="Center" />
@@ -118,7 +119,7 @@
         <Grid ColumnDefinitions="2*,*,Auto,Auto" ColumnSpacing="12">
           <StackPanel Spacing="4">
             <TextBlock Text="Item name" Classes="muted" />
-            <TextBox Classes="search" Text="{Binding Editor.Name}" Watermark="Item name" MinWidth="0" />
+            <TextBox x:Name="EditorNameBox" Classes="search" Text="{Binding Editor.Name}" Watermark="Item name" MinWidth="0" />
           </StackPanel>
           <StackPanel Grid.Column="1" Spacing="4">
             <TextBlock Text="Amount" Classes="muted" />
@@ -212,7 +213,8 @@
           <StackPanel Spacing="8">
             <TextBlock Text="New subcategory" FontWeight="SemiBold" />
             <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
-              <TextBox Classes="search"
+              <TextBox x:Name="NewSubcategoryNameBox"
+                       Classes="search"
                        Text="{Binding Manager.NewName}"
                        Watermark="New subcategory name"
                        MinWidth="0" />

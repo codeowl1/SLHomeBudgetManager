@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
@@ -11,10 +12,13 @@ namespace SLHomeBudgetManager.Views;
 public partial class CategoryDetailView : UserControl
 {
     private DispatcherTimer? _pulseTimer;
+    private CategoryDetailViewModel? _viewModel;
     private string? _focusedSubcategoryId;
     private int _pulseTicks;
     private int _focusAttempts;
     private bool _focusCompleted;
+    private int _inputFocusAttempts;
+    private bool _inputFocusCompleted;
 
     public CategoryDetailView()
     {
@@ -86,21 +90,129 @@ public partial class CategoryDetailView : UserControl
         return true;
     }
 
+    public void ApplyAutofocus()
+    {
+        ScheduleInputFocus();
+    }
+
     private void OnAttachedToVisualTree(object? sender, VisualTreeAttachmentEventArgs e)
     {
+        BindViewModel(DataContext as CategoryDetailViewModel);
         ScheduleFocus();
+        ScheduleInputFocus();
     }
 
     private void OnDetachedFromVisualTree(object? sender, VisualTreeAttachmentEventArgs e)
     {
         StopPulse(clearHighlight: true);
+        BindViewModel(null);
     }
 
     private void OnDataContextChanged(object? sender, EventArgs e)
     {
+        BindViewModel(DataContext as CategoryDetailViewModel);
         _focusCompleted = false;
         _focusAttempts = 0;
         ScheduleFocus();
+        ScheduleInputFocus();
+    }
+
+    private void BindViewModel(CategoryDetailViewModel? viewModel)
+    {
+        if (ReferenceEquals(_viewModel, viewModel))
+        {
+            return;
+        }
+
+        if (_viewModel is not null)
+        {
+            _viewModel.Editor.PropertyChanged -= OnEditorPropertyChanged;
+            _viewModel.Manager.PropertyChanged -= OnManagerPropertyChanged;
+        }
+
+        _viewModel = viewModel;
+        if (_viewModel is not null)
+        {
+            _viewModel.Editor.PropertyChanged += OnEditorPropertyChanged;
+            _viewModel.Manager.PropertyChanged += OnManagerPropertyChanged;
+        }
+    }
+
+    private void OnEditorPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(ItemEditorViewModel.IsOpen)
+            or nameof(ItemEditorViewModel.IsEditing)
+            or nameof(ItemEditorViewModel.OpenGeneration)
+            or nameof(ItemEditorViewModel.ItemId))
+        {
+            ScheduleInputFocus();
+        }
+    }
+
+    private void OnManagerPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(SubcategoryManagerViewModel.IsAddFormOpen)
+            or nameof(SubcategoryManagerViewModel.AddFormGeneration))
+        {
+            ScheduleInputFocus();
+            return;
+        }
+
+        if (e.PropertyName is nameof(SubcategoryManagerViewModel.IsOpen)
+            && _viewModel is not null
+            && !_viewModel.Manager.IsOpen)
+        {
+            ScheduleInputFocus();
+        }
+    }
+
+    private void ScheduleInputFocus()
+    {
+        _inputFocusCompleted = false;
+        _inputFocusAttempts = 0;
+        Dispatcher.UIThread.Post(TryFocusInput, DispatcherPriority.Loaded);
+        Dispatcher.UIThread.Post(TryFocusInput, DispatcherPriority.Background);
+    }
+
+    private void TryFocusInput()
+    {
+        if (_inputFocusCompleted || DataContext is not CategoryDetailViewModel viewModel)
+        {
+            return;
+        }
+
+        TextBox? target;
+        var selectAll = false;
+        if (viewModel.Editor.IsOpen)
+        {
+            target = EditorNameBox;
+            selectAll = viewModel.Editor.IsEditing;
+        }
+        else if (viewModel.Manager.IsAddFormOpen)
+        {
+            target = NewSubcategoryNameBox;
+        }
+        else if (viewModel.Manager.IsOpen || viewModel.IsSelectMode)
+        {
+            _inputFocusCompleted = true;
+            return;
+        }
+        else
+        {
+            target = FilterBox;
+        }
+
+        if (InputFocus.TryFocus(target, selectAll))
+        {
+            _inputFocusCompleted = true;
+            return;
+        }
+
+        _inputFocusAttempts++;
+        if (_inputFocusAttempts < 8)
+        {
+            Dispatcher.UIThread.Post(TryFocusInput, DispatcherPriority.Background);
+        }
     }
 
     private void ScheduleFocus()

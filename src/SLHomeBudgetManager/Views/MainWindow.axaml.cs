@@ -19,6 +19,8 @@ public partial class MainWindow : Window
     private DispatcherTimer? _bulkAssignHintTimer;
     private DispatcherTimer? _bulkAssignHintHideTimer;
     private bool _bulkAssignHintHeld;
+    private int _newYearFocusAttempts;
+    private bool _newYearFocusCompleted;
 
     public MainWindow()
     {
@@ -57,6 +59,64 @@ public partial class MainWindow : Window
             or nameof(MainWindowViewModel.CategoryPage))
         {
             SyncBulkAssignHintOverlay();
+        }
+
+        if (e.PropertyName is nameof(MainWindowViewModel.IsNewYearVisible)
+            && _viewModel?.IsNewYearVisible == true)
+        {
+            ScheduleNewYearFocus();
+        }
+
+        if (e.PropertyName is nameof(MainWindowViewModel.IsUnsavedChangesVisible)
+            && _viewModel?.IsUnsavedChangesVisible == false)
+        {
+            RestoreOpenFormFocus();
+        }
+    }
+
+    private void ScheduleNewYearFocus()
+    {
+        _newYearFocusCompleted = false;
+        _newYearFocusAttempts = 0;
+        Dispatcher.UIThread.Post(TryFocusNewYear, DispatcherPriority.Loaded);
+        Dispatcher.UIThread.Post(TryFocusNewYear, DispatcherPriority.Background);
+    }
+
+    private void TryFocusNewYear()
+    {
+        if (_newYearFocusCompleted || _viewModel?.IsNewYearVisible != true)
+        {
+            return;
+        }
+
+        if (InputFocus.TryFocus(NewYearBox, selectAll: true))
+        {
+            _newYearFocusCompleted = true;
+            return;
+        }
+
+        _newYearFocusAttempts++;
+        if (_newYearFocusAttempts < 8)
+        {
+            Dispatcher.UIThread.Post(TryFocusNewYear, DispatcherPriority.Background);
+        }
+    }
+
+    private void RestoreOpenFormFocus()
+    {
+        if (_viewModel?.IsNewYearVisible == true)
+        {
+            ScheduleNewYearFocus();
+            return;
+        }
+
+        foreach (var visual in this.GetVisualDescendants())
+        {
+            if (visual is CategoryDetailView detailView)
+            {
+                detailView.ApplyAutofocus();
+                return;
+            }
         }
     }
 

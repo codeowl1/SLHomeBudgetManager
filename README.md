@@ -168,6 +168,12 @@ Unsaved add/edit item panels, and a dirty Manage subcategories **New subcategory
 dotnet run --project src/SLHomeBudgetManager/SLHomeBudgetManager.csproj -- --verify-unsaved-changes
 ```
 
+Opening a category tab, a Dashboard drill-down into a category, or any other page that has a filter input focuses that filter so typing starts immediately. Add item, Edit item, New subcategory, and New year focus their first field instead. Edit item and New year select the existing text so it can be replaced quickly.
+
+```bash
+dotnet run --project src/SLHomeBudgetManager/SLHomeBudgetManager.csproj -- --verify-autofocus
+```
+
 Verify multi-year migration, cloning, trend math, and persistence:
 
 ```bash

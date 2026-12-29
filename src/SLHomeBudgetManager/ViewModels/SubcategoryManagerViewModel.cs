@@ -19,6 +19,7 @@ public sealed class SubcategoryManagerViewModel : ViewModelBase
     private ColourSwatchViewModel? _selectedNewSwatch;
     private string? _pendingDeleteId;
     private string _pendingDeleteName = string.Empty;
+    private int _addFormGeneration;
 
     public SubcategoryManagerViewModel(
         BudgetCategory category,
@@ -83,6 +84,8 @@ public sealed class SubcategoryManagerViewModel : ViewModelBase
     }
 
     public bool CanShowAddForm => !IsAddFormOpen;
+
+    public int AddFormGeneration => _addFormGeneration;
 
     public bool IsAddFormDirty
         => IsAddFormOpen
@@ -149,6 +152,8 @@ public sealed class SubcategoryManagerViewModel : ViewModelBase
         ResetAddForm();
         IsAddFormOpen = true;
         _openedNewFillHex = _newFillHex;
+        _addFormGeneration++;
+        OnPropertyChanged(nameof(AddFormGeneration));
     }
 
     public void RequestClose()

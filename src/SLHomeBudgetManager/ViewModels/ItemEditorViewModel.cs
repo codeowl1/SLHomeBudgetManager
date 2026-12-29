@@ -31,6 +31,7 @@ public sealed class ItemEditorViewModel : ViewModelBase
     private string _openedAmountText = string.Empty;
     private BudgetPeriod _openedPeriod = BudgetPeriod.Yearly;
     private string? _openedSubcategoryId;
+    private int _openGeneration;
 
     public ItemEditorViewModel(Action save, Action cancel)
     {
@@ -63,6 +64,8 @@ public sealed class ItemEditorViewModel : ViewModelBase
     }
 
     public string? ItemId => _itemId;
+
+    public int OpenGeneration => _openGeneration;
 
     public string Title
     {
@@ -226,6 +229,7 @@ public sealed class ItemEditorViewModel : ViewModelBase
         IsOpen = true;
         RefreshPreview();
         CaptureOpenedState();
+        RaiseOpened();
     }
 
     public void OpenEdit(BudgetCategory category, BudgetItem item, string? subcategoryId)
@@ -241,12 +245,20 @@ public sealed class ItemEditorViewModel : ViewModelBase
         IsOpen = true;
         RefreshPreview();
         CaptureOpenedState();
+        RaiseOpened();
     }
 
     public void Close()
     {
         IsOpen = false;
         ValidationMessage = string.Empty;
+    }
+
+    private void RaiseOpened()
+    {
+        _openGeneration++;
+        OnPropertyChanged(nameof(ItemId));
+        OnPropertyChanged(nameof(OpenGeneration));
     }
 
     private void CaptureOpenedState()

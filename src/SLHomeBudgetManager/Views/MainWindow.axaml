@@ -238,7 +238,8 @@
           </StackPanel>
           <StackPanel Spacing="6">
             <TextBlock Text="Year" Classes="muted" />
-            <TextBox Classes="search"
+            <TextBox x:Name="NewYearBox"
+                     Classes="search"
                      Text="{Binding NewYearText}"
                      MinWidth="160"
                      HorizontalAlignment="Left" />

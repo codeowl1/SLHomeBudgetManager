@@ -49,6 +49,13 @@ internal static class ScreenshotRunner
                 }
             }
         });
+        Capture(outputDir, "living-expenses", "add-item-focused.png", 1440, 1280, window =>
+        {
+            if (window.DataContext is MainWindowViewModel vm)
+            {
+                vm.CategoryPage?.BeginAdd();
+            }
+        });
         Capture(outputDir, "income", "edit-item.png", 1440, 980, window =>
         {
             if (window.DataContext is MainWindowViewModel vm && vm.CategoryPage is not null)

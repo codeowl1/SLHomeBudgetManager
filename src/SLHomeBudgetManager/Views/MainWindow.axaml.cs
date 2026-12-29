@@ -1,9 +1,13 @@
 using System.ComponentModel;
 using System.Text;
+using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using SLHomeBudgetManager.Data;
 using SLHomeBudgetManager.ViewModels;
 
@@ -14,10 +18,12 @@ public partial class MainWindow : Window
     private MainWindowViewModel? _viewModel;
     private DispatcherTimer? _bulkAssignHintTimer;
     private DispatcherTimer? _bulkAssignHintHideTimer;
+    private bool _bulkAssignHintHeld;
 
     public MainWindow()
     {
         InitializeComponent();
+        AddHandler(PointerPressedEvent, OnWindowPointerPressed, RoutingStrategies.Tunnel);
         KeyDown += OnWindowKeyDown;
         DataContextChanged += OnDataContextChanged;
         Closing += OnWindowClosing;
@@ -79,18 +85,20 @@ public partial class MainWindow : Window
             }
         }, DispatcherPriority.Background);
 
-        StopBulkAssignHintTimer();
-        _bulkAssignHintTimer = new DispatcherTimer
+        if (BulkAssignHintCard.IsPointerOver)
         {
-            Interval = TimeSpan.FromMilliseconds(2500)
-        };
-        _bulkAssignHintTimer.Tick += OnBulkAssignHintTimerTick;
-        _bulkAssignHintTimer.Start();
+            HoldBulkAssignHint();
+            return;
+        }
+
+        _bulkAssignHintHeld = false;
+        StartBulkAssignHintTimer();
     }
 
     private void HideBulkAssignHintOverlay()
     {
         StopBulkAssignHintTimer();
+        _bulkAssignHintHeld = false;
         if (!BulkAssignHintOverlay.IsVisible)
         {
             BulkAssignHintOverlay.IsHitTestVisible = false;
@@ -98,6 +106,7 @@ public partial class MainWindow : Window
             return;
         }
 
+        BulkAssignHintOverlay.IsHitTestVisible = false;
         BulkAssignHintOverlay.Opacity = 0;
         StopBulkAssignHintHideTimer();
         _bulkAssignHintHideTimer = new DispatcherTimer
@@ -111,6 +120,12 @@ public partial class MainWindow : Window
     private void OnBulkAssignHintTimerTick(object? sender, EventArgs e)
     {
         StopBulkAssignHintTimer();
+        if (_bulkAssignHintHeld || BulkAssignHintCard.IsPointerOver)
+        {
+            HoldBulkAssignHint();
+            return;
+        }
+
         _viewModel?.CategoryPage?.DismissBulkAssignHint();
     }
 
@@ -150,10 +165,101 @@ public partial class MainWindow : Window
         _bulkAssignHintHideTimer = null;
     }
 
+    private void OnBulkAssignHintPointerEntered(object? sender, PointerEventArgs e)
+    {
+        HoldBulkAssignHint();
+    }
+
+    private void OnBulkAssignHintPointerExited(object? sender, PointerEventArgs e)
+    {
+        if (_viewModel?.IsBulkAssignHintVisible != true)
+        {
+            _bulkAssignHintHeld = false;
+            return;
+        }
+
+        _bulkAssignHintHeld = false;
+        StartBulkAssignHintTimer();
+    }
+
     private void OnBulkAssignHintPressed(object? sender, PointerPressedEventArgs e)
     {
+        if (IsFromDontShowBulkAssignHintAgain(e.Source))
+        {
+            return;
+        }
+
         _viewModel?.CategoryPage?.DismissBulkAssignHint();
         e.Handled = true;
+    }
+
+    private bool IsFromDontShowBulkAssignHintAgain(object? source)
+    {
+        for (var visual = source as Visual; visual is not null; visual = visual.GetVisualParent())
+        {
+            if (ReferenceEquals(visual, DontShowBulkAssignHintAgainButton))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private void HoldBulkAssignHint()
+    {
+        _bulkAssignHintHeld = true;
+        StopBulkAssignHintTimer();
+        if (_viewModel?.IsBulkAssignHintVisible == true)
+        {
+            BulkAssignHintOverlay.Opacity = 1;
+        }
+    }
+
+    private void StartBulkAssignHintTimer()
+    {
+        StopBulkAssignHintTimer();
+        _bulkAssignHintTimer = new DispatcherTimer
+        {
+            Interval = TimeSpan.FromMilliseconds(2500)
+        };
+        _bulkAssignHintTimer.Tick += OnBulkAssignHintTimerTick;
+        _bulkAssignHintTimer.Start();
+    }
+
+    private void OnWindowPointerPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (_viewModel?.CategoryPage?.IsAssignMenuOpen != true)
+        {
+            return;
+        }
+
+        if (IsInsideAssignMenuOrTrigger(e.Source))
+        {
+            return;
+        }
+
+        _viewModel.CategoryPage.CloseAssignMenu();
+        e.Handled = true;
+    }
+
+    private static bool IsInsideAssignMenuOrTrigger(object? source)
+    {
+        for (var visual = source as Visual; visual is not null; visual = visual.GetVisualParent())
+        {
+            if (visual is Border border && border.Classes.Contains("assign-menu"))
+            {
+                return true;
+            }
+
+            if (visual is Button button
+                && string.Equals(AutomationProperties.GetName(button), "Assign to", StringComparison.Ordinal))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private void OnWindowKeyDown(object? sender, KeyEventArgs e)

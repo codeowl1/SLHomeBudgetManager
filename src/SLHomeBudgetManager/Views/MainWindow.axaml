@@ -498,7 +498,8 @@
           <DoubleTransition Property="Opacity" Duration="0:0:0.22" />
         </Transitions>
       </Border.Transitions>
-      <Border Width="460"
+      <Border x:Name="BulkAssignHintCard"
+              Width="460"
               MaxWidth="460"
               Margin="32"
               Background="#FFFCF8"
@@ -508,7 +509,9 @@
               Padding="24"
               HorizontalAlignment="Center"
               VerticalAlignment="Center"
-              BoxShadow="0 10 24 -6 #331A2630">
+              BoxShadow="0 10 24 -6 #331A2630"
+              PointerEntered="OnBulkAssignHintPointerEntered"
+              PointerExited="OnBulkAssignHintPointerExited">
         <StackPanel Spacing="8">
           <TextBlock Text="BULK ASSIGN" Classes="eyebrow" />
           <TextBlock Text="Bulk assign"
@@ -520,6 +523,16 @@
                      TextWrapping="Wrap"
                      FontSize="13"
                      LineHeight="20" />
+          <Button x:Name="DontShowBulkAssignHintAgainButton"
+                  Classes="text-link"
+                  HorizontalAlignment="Left"
+                  Margin="0,4,0,0"
+                  Command="{Binding DontShowBulkAssignHintAgainCommand}"
+                  AutomationProperties.Name="Don't show this again">
+            <TextBlock Text="Don't show this again"
+                       Foreground="#5C6B73"
+                       TextDecorations="Underline" />
+          </Button>
         </StackPanel>
       </Border>
     </Border>

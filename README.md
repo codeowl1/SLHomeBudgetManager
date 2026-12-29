@@ -134,7 +134,7 @@ On first launch the app seeds sample figures into:
 %LocalAppData%/SLHomeBudgetManager/budget.json
 ```
 
-On Linux that is `$XDG_DATA_HOME` or `~/.local/share/SLHomeBudgetManager/budget.json` via `Environment.SpecialFolder.LocalApplicationData`. Later launches load that file. Add, edit, and delete actions rewrite it with source-generated `System.Text.Json`.
+On Linux that is `$XDG_DATA_HOME` or `~/.local/share/SLHomeBudgetManager/budget.json` via `Environment.SpecialFolder.LocalApplicationData`. Later launches load that file. Add, edit, and delete actions rewrite it with source-generated `System.Text.Json`. App-level UI preferences such as hiding the bulk-assign hint live in `settings.json` in the same folder, so they survive updates and stay independent of budget backups.
 
 `budget.json` stores multiple yearly snapshots keyed by year, plus `activeYear`. Older single-year files migrate automatically into the current calendar year without dropping items, subcategories, or per-category subcategory toggles. The sidebar year switcher opens any saved year. The **New year** plus icon clones the current snapshot or starts blank, and the **Delete year** trash icon removes an extra year while at least one year remains. Item, subcategory, and year deletes ask for confirmation in a centred modal.
 
@@ -146,9 +146,9 @@ Verify add/edit/delete recalculation and JSON round-trip without launching the U
 dotnet run --project src/SLHomeBudgetManager/SLHomeBudgetManager.csproj -- --verify-crud
 ```
 
-On a category tab with subcategories on, **Bulk assign** enters a selection mode. A short hint overlay fades in, stays about 2.5 seconds, then fades out; click anywhere or Escape dismisses it early. Tick rows or use a group select-all, filter without losing ticks, then **Assign to** a subcategory or **Uncategorised**. **Cancel** or Escape leaves the budget unchanged.
+On a category tab with subcategories on, **Bulk assign** enters a selection mode. A short hint overlay fades in, stays about 2.5 seconds, then fades out; click anywhere or Escape dismisses it early. Hovering the hint holds it open so **Don't show this again** can be clicked; leaving the hint resumes the fade. That link hides the hint immediately and stores the choice in `settings.json` next to `budget.json`, so later bulk-assign entries skip the hint, including after restart or update. Backups keep budget data only: loading a backup does not overwrite this UI preference. Tick rows or use a group select-all, filter without losing ticks, then **Assign to** a subcategory or **Uncategorised**. Clicking outside the open **Assign to** list closes it without taking another action; Escape still closes it. **Cancel** or Escape leaves the budget unchanged.
 
-Verify bulk assign, filter-stable selection, persistence, and year isolation:
+Verify bulk assign, filter-stable selection, persistence, year isolation, the hint preference, and assign-menu light-dismiss:
 
 ```bash
 dotnet run --project src/SLHomeBudgetManager/SLHomeBudgetManager.csproj -- --verify-bulk-assign

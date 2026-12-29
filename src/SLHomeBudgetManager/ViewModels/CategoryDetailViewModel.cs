@@ -11,6 +11,8 @@ public sealed class CategoryDetailViewModel : ViewModelBase
     private readonly Action _goBack;
     private readonly Action _onBudgetChanged;
     private readonly Func<Action, bool>? _tryLeaveUnsaved;
+    private readonly Func<bool> _shouldShowBulkAssignHint;
+    private readonly Action _hideBulkAssignHintForever;
     private string _searchText = string.Empty;
     private string _statusMessage = "Add, edit, or delete items. Changes save automatically.";
     private string _subtotalWeeklyText = string.Empty;
@@ -35,12 +37,16 @@ public sealed class CategoryDetailViewModel : ViewModelBase
         Action goBack,
         Action onBudgetChanged,
         string? focusSubcategoryId = null,
-        Func<Action, bool>? tryLeaveUnsaved = null)
+        Func<Action, bool>? tryLeaveUnsaved = null,
+        Func<bool>? shouldShowBulkAssignHint = null,
+        Action? hideBulkAssignHintForever = null)
     {
         _category = category;
         _goBack = goBack;
         _onBudgetChanged = onBudgetChanged;
         _tryLeaveUnsaved = tryLeaveUnsaved;
+        _shouldShowBulkAssignHint = shouldShowBulkAssignHint ?? (() => true);
+        _hideBulkAssignHintForever = hideBulkAssignHintForever ?? (() => { });
         FocusSubcategoryId = focusSubcategoryId;
         if (!string.IsNullOrWhiteSpace(focusSubcategoryId))
         {
@@ -69,6 +75,7 @@ public sealed class CategoryDetailViewModel : ViewModelBase
         AssignSelectedCommand = new RelayCommand(AssignSelected);
         CancelSelectCommand = new RelayCommand(ExitSelectMode);
         DoneSelectCommand = new RelayCommand(ExitSelectMode);
+        DontShowBulkAssignHintAgainCommand = new RelayCommand(HideBulkAssignHintForever);
         Editor = new ItemEditorViewModel(SaveEditor, CancelEditor);
         Editor.PropertyChanged += OnEditorPropertyChanged;
         Manager = new SubcategoryManagerViewModel(category, OnSubcategoriesChanged, OnManagerClosed, TryLeaveUnsaved);
@@ -210,6 +217,8 @@ public sealed class CategoryDetailViewModel : ViewModelBase
     public ICommand CancelSelectCommand { get; }
 
     public ICommand DoneSelectCommand { get; }
+
+    public ICommand DontShowBulkAssignHintAgainCommand { get; }
 
     public string SubtotalWeeklyText
     {
@@ -378,7 +387,7 @@ public sealed class CategoryDetailViewModel : ViewModelBase
         RebuildVisibleRows();
         RefreshSelectionState();
         StatusMessage = "Tick items, then assign them in bulk.";
-        IsBulkAssignHintVisible = true;
+        IsBulkAssignHintVisible = _shouldShowBulkAssignHint();
         RaiseToolbarState();
     }
 
@@ -407,6 +416,12 @@ public sealed class CategoryDetailViewModel : ViewModelBase
     public void DismissBulkAssignHint()
     {
         IsBulkAssignHintVisible = false;
+    }
+
+    public void HideBulkAssignHintForever()
+    {
+        _hideBulkAssignHintForever();
+        DismissBulkAssignHint();
     }
 
     public bool HandleEscape()

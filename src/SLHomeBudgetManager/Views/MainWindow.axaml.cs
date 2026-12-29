@@ -36,13 +36,33 @@ public partial class MainWindow : Window
 
     private void OnWindowKeyDown(object? sender, KeyEventArgs e)
     {
+        if (DataContext is not MainWindowViewModel vm)
+        {
+            return;
+        }
+
+        if (e.Key == Key.Enter && IsDeleteConfirmOpen(vm))
+        {
+            e.Handled = true;
+            return;
+        }
+
         if (e.Key != Key.Escape)
         {
             return;
         }
 
-        if (DataContext is not MainWindowViewModel vm)
+        if (vm.IsItemDeleteConfirmVisible)
         {
+            vm.CancelItemDeleteCommand.Execute(null);
+            e.Handled = true;
+            return;
+        }
+
+        if (vm.IsSubcategoryDeleteConfirmVisible)
+        {
+            vm.CancelSubcategoryDeleteCommand.Execute(null);
+            e.Handled = true;
             return;
         }
 
@@ -80,6 +100,11 @@ public partial class MainWindow : Window
             e.Handled = true;
         }
     }
+
+    private static bool IsDeleteConfirmOpen(MainWindowViewModel vm)
+        => vm.IsItemDeleteConfirmVisible
+            || vm.IsSubcategoryDeleteConfirmVisible
+            || vm.IsDeleteYearVisible;
 
     private void OnNewYearBackdropPressed(object? sender, PointerPressedEventArgs e)
     {
@@ -250,6 +275,34 @@ public partial class MainWindow : Window
     }
 
     private void OnRestoreConfirmModalPressed(object? sender, PointerPressedEventArgs e)
+    {
+        e.Handled = true;
+    }
+
+    private void OnItemDeleteBackdropPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (DataContext is MainWindowViewModel vm)
+        {
+            vm.CancelItemDeleteCommand.Execute(null);
+            e.Handled = true;
+        }
+    }
+
+    private void OnItemDeleteModalPressed(object? sender, PointerPressedEventArgs e)
+    {
+        e.Handled = true;
+    }
+
+    private void OnSubcategoryDeleteBackdropPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (DataContext is MainWindowViewModel vm)
+        {
+            vm.CancelSubcategoryDeleteCommand.Execute(null);
+            e.Handled = true;
+        }
+    }
+
+    private void OnSubcategoryDeleteModalPressed(object? sender, PointerPressedEventArgs e)
     {
         e.Handled = true;
     }

@@ -15,6 +15,8 @@ public sealed class SubcategoryManagerViewModel : ViewModelBase
     private string _newFillHex = SubcategoryPalette.Default.FillHex;
     private string _validationMessage = string.Empty;
     private ColourSwatchViewModel? _selectedNewSwatch;
+    private string? _pendingDeleteId;
+    private string _pendingDeleteName = string.Empty;
 
     public SubcategoryManagerViewModel(BudgetCategory category, Action onChanged, Action onClosed)
     {
@@ -22,10 +24,12 @@ public sealed class SubcategoryManagerViewModel : ViewModelBase
         _onChanged = onChanged;
         _onClosed = onClosed;
         CloseCommand = new RelayCommand(Close);
-        ShowAddFormCommand = new RelayCommand(ShowAddForm);
+        ShowAddFormCommand = new RelayCommand(_ => ShowAddForm(), _ => CanShowAddForm);
         CancelAddCommand = new RelayCommand(CancelAdd);
         AddCommand = new RelayCommand(Add);
         DeleteCommand = new RelayCommand(Delete);
+        ConfirmDeleteCommand = new RelayCommand(ConfirmDelete);
+        CancelDeleteCommand = new RelayCommand(CancelDelete);
         SelectNewColourCommand = new RelayCommand(SelectNewColour);
         Rows = [];
         NewSwatches = [];
@@ -46,6 +50,10 @@ public sealed class SubcategoryManagerViewModel : ViewModelBase
 
     public ICommand DeleteCommand { get; }
 
+    public ICommand ConfirmDeleteCommand { get; }
+
+    public ICommand CancelDeleteCommand { get; }
+
     public ICommand SelectNewColourCommand { get; }
 
     public bool IsOpen
@@ -57,8 +65,24 @@ public sealed class SubcategoryManagerViewModel : ViewModelBase
     public bool IsAddFormOpen
     {
         get => _isAddFormOpen;
-        private set => SetProperty(ref _isAddFormOpen, value);
+        private set
+        {
+            if (SetProperty(ref _isAddFormOpen, value))
+            {
+                OnPropertyChanged(nameof(CanShowAddForm));
+                RaiseShowAddFormCommand();
+            }
+        }
     }
+
+    public bool CanShowAddForm => !IsAddFormOpen;
+
+    public bool IsDeleteConfirmVisible => !string.IsNullOrWhiteSpace(_pendingDeleteId);
+
+    public string DeleteConfirmText
+        => string.IsNullOrWhiteSpace(_pendingDeleteName)
+            ? "Delete this subcategory?"
+            : "Delete \"" + _pendingDeleteName + "\"?";
 
     public string NewName
     {
@@ -114,6 +138,7 @@ public sealed class SubcategoryManagerViewModel : ViewModelBase
 
         IsOpen = false;
         ResetAddForm();
+        CancelDelete();
         ValidationMessage = string.Empty;
         _onClosed();
     }
@@ -240,11 +265,52 @@ public sealed class SubcategoryManagerViewModel : ViewModelBase
             return;
         }
 
+        _pendingDeleteId = subcategory.Id;
+        _pendingDeleteName = subcategory.Name;
+        OnPropertyChanged(nameof(IsDeleteConfirmVisible));
+        OnPropertyChanged(nameof(DeleteConfirmText));
+        ValidationMessage = string.Empty;
+    }
+
+    private void ConfirmDelete()
+    {
+        if (string.IsNullOrWhiteSpace(_pendingDeleteId))
+        {
+            return;
+        }
+
+        var id = _pendingDeleteId;
         if (_category.RemoveSubcategory(id))
         {
+            CancelDelete();
             ValidationMessage = string.Empty;
             RefreshRows();
             _onChanged();
+            return;
+        }
+
+        CancelDelete();
+        ValidationMessage = "Could not delete that subcategory.";
+    }
+
+    private void CancelDelete()
+    {
+        if (_pendingDeleteId is null && string.IsNullOrEmpty(_pendingDeleteName))
+        {
+            return;
+        }
+
+        _pendingDeleteId = null;
+        _pendingDeleteName = string.Empty;
+        OnPropertyChanged(nameof(IsDeleteConfirmVisible));
+        OnPropertyChanged(nameof(DeleteConfirmText));
+    }
+
+    private void RaiseShowAddFormCommand()
+    {
+        if (ShowAddFormCommand is RelayCommand relay)
+        {
+            relay.RaiseCanExecuteChanged();
         }
     }
 

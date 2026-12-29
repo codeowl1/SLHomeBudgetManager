@@ -47,7 +47,7 @@ public sealed class CategoryDetailViewModel : ViewModelBase
         SoftFillBrush = Brush.Parse(category.SoftFillHex);
         SearchPlaceholder = category.IsIncome ? "Filter income sources" : "Filter items";
         GoBackCommand = new RelayCommand(GoBack);
-        AddItemCommand = new RelayCommand(BeginAdd);
+        AddItemCommand = new RelayCommand(_ => BeginAdd(), _ => CanAddItem);
         EditItemCommand = new RelayCommand(BeginEdit);
         RequestDeleteCommand = new RelayCommand(RequestDelete);
         ConfirmDeleteCommand = new RelayCommand(ConfirmDelete);
@@ -56,6 +56,7 @@ public sealed class CategoryDetailViewModel : ViewModelBase
         ToggleSubcategoriesCommand = new RelayCommand(ToggleSubcategories);
         ApplySubcategoryMode();
         Editor = new ItemEditorViewModel(SaveEditor, CancelEditor);
+        Editor.PropertyChanged += OnEditorPropertyChanged;
         Manager = new SubcategoryManagerViewModel(category, OnSubcategoriesChanged, OnManagerClosed);
         Refresh();
     }
@@ -172,6 +173,8 @@ public sealed class CategoryDetailViewModel : ViewModelBase
         private set => SetProperty(ref _statusMessage, value);
     }
 
+    public bool CanAddItem => !(Editor.IsOpen && !Editor.IsEditing);
+
     public bool IsDeleteConfirmVisible => !string.IsNullOrWhiteSpace(_pendingDeleteItemId);
 
     public string DeleteConfirmText
@@ -223,6 +226,7 @@ public sealed class CategoryDetailViewModel : ViewModelBase
         Manager.Close();
         Editor.OpenAdd(_category);
         StatusMessage = "Enter the new item details, then save.";
+        RaiseAddItemState();
     }
 
     public void BeginManageSubcategories()
@@ -368,12 +372,31 @@ public sealed class CategoryDetailViewModel : ViewModelBase
         Editor.Close();
         _onBudgetChanged();
         Refresh();
+        RaiseAddItemState();
     }
 
     private void CancelEditor()
     {
         Editor.Close();
         StatusMessage = "Add, edit, or delete items. Changes save automatically.";
+        RaiseAddItemState();
+    }
+
+    private void OnEditorPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(ItemEditorViewModel.IsOpen) or nameof(ItemEditorViewModel.IsEditing))
+        {
+            RaiseAddItemState();
+        }
+    }
+
+    private void RaiseAddItemState()
+    {
+        OnPropertyChanged(nameof(CanAddItem));
+        if (AddItemCommand is RelayCommand relay)
+        {
+            relay.RaiseCanExecuteChanged();
+        }
     }
 
     private void OnSubcategoriesChanged()

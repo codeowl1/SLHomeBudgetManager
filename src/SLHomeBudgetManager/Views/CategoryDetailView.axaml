@@ -96,8 +96,8 @@
 
     <Border DockPanel.Dock="Top"
             Classes="editor"
-            ZIndex="20"
             ClipToBounds="False"
+            BoxShadow="0 8 18 0 #401C2830"
             IsVisible="{Binding Editor.IsOpen}">
       <StackPanel Spacing="12">
         <TextBlock Text="{Binding Editor.Title}" Classes="section-title" />
@@ -163,11 +163,11 @@
 
     <Border DockPanel.Dock="Top"
             Classes="editor"
-            ZIndex="20"
             ClipToBounds="False"
+            BoxShadow="0 8 18 0 #401C2830"
             IsVisible="{Binding Manager.IsOpen}"
             MaxHeight="640">
-      <DockPanel>
+      <DockPanel ClipToBounds="False">
         <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto,Auto" Margin="0,0,0,12">
           <StackPanel Spacing="2">
             <TextBlock Text="Manage subcategories" Classes="section-title" />
@@ -191,11 +191,10 @@
         </Grid>
 
         <Border DockPanel.Dock="Top"
-                IsVisible="{Binding Manager.IsAddFormOpen}"
-                Background="#F7F3EB"
-                CornerRadius="10"
-                Padding="12"
-                Margin="0,0,0,12">
+                Classes="add-form"
+                ClipToBounds="False"
+                BoxShadow="0 8 18 0 #401C2830"
+                IsVisible="{Binding Manager.IsAddFormOpen}">
           <StackPanel Spacing="8">
             <TextBlock Text="New subcategory" FontWeight="SemiBold" />
             <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
@@ -239,7 +238,7 @@
           </StackPanel>
         </Border>
 
-      <ScrollViewer VerticalScrollBarVisibility="Auto">
+      <ScrollViewer VerticalScrollBarVisibility="Auto" ZIndex="0">
       <StackPanel Spacing="12">
         <ItemsControl ItemsSource="{Binding Manager.Rows}">
           <ItemsControl.ItemTemplate>
@@ -313,20 +312,6 @@
       </StackPanel>
       </ScrollViewer>
       </DockPanel>
-    </Border>
-
-    <Border DockPanel.Dock="Top"
-            ZIndex="10"
-            IsVisible="{Binding IsDeleteConfirmVisible}"
-            Background="#FDECEC"
-            BorderBrush="#E4DDD0"
-            BorderThickness="0,0,0,1"
-            Padding="28,10">
-      <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
-        <TextBlock Text="{Binding DeleteConfirmText}" VerticalAlignment="Center" FontWeight="SemiBold" Foreground="#1C2830" />
-        <Button Grid.Column="1" Classes="ghost" Content="Cancel" Command="{Binding CancelDeleteCommand}" />
-        <Button Grid.Column="2" Classes="danger" Content="Delete" Command="{Binding ConfirmDeleteCommand}" />
-      </Grid>
     </Border>
 
     <Border DockPanel.Dock="Bottom" Background="#FFFCF8" BorderBrush="#E4DDD0" BorderThickness="0,1,0,0" Padding="28,10">

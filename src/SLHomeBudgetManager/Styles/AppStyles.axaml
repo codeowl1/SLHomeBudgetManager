@@ -213,6 +213,78 @@
     <Setter Property="Foreground" Value="#FFFFFF" />
   </Style>
 
+  <Style Selector="Button.settings-tab">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="Padding" Value="2,8,2,10" />
+    <Setter Property="Margin" Value="0,0,18,0" />
+    <Setter Property="Foreground" Value="#6B7780" />
+    <Setter Property="FontSize" Value="14" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="HorizontalAlignment" Value="Left" />
+    <Setter Property="HorizontalContentAlignment" Value="Left" />
+  </Style>
+
+  <Style Selector="Button.settings-tab /template/ ContentPresenter">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+  </Style>
+
+  <Style Selector="Button.settings-tab:pointerover">
+    <Setter Property="Foreground" Value="#1C2830" />
+  </Style>
+
+  <Style Selector="Button.settings-tab:pointerover /template/ ContentPresenter">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Foreground" Value="#1C2830" />
+  </Style>
+
+  <Style Selector="Button.settings-tab.selected">
+    <Setter Property="Foreground" Value="#1C2830" />
+  </Style>
+
+  <Style Selector="Button.settings-tab.selected /template/ ContentPresenter">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Foreground" Value="#1C2830" />
+  </Style>
+
+  <Style Selector="Button.modal-close">
+    <Setter Property="Width" Value="32" />
+    <Setter Property="Height" Value="32" />
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="CornerRadius" Value="8" />
+    <Setter Property="Foreground" Value="#5C6B73" />
+    <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="HorizontalAlignment" Value="Right" />
+    <Setter Property="VerticalAlignment" Value="Top" />
+  </Style>
+
+  <Style Selector="Button.modal-close /template/ ContentPresenter">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+  </Style>
+
+  <Style Selector="Button.modal-close:pointerover /template/ ContentPresenter">
+    <Setter Property="Background" Value="#F3F0E8" />
+  </Style>
+
+  <Style Selector="Button.modal-close:pressed /template/ ContentPresenter">
+    <Setter Property="Background" Value="#E4DDD0" />
+  </Style>
+
+  <Style Selector="Button.modal-close Path">
+    <Setter Property="Stroke" Value="#5C6B73" />
+    <Setter Property="StrokeThickness" Value="1.8" />
+    <Setter Property="StrokeLineCap" Value="Round" />
+  </Style>
+
+  <Style Selector="Button.modal-close:pointerover Path">
+    <Setter Property="Stroke" Value="#1C2830" />
+  </Style>
+
   <Style Selector="Button.period.selected:pointerover /template/ ContentPresenter">
     <Setter Property="Background" Value="#2A3A44" />
     <Setter Property="BorderBrush" Value="Transparent" />

@@ -56,6 +56,11 @@ internal static class Program
             return AutofocusVerifier.Run();
         }
 
+        if (HasFlag(args, "--verify-sync"))
+        {
+            return SyncVerifier.Run();
+        }
+
         AppInstanceMutex.Acquire();
         BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
         return 0;

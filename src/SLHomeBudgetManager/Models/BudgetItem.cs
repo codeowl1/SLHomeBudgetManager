@@ -28,9 +28,12 @@ public sealed class BudgetItem
         InputPeriod = inputPeriod;
         SubcategoryId = string.IsNullOrWhiteSpace(subcategoryId) ? null : subcategoryId;
         SubcategoryName = string.IsNullOrWhiteSpace(subcategoryName) ? null : subcategoryName;
+        UpdatedAt = BudgetTimestamps.Migrated;
     }
 
     public string Id { get; }
+
+    public DateTimeOffset UpdatedAt { get; private set; }
 
     public string Name { get; private set; }
 
@@ -50,18 +53,31 @@ public sealed class BudgetItem
 
     public decimal MonthlyAmount => MoneyMath.MonthlyFromYearly(YearlyAmount);
 
+    public void SetUpdatedAt(DateTimeOffset updatedAt) => UpdatedAt = BudgetTimestamps.Normalize(updatedAt);
+
+    public void Touch(DateTimeOffset? updatedAt = null) => UpdatedAt = BudgetTimestamps.Normalize(updatedAt ?? BudgetTimestamps.UtcNow);
+
     public void Update(string name, decimal inputAmount, BudgetPeriod inputPeriod)
     {
         Name = name;
         InputAmount = inputAmount;
         InputPeriod = inputPeriod;
         YearlyAmount = MoneyMath.YearlyFromPeriod(inputAmount, inputPeriod);
+        Touch();
     }
 
     public void AssignSubcategory(string? subcategoryId, string? subcategoryName)
     {
-        SubcategoryId = string.IsNullOrWhiteSpace(subcategoryId) ? null : subcategoryId;
-        SubcategoryName = string.IsNullOrWhiteSpace(subcategoryName) ? null : subcategoryName;
+        var nextId = string.IsNullOrWhiteSpace(subcategoryId) ? null : subcategoryId;
+        var nextName = string.IsNullOrWhiteSpace(subcategoryName) ? null : subcategoryName;
+        if (string.Equals(SubcategoryId, nextId, StringComparison.Ordinal)
+            && string.Equals(SubcategoryName, nextName, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        SubcategoryId = nextId;
+        SubcategoryName = nextName;
     }
 
     public void ClearSubcategory()
@@ -74,10 +90,15 @@ public sealed class BudgetItem
     {
         InputAmount = 0m;
         YearlyAmount = 0m;
+        Touch();
     }
 
     public BudgetItem Clone()
-        => new(Id, Name, YearlyAmount, InputAmount, InputPeriod, SubcategoryId, SubcategoryName);
+    {
+        var clone = new BudgetItem(Id, Name, YearlyAmount, InputAmount, InputPeriod, SubcategoryId, SubcategoryName);
+        clone.SetUpdatedAt(UpdatedAt);
+        return clone;
+    }
 
     public static BudgetItem FromInput(string name, decimal inputAmount, BudgetPeriod inputPeriod)
         => new(

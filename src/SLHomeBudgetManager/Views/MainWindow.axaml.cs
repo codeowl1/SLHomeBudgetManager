@@ -29,6 +29,7 @@ public partial class MainWindow : Window
         KeyDown += OnWindowKeyDown;
         DataContextChanged += OnDataContextChanged;
         Closing += OnWindowClosing;
+        Activated += OnWindowActivated;
     }
 
     private void OnDataContextChanged(object? sender, EventArgs e)
@@ -395,6 +396,27 @@ public partial class MainWindow : Window
             return;
         }
 
+        if (vm.IsShareVisible)
+        {
+            vm.CloseShareCommand.Execute(null);
+            e.Handled = true;
+            return;
+        }
+
+        if (vm.IsDriveChoiceVisible)
+        {
+            vm.CloseDriveChoiceCommand.Execute(null);
+            e.Handled = true;
+            return;
+        }
+
+        if (vm.IsSettingsVisible)
+        {
+            vm.CloseSettingsCommand.Execute(null);
+            e.Handled = true;
+            return;
+        }
+
         if (vm.IsReleaseNotesVisible)
         {
             vm.CloseReleaseNotesCommand.Execute(null);
@@ -651,6 +673,82 @@ public partial class MainWindow : Window
     }
 
     private void OnUnsavedChangesModalPressed(object? sender, PointerPressedEventArgs e)
+    {
+        e.Handled = true;
+    }
+
+    private DispatcherTimer? _syncTimer;
+
+    private void OnWindowActivated(object? sender, EventArgs e)
+    {
+        StartSyncTimer();
+        if (DataContext is MainWindowViewModel vm)
+        {
+            _ = vm.PollDriveAsync();
+        }
+    }
+
+    private void StartSyncTimer()
+    {
+        if (_syncTimer is not null)
+        {
+            return;
+        }
+
+        _syncTimer = new DispatcherTimer
+        {
+            Interval = TimeSpan.FromSeconds(45)
+        };
+        _syncTimer.Tick += OnSyncTimerTick;
+        _syncTimer.Start();
+    }
+
+    private void OnSyncTimerTick(object? sender, EventArgs e)
+    {
+        if (DataContext is MainWindowViewModel vm)
+        {
+            _ = vm.PollDriveAsync();
+        }
+    }
+
+    private void OnSettingsBackdropPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (DataContext is MainWindowViewModel vm)
+        {
+            vm.CloseSettingsCommand.Execute(null);
+            e.Handled = true;
+        }
+    }
+
+    private void OnSettingsModalPressed(object? sender, PointerPressedEventArgs e)
+    {
+        e.Handled = true;
+    }
+
+    private void OnDriveChoiceBackdropPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (DataContext is MainWindowViewModel vm)
+        {
+            vm.CloseDriveChoiceCommand.Execute(null);
+            e.Handled = true;
+        }
+    }
+
+    private void OnDriveChoiceModalPressed(object? sender, PointerPressedEventArgs e)
+    {
+        e.Handled = true;
+    }
+
+    private void OnShareBackdropPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (DataContext is MainWindowViewModel vm)
+        {
+            vm.CloseShareCommand.Execute(null);
+            e.Handled = true;
+        }
+    }
+
+    private void OnShareModalPressed(object? sender, PointerPressedEventArgs e)
     {
         e.Handled = true;
     }

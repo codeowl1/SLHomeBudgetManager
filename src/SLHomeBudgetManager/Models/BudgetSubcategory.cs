@@ -12,9 +12,12 @@ public sealed class BudgetSubcategory
         AccentHex = accentHex;
         _items = [.. items];
         YearlyAmount = SumYearly(_items);
+        UpdatedAt = BudgetTimestamps.Migrated;
     }
 
     public string Id { get; }
+
+    public DateTimeOffset UpdatedAt { get; private set; }
 
     public string Name { get; private set; }
 
@@ -34,11 +37,16 @@ public sealed class BudgetSubcategory
 
     public int ItemCount => _items.Count;
 
+    public void SetUpdatedAt(DateTimeOffset updatedAt) => UpdatedAt = BudgetTimestamps.Normalize(updatedAt);
+
+    public void Touch(DateTimeOffset? updatedAt = null) => UpdatedAt = BudgetTimestamps.Normalize(updatedAt ?? BudgetTimestamps.UtcNow);
+
     public void Update(string name, string fillHex, string accentHex)
     {
         Name = name;
         FillHex = fillHex;
         AccentHex = accentHex;
+        Touch();
     }
 
     public BudgetItem? FindItem(string itemId)
@@ -94,7 +102,9 @@ public sealed class BudgetSubcategory
             items.Add(_items[i].Clone());
         }
 
-        return new BudgetSubcategory(Id, Name, FillHex, AccentHex, items);
+        var clone = new BudgetSubcategory(Id, Name, FillHex, AccentHex, items);
+        clone.SetUpdatedAt(UpdatedAt);
+        return clone;
     }
 
     public void Recalculate() => YearlyAmount = SumYearly(_items);

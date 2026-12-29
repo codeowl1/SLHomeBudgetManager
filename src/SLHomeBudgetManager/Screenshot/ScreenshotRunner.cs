@@ -119,12 +119,52 @@ internal static class ScreenshotRunner
                 vm.OpenStartFreshCommand.Execute(null);
             }
         });
-        Capture(outputDir, "dashboard", "sidebar-backup.png", 1440, 980);
-        Capture(outputDir, "dashboard", "sidebar-backup-min.png", 1180, 760);
+        Capture(outputDir, "dashboard", "sidebar-settings.png", 1440, 980);
+        Capture(outputDir, "dashboard", "sidebar-settings-min.png", 1180, 760);
+        Capture(outputDir, "dashboard", "sidebar-settings-synced.png", 1440, 980, window =>
+        {
+            if (window.DataContext is MainWindowViewModel vm)
+            {
+                vm.ShowPreviewDriveConnected("scotty@example.com", "Synced");
+            }
+        });
+        Capture(outputDir, "dashboard", "settings-backup-tab.png", 1440, 980, window =>
+        {
+            if (window.DataContext is MainWindowViewModel vm)
+            {
+                vm.OpenSettingsCommand.Execute(null);
+            }
+        });
+        Capture(outputDir, "dashboard", "settings-cloud-sync-disconnected.png", 1440, 980, window =>
+        {
+            if (window.DataContext is MainWindowViewModel vm)
+            {
+                vm.ShowPreviewDriveDisconnected();
+                vm.OpenSettingsCommand.Execute(null);
+                vm.SelectCloudSyncTabCommand.Execute(null);
+            }
+        });
+        Capture(outputDir, "dashboard", "settings-cloud-sync-connected.png", 1440, 980, window =>
+        {
+            if (window.DataContext is MainWindowViewModel vm)
+            {
+                vm.ShowPreviewDriveConnected("scotty@example.com", "Synced");
+                vm.OpenSettingsCommand.Execute(null);
+                vm.SelectCloudSyncTabCommand.Execute(null);
+            }
+        });
+        Capture(outputDir, "dashboard", "drive-choose-dialog.png", 1440, 980, window =>
+        {
+            if (window.DataContext is MainWindowViewModel vm)
+            {
+                vm.ShowPreviewDriveChoice();
+            }
+        });
         Capture(outputDir, "dashboard", "restore-backup-modal.png", 1440, 980, window =>
         {
             if (window.DataContext is MainWindowViewModel vm)
             {
+                vm.OpenSettingsCommand.Execute(null);
                 vm.ShowPreviewRestoreConfirm("SLHomeBudget-Backup-2026-12-28.json", 1, 48);
             }
         });

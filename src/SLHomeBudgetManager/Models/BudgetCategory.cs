@@ -33,9 +33,12 @@ public sealed class BudgetCategory
         _subcategoriesEnabled = subcategoriesEnabled ?? DefaultSubcategoriesEnabled(id);
         StampSubcategoryAssignments();
         YearlyAmount = ComputeYearly();
+        UpdatedAt = BudgetTimestamps.Migrated;
     }
 
     public string Id { get; }
+
+    public DateTimeOffset UpdatedAt { get; private set; }
 
     public string Name { get; }
 
@@ -89,7 +92,20 @@ public sealed class BudgetCategory
         => string.IsNullOrWhiteSpace(subcategoryId)
             || string.Equals(subcategoryId, UncategorizedId, StringComparison.Ordinal);
 
-    public void SetSubcategoriesEnabled(bool enabled) => _subcategoriesEnabled = enabled;
+    public void SetUpdatedAt(DateTimeOffset updatedAt) => UpdatedAt = BudgetTimestamps.Normalize(updatedAt);
+
+    public void Touch(DateTimeOffset? updatedAt = null) => UpdatedAt = BudgetTimestamps.Normalize(updatedAt ?? BudgetTimestamps.UtcNow);
+
+    public void SetSubcategoriesEnabled(bool enabled)
+    {
+        if (_subcategoriesEnabled == enabled)
+        {
+            return;
+        }
+
+        _subcategoriesEnabled = enabled;
+        Touch();
+    }
 
     public BudgetSubcategory? FindSubcategory(string subcategoryId)
     {
@@ -312,7 +328,7 @@ public sealed class BudgetCategory
             subcategories.Add(_subcategories[i].Clone());
         }
 
-        return new BudgetCategory(
+        var clone = new BudgetCategory(
             Id,
             Name,
             TitleBarHex,
@@ -322,6 +338,8 @@ public sealed class BudgetCategory
             items,
             subcategories,
             _subcategoriesEnabled);
+        clone.SetUpdatedAt(UpdatedAt);
+        return clone;
     }
 
     public void Recalculate() => YearlyAmount = ComputeYearly();

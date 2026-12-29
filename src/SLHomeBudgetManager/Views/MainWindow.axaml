@@ -92,26 +92,20 @@
                     CornerRadius="12"
                     Padding="10">
               <StackPanel Spacing="6">
-                <TextBlock Text="BACKUP" Classes="eyebrow" Foreground="#9AADB8" />
-                <Grid ColumnDefinitions="*,*" ColumnSpacing="6">
-                  <Button Classes="sidebar-check"
-                          Content="Back up data"
-                          Command="{Binding ExportBackupCommand}"
-                          HorizontalAlignment="Stretch" />
-                  <Button Grid.Column="1"
-                          Classes="sidebar-update-ghost"
-                          Content="Load backup"
-                          Command="{Binding LoadBackupCommand}"
-                          HorizontalAlignment="Stretch" />
-                </Grid>
-                <TextBlock Text="{Binding BackupStatusText}"
-                           IsVisible="{Binding HasBackupSuccessText}"
+                <Button Classes="sidebar-check"
+                        Command="{Binding OpenSettingsCommand}"
+                        HorizontalAlignment="Stretch"
+                        AutomationProperties.Name="Settings">
+                  <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center">
+                    <PathIcon Data="M19.14,12.94 C19.18,12.64 19.2,12.33 19.2,12 C19.2,11.68 19.18,11.36 19.13,11.06 L21.16,9.48 C21.34,9.34 21.39,9.07 21.28,8.87 L19.36,5.55 C19.24,5.33 18.99,5.26 18.77,5.33 L16.38,6.29 C15.88,5.91 15.35,5.59 14.76,5.35 L14.4,2.81 C14.36,2.57 14.16,2.4 13.92,2.4 L10.08,2.4 C9.84,2.4 9.65,2.57 9.61,2.81 L9.25,5.35 C8.66,5.59 8.12,5.92 7.63,6.29 L5.24,5.33 C5.02,5.25 4.77,5.33 4.65,5.55 L2.74,8.87 C2.62,9.08 2.66,9.34 2.86,9.48 L4.89,11.06 C4.84,11.36 4.8,11.69 4.8,12 C4.8,12.31 4.82,12.64 4.87,12.94 L2.84,14.52 C2.66,14.66 2.61,14.93 2.72,15.13 L4.64,18.45 C4.76,18.67 5.01,18.74 5.23,18.67 L7.62,17.71 C8.12,18.09 8.65,18.41 9.24,18.65 L9.6,21.19 C9.65,21.43 9.84,21.6 10.08,21.6 L13.92,21.6 C14.16,21.6 14.36,21.43 14.39,21.19 L14.75,18.65 C15.34,18.41 15.88,18.09 16.37,17.71 L18.76,18.67 C18.98,18.75 19.23,18.67 19.35,18.45 L21.27,15.13 C21.39,14.91 21.34,14.66 21.15,14.52 L19.14,12.94 Z M12,15.6 C10.02,15.6 8.4,13.98 8.4,12 C8.4,10.02 10.02,8.4 12,8.4 C13.98,8.4 15.6,10.02 15.6,12 C15.6,13.98 13.98,15.6 12,15.6 Z"
+                              Width="14"
+                              Height="14" />
+                    <TextBlock Text="Settings" VerticalAlignment="Center" />
+                  </StackPanel>
+                </Button>
+                <TextBlock Text="{Binding DriveStatusText}"
+                           IsVisible="{Binding ShowSidebarSyncStatus}"
                            Foreground="#9AADB8"
-                           FontSize="12"
-                           TextWrapping="Wrap" />
-                <TextBlock Text="{Binding BackupStatusText}"
-                           IsVisible="{Binding BackupStatusIsError}"
-                           Foreground="#F0B4A8"
                            FontSize="12"
                            TextWrapping="Wrap" />
               </StackPanel>
@@ -368,6 +362,247 @@
       </Border>
     </Border>
 
+    <Border IsVisible="{Binding IsSettingsVisible}"
+            Background="#990E1519"
+            PointerPressed="OnSettingsBackdropPressed">
+      <Border Width="620"
+              MaxWidth="620"
+              Margin="32"
+              Background="#FFFCF8"
+              BorderBrush="#E4DDD0"
+              BorderThickness="1"
+              CornerRadius="16"
+              Padding="24"
+              HorizontalAlignment="Center"
+              VerticalAlignment="Center"
+              BoxShadow="0 10 24 -6 #331A2630"
+              PointerPressed="OnSettingsModalPressed">
+        <StackPanel Spacing="14">
+          <Grid ColumnDefinitions="*,Auto">
+            <TextBlock Text="Settings"
+                       FontSize="22"
+                       FontWeight="SemiBold"
+                       Foreground="#1C2830"
+                       VerticalAlignment="Center" />
+            <Button Grid.Column="1"
+                    Classes="modal-close"
+                    Command="{Binding CloseSettingsCommand}"
+                    ToolTip.Tip="Close"
+                    AutomationProperties.Name="Close"
+                    IsTabStop="True">
+              <Path Data="M6,6 L18,18 M18,6 L6,18"
+                    Width="14"
+                    Height="14"
+                    Stretch="Uniform" />
+            </Button>
+          </Grid>
+          <StackPanel Spacing="0">
+            <StackPanel Orientation="Horizontal">
+              <Button Classes="settings-tab"
+                      Classes.selected="{Binding SettingsBackupTab}"
+                      Command="{Binding SelectBackupTabCommand}"
+                      AutomationProperties.Name="Backup">
+                <StackPanel Spacing="6">
+                  <TextBlock Text="Backup" />
+                  <Border Height="2"
+                          Background="#1C2830"
+                          IsVisible="{Binding SettingsBackupTab}" />
+                </StackPanel>
+              </Button>
+              <Button Classes="settings-tab"
+                      Classes.selected="{Binding SettingsCloudSyncTab}"
+                      Command="{Binding SelectCloudSyncTabCommand}"
+                      AutomationProperties.Name="Cloud Sync">
+                <StackPanel Spacing="6">
+                  <TextBlock Text="Cloud Sync" />
+                  <Border Height="2"
+                          Background="#1C2830"
+                          IsVisible="{Binding SettingsCloudSyncTab}" />
+                </StackPanel>
+              </Button>
+            </StackPanel>
+            <Border Height="1" Background="#E4DDD0" />
+          </StackPanel>
+
+          <StackPanel Spacing="10" IsVisible="{Binding SettingsBackupTab}">
+            <TextBlock Text="Save or restore the complete multi-year budget as a JSON file."
+                       Classes="muted"
+                       TextWrapping="Wrap" />
+            <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+              <Button Classes="primary"
+                      Content="Back up data"
+                      Command="{Binding ExportBackupCommand}"
+                      HorizontalAlignment="Stretch"
+                      HorizontalContentAlignment="Center" />
+              <Button Grid.Column="1"
+                      Classes="ghost"
+                      Content="Load backup"
+                      Command="{Binding LoadBackupCommand}"
+                      HorizontalAlignment="Stretch"
+                      HorizontalContentAlignment="Center" />
+            </Grid>
+            <TextBlock Text="{Binding BackupStatusText}"
+                       IsVisible="{Binding HasBackupSuccessText}"
+                       Classes="muted"
+                       TextWrapping="Wrap" />
+            <TextBlock Text="{Binding BackupStatusText}"
+                       IsVisible="{Binding BackupStatusIsError}"
+                       Foreground="#C23B3B"
+                       FontSize="12"
+                       TextWrapping="Wrap" />
+          </StackPanel>
+
+          <StackPanel Spacing="10" IsVisible="{Binding SettingsCloudSyncTab}">
+            <TextBlock Text="Share one budget file with another Google account. The app still works offline from a local cache."
+                       Classes="muted"
+                       TextWrapping="Wrap" />
+            <TextBlock Text="Google Drive sync isn't configured in this build."
+                       IsVisible="{Binding ShowDriveUnconfiguredMessage}"
+                       Foreground="#C23B3B"
+                       TextWrapping="Wrap" />
+            <Button Classes="primary"
+                    Content="Connect Google Drive"
+                    Command="{Binding ConnectGoogleDriveCommand}"
+                    IsVisible="{Binding IsDriveDisconnected}"
+                    HorizontalAlignment="Stretch"
+                    HorizontalContentAlignment="Center" />
+            <StackPanel Spacing="8" IsVisible="{Binding IsDriveConnected}">
+              <TextBlock Text="{Binding DriveAccountEmail}"
+                         FontWeight="SemiBold"
+                         Foreground="#1C2830"
+                         TextWrapping="Wrap" />
+              <TextBlock Text="{Binding DriveStatusText}"
+                         Classes="muted" />
+              <Button Classes="ghost"
+                      Content="Share with…"
+                      Command="{Binding OpenShareCommand}"
+                      HorizontalAlignment="Stretch"
+                      HorizontalContentAlignment="Center" />
+              <Button Classes="ghost"
+                      Content="Disconnect"
+                      Command="{Binding DisconnectGoogleDriveCommand}"
+                      HorizontalAlignment="Stretch"
+                      HorizontalContentAlignment="Center" />
+            </StackPanel>
+            <StackPanel Spacing="8" IsVisible="{Binding ShowDriveChoiceActions}">
+              <TextBlock Text="{Binding DriveAccountEmail}"
+                         FontWeight="SemiBold"
+                         Foreground="#1C2830" />
+              <Button Classes="primary"
+                      Content="Create new shared budget"
+                      Command="{Binding CreateSharedBudgetCommand}"
+                      HorizontalAlignment="Stretch"
+                      HorizontalContentAlignment="Center" />
+              <Button Classes="ghost"
+                      Content="Open a budget shared with me"
+                      Command="{Binding OpenSharedBudgetCommand}"
+                      HorizontalAlignment="Stretch"
+                      HorizontalContentAlignment="Center" />
+            </StackPanel>
+            <TextBlock Text="{Binding DriveErrorText}"
+                       IsVisible="{Binding HasDriveErrorText}"
+                       Foreground="#C23B3B"
+                       FontSize="12"
+                       TextWrapping="Wrap" />
+            <Button Classes="ghost"
+                    Content="Retry"
+                    Command="{Binding RetrySyncCommand}"
+                    IsVisible="{Binding DriveStatusIsError}"
+                    HorizontalAlignment="Left" />
+          </StackPanel>
+        </StackPanel>
+      </Border>
+    </Border>
+
+    <Border IsVisible="{Binding IsDriveChoiceVisible}"
+            Background="#990E1519"
+            PointerPressed="OnDriveChoiceBackdropPressed">
+      <Border Width="560"
+              MaxWidth="560"
+              Margin="32"
+              Background="#FFFCF8"
+              BorderBrush="#E4DDD0"
+              BorderThickness="1"
+              CornerRadius="16"
+              Padding="24"
+              HorizontalAlignment="Center"
+              VerticalAlignment="Center"
+              BoxShadow="0 10 24 -6 #331A2630"
+              PointerPressed="OnDriveChoiceModalPressed">
+        <StackPanel Spacing="14">
+          <StackPanel Spacing="4">
+            <TextBlock Text="GOOGLE DRIVE" Classes="eyebrow" />
+            <TextBlock Text="Choose a shared budget"
+                       FontSize="22"
+                       FontWeight="SemiBold"
+                       Foreground="#1C2830"
+                       TextWrapping="Wrap" />
+            <TextBlock Text="Create a new shared file from this computer, or open a budget someone already shared with you."
+                       Classes="muted"
+                       TextWrapping="Wrap" />
+          </StackPanel>
+          <Button Classes="primary"
+                  Content="Create new shared budget"
+                  Command="{Binding CreateSharedBudgetCommand}"
+                  HorizontalAlignment="Stretch"
+                  HorizontalContentAlignment="Center" />
+          <Button Classes="ghost"
+                  Content="Open a budget shared with me"
+                  Command="{Binding OpenSharedBudgetCommand}"
+                  HorizontalAlignment="Stretch"
+                  HorizontalContentAlignment="Center" />
+          <Button Classes="ghost"
+                  Content="Cancel"
+                  Command="{Binding CloseDriveChoiceCommand}"
+                  HorizontalAlignment="Right" />
+        </StackPanel>
+      </Border>
+    </Border>
+
+    <Border IsVisible="{Binding IsShareVisible}"
+            Background="#990E1519"
+            PointerPressed="OnShareBackdropPressed">
+      <Border Width="520"
+              MaxWidth="520"
+              Margin="32"
+              Background="#FFFCF8"
+              BorderBrush="#E4DDD0"
+              BorderThickness="1"
+              CornerRadius="16"
+              Padding="24"
+              HorizontalAlignment="Center"
+              VerticalAlignment="Center"
+              BoxShadow="0 10 24 -6 #331A2630"
+              PointerPressed="OnShareModalPressed">
+        <StackPanel Spacing="14">
+          <StackPanel Spacing="4">
+            <TextBlock Text="Share with…"
+                       FontSize="22"
+                       FontWeight="SemiBold"
+                       Foreground="#1C2830" />
+            <TextBlock Text="Google emails this person and gives them edit access to the shared budget."
+                       Classes="muted"
+                       TextWrapping="Wrap" />
+          </StackPanel>
+          <TextBox Classes="search"
+                   Text="{Binding ShareEmail}"
+                   Watermark="name@example.com" />
+          <TextBlock Text="{Binding ShareStatusText}"
+                     IsVisible="{Binding HasShareStatusText}"
+                     Classes="muted"
+                     TextWrapping="Wrap" />
+          <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+            <Button Classes="ghost"
+                    Content="Cancel"
+                    Command="{Binding CloseShareCommand}" />
+            <Button Classes="primary"
+                    Content="Share"
+                    Command="{Binding ConfirmShareCommand}" />
+          </StackPanel>
+        </StackPanel>
+      </Border>
+    </Border>
+
     <Border IsVisible="{Binding IsRestoreConfirmVisible}"
             Background="#990E1519"
             PointerPressed="OnRestoreConfirmBackdropPressed">
@@ -514,7 +749,6 @@
               PointerEntered="OnBulkAssignHintPointerEntered"
               PointerExited="OnBulkAssignHintPointerExited">
         <StackPanel Spacing="8">
-          <TextBlock Text="BULK ASSIGN" Classes="eyebrow" />
           <TextBlock Text="Bulk assign"
                      FontSize="22"
                      FontWeight="SemiBold"
@@ -554,7 +788,6 @@
               PointerPressed="OnUnsavedChangesModalPressed">
         <StackPanel Spacing="14">
           <StackPanel Spacing="4">
-            <TextBlock Text="UNSAVED CHANGES" Classes="eyebrow" />
             <TextBlock Text="Unsaved changes"
                        FontSize="22"
                        FontWeight="SemiBold"

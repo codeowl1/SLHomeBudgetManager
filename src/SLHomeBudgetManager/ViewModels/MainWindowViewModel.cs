@@ -4,6 +4,7 @@ using Avalonia.Media;
 using Avalonia.Threading;
 using SLHomeBudgetManager.Data;
 using SLHomeBudgetManager.Models;
+using SLHomeBudgetManager.Sync;
 using SLHomeBudgetManager.Updates;
 
 namespace SLHomeBudgetManager.ViewModels;
@@ -19,8 +20,10 @@ public sealed class MainWindowViewModel : ViewModelBase
     private BudgetSnapshot _snapshot;
     private readonly BudgetStore? _store;
     private readonly AppSettingsStore? _settingsStore;
+    private readonly DriveSyncCoordinator? _sync;
     private bool _hideBulkAssignHint;
     private BudgetArchive? _pendingBackup;
+    private BudgetArchive? _pendingRemoteArchive;
     private ViewModelBase _currentPage = null!;
     private string _currentPageId = DashboardPageId;
     private BudgetPeriod _selectedPeriod = BudgetPeriod.Weekly;
@@ -58,9 +61,19 @@ public sealed class MainWindowViewModel : ViewModelBase
     private Action? _pendingUnsavedLeave;
     private bool _bypassUnsavedGuard;
     private bool _windowCloseRequested;
+    private bool _isSettingsVisible;
+    private bool _settingsBackupTab = true;
+    private bool _isDriveChoiceVisible;
+    private bool _isShareVisible;
+    private bool _isDriveBusy;
+    private string _driveStatusText = string.Empty;
+    private string _driveAccountEmail = string.Empty;
+    private string _shareEmail = string.Empty;
+    private string _shareStatusText = string.Empty;
+    private string _driveErrorText = string.Empty;
 
     public MainWindowViewModel()
-        : this(LoadDefaultArchive(out var store), store, checkForUpdatesOnStartup: true)
+        : this(LoadDefaultArchive(out var store, out var sync), store, checkForUpdatesOnStartup: true, sync)
     {
     }
 
@@ -85,12 +98,18 @@ public sealed class MainWindowViewModel : ViewModelBase
     }
 
     public MainWindowViewModel(BudgetArchive archive, BudgetStore? store, bool checkForUpdatesOnStartup)
+        : this(archive, store, checkForUpdatesOnStartup, sync: null)
+    {
+    }
+
+    internal MainWindowViewModel(BudgetArchive archive, BudgetStore? store, bool checkForUpdatesOnStartup, DriveSyncCoordinator? sync)
     {
         _archive = archive;
         _snapshot = archive.ActiveSnapshot;
         _store = store;
         _settingsStore = store is null ? null : AppSettingsStore.ForBudgetFile(store.FilePath);
         _hideBulkAssignHint = _settingsStore?.LoadHideBulkAssignHint() == true;
+        _sync = sync;
         NavigateCommand = new RelayCommand(Navigate);
         OpenCategoryCommand = new RelayCommand(OpenCategory);
         OpenSubcategoryCommand = new RelayCommand(OpenSubcategory);
@@ -126,6 +145,19 @@ public sealed class MainWindowViewModel : ViewModelBase
         KeepEditingCommand = new RelayCommand(KeepEditingUnsavedChanges);
         DiscardUnsavedChangesCommand = new RelayCommand(DiscardUnsavedChanges);
         DontShowBulkAssignHintAgainCommand = new RelayCommand(_ => CategoryPage?.HideBulkAssignHintForever());
+        OpenSettingsCommand = new RelayCommand(OpenSettings);
+        CloseSettingsCommand = new RelayCommand(CloseSettings);
+        SelectBackupTabCommand = new RelayCommand(_ => SettingsBackupTab = true);
+        SelectCloudSyncTabCommand = new RelayCommand(_ => SettingsBackupTab = false);
+        ConnectGoogleDriveCommand = new RelayCommand(_ => _ = ConnectGoogleDriveAsync(), _ => !_isDriveBusy);
+        DisconnectGoogleDriveCommand = new RelayCommand(DisconnectGoogleDrive, _ => IsDriveConnected && !_isDriveBusy);
+        CreateSharedBudgetCommand = new RelayCommand(_ => _ = CreateSharedBudgetAsync(), _ => !_isDriveBusy);
+        OpenSharedBudgetCommand = new RelayCommand(_ => _ = OpenSharedBudgetAsync(), _ => !_isDriveBusy);
+        CloseDriveChoiceCommand = new RelayCommand(CloseDriveChoice);
+        OpenShareCommand = new RelayCommand(OpenShare, _ => IsDriveConnected && !_isDriveBusy);
+        CloseShareCommand = new RelayCommand(CloseShare);
+        ConfirmShareCommand = new RelayCommand(_ => _ = ConfirmShareAsync(), _ => !_isDriveBusy);
+        RetrySyncCommand = new RelayCommand(_ => _ = RetrySyncAsync(), _ => IsDriveConnected && !_isDriveBusy);
 
         NavItems =
         [
@@ -159,6 +191,12 @@ public sealed class MainWindowViewModel : ViewModelBase
         if (checkForUpdatesOnStartup)
         {
             Dispatcher.UIThread.Post(() => _ = CheckForUpdatesAsync(manual: false), DispatcherPriority.Background);
+        }
+
+        RefreshDriveState();
+        if (_sync?.IsConnected == true)
+        {
+            Dispatcher.UIThread.Post(() => _ = PollDriveAsync(), DispatcherPriority.Background);
         }
     }
 
@@ -245,6 +283,32 @@ public sealed class MainWindowViewModel : ViewModelBase
     public ICommand KeepEditingCommand { get; }
 
     public ICommand DiscardUnsavedChangesCommand { get; }
+
+    public ICommand OpenSettingsCommand { get; }
+
+    public ICommand CloseSettingsCommand { get; }
+
+    public ICommand SelectBackupTabCommand { get; }
+
+    public ICommand SelectCloudSyncTabCommand { get; }
+
+    public ICommand ConnectGoogleDriveCommand { get; }
+
+    public ICommand DisconnectGoogleDriveCommand { get; }
+
+    public ICommand CreateSharedBudgetCommand { get; }
+
+    public ICommand OpenSharedBudgetCommand { get; }
+
+    public ICommand CloseDriveChoiceCommand { get; }
+
+    public ICommand OpenShareCommand { get; }
+
+    public ICommand CloseShareCommand { get; }
+
+    public ICommand ConfirmShareCommand { get; }
+
+    public ICommand RetrySyncCommand { get; }
 
     internal event EventHandler? ExportBackupRequested;
 
@@ -533,6 +597,111 @@ public sealed class MainWindowViewModel : ViewModelBase
         private set => SetProperty(ref _restoreConfirmMessage, value);
     }
 
+    public bool IsSettingsVisible
+    {
+        get => _isSettingsVisible;
+        private set => SetProperty(ref _isSettingsVisible, value);
+    }
+
+    public bool SettingsBackupTab
+    {
+        get => _settingsBackupTab;
+        private set
+        {
+            if (SetProperty(ref _settingsBackupTab, value))
+            {
+                OnPropertyChanged(nameof(SettingsCloudSyncTab));
+            }
+        }
+    }
+
+    public bool SettingsCloudSyncTab => !SettingsBackupTab;
+
+    public bool IsDriveChoiceVisible
+    {
+        get => _isDriveChoiceVisible;
+        private set => SetProperty(ref _isDriveChoiceVisible, value);
+    }
+
+    public bool IsShareVisible
+    {
+        get => _isShareVisible;
+        private set => SetProperty(ref _isShareVisible, value);
+    }
+
+    public bool IsDriveConnected => _sync?.IsConnected == true || _previewDriveConnected;
+
+    public bool IsDriveDisconnected => !IsDriveConnected;
+
+    public bool HasGoogleSession => _sync?.HasGoogleSession == true || _previewDriveConnected;
+
+    public bool ShowDriveChoiceActions => HasGoogleSession && !IsDriveConnected;
+
+    public string DriveAccountEmail
+    {
+        get => _driveAccountEmail;
+        private set => SetProperty(ref _driveAccountEmail, value);
+    }
+
+    public string DriveStatusText
+    {
+        get => _driveStatusText;
+        private set
+        {
+            if (SetProperty(ref _driveStatusText, value))
+            {
+                OnPropertyChanged(nameof(HasDriveStatusText));
+                OnPropertyChanged(nameof(ShowSidebarSyncStatus));
+            }
+        }
+    }
+
+    public bool HasDriveStatusText => !string.IsNullOrWhiteSpace(_driveStatusText);
+
+    public bool ShowSidebarSyncStatus => IsDriveConnected && HasDriveStatusText;
+
+    public bool DriveStatusIsError => _sync?.Status == DriveSyncStatus.Error || _previewDriveError;
+
+    public string DriveErrorText
+    {
+        get => _driveErrorText;
+        private set
+        {
+            if (SetProperty(ref _driveErrorText, value))
+            {
+                OnPropertyChanged(nameof(HasDriveErrorText));
+            }
+        }
+    }
+
+    public bool HasDriveErrorText => !string.IsNullOrWhiteSpace(_driveErrorText);
+
+    public string ShareEmail
+    {
+        get => _shareEmail;
+        set => SetProperty(ref _shareEmail, value);
+    }
+
+    public string ShareStatusText
+    {
+        get => _shareStatusText;
+        private set
+        {
+            if (SetProperty(ref _shareStatusText, value))
+            {
+                OnPropertyChanged(nameof(HasShareStatusText));
+            }
+        }
+    }
+
+    public bool HasShareStatusText => !string.IsNullOrWhiteSpace(_shareStatusText);
+
+    public bool ShowDriveUnconfiguredMessage => !GoogleDriveBuildConfig.IsConfigured && !_previewDriveConfigured;
+
+    private bool _previewDriveConnected;
+    private bool _previewDriveConfigured;
+    private bool _previewDriveError;
+
     public string ReleaseNotesTitle
     {
         get => _releaseNotesTitle;
@@ -686,10 +855,11 @@ public sealed class MainWindowViewModel : ViewModelBase
         return true;
     }
 
-    private static BudgetArchive LoadDefaultArchive(out BudgetStore store)
+    private static BudgetArchive LoadDefaultArchive(out BudgetStore store, out DriveSyncCoordinator sync)
     {
         store = BudgetStore.CreateDefault();
-        return store.LoadOrSeed();
+        sync = DriveSyncCoordinator.CreateDefault(store);
+        return sync.LoadActiveArchive();
     }
 
     private bool ShouldShowBulkAssignHint() => !_hideBulkAssignHint;
@@ -709,9 +879,28 @@ public sealed class MainWindowViewModel : ViewModelBase
         RefreshSampleDataState();
         SaveArchive();
         CategoryPage?.Refresh();
+        ApplyPendingRemoteArchive();
     }
 
-    private void SaveArchive() => _store?.Save(_archive);
+    private void SaveArchive() => SaveArchive(overwriteRemote: false);
+
+    private void SaveArchive(bool overwriteRemote)
+    {
+        if (_sync is null)
+        {
+            _store?.Save(_archive);
+            return;
+        }
+
+        if (!_sync.IsConnected)
+        {
+            _store?.Save(_archive);
+            RefreshDriveState();
+            return;
+        }
+
+        _ = SaveConnectedAsync(overwriteRemote);
+    }
 
     private void OpenStartFresh(object? parameter)
     {
@@ -834,13 +1023,16 @@ public sealed class MainWindowViewModel : ViewModelBase
         _pendingBackup = null;
         RestoreConfirmMessage = string.Empty;
         IsRestoreConfirmVisible = false;
-        ReplaceArchive(restored);
+        ReplaceArchive(restored, overwriteRemote: true);
         BackupStatusIsError = false;
         BackupStatusText = "Restored " + summary;
         RaiseCommand(ConfirmLoadBackupCommand);
     }
 
     private void ReplaceArchive(BudgetArchive restored)
+        => ReplaceArchive(restored, overwriteRemote: false);
+
+    private void ReplaceArchive(BudgetArchive restored, bool overwriteRemote)
     {
         _archive = restored;
         _snapshot = restored.ActiveSnapshot;
@@ -867,7 +1059,8 @@ public sealed class MainWindowViewModel : ViewModelBase
 
         ApplyPeriodSelection();
         RefreshSampleDataState();
-        SaveArchive();
+        SaveArchive(overwriteRemote);
+        ApplyPendingRemoteArchive();
     }
 
     private static string BuildRestoreConfirmMessage(string fileName, int yearCount, int itemCount)
@@ -1385,6 +1578,7 @@ public sealed class MainWindowViewModel : ViewModelBase
         UnsavedChangesMessage = string.Empty;
         CategoryPage?.DiscardUnsavedChanges();
         OnPropertyChanged(nameof(HasUnsavedChanges));
+        ApplyPendingRemoteArchive();
         if (pending is null)
         {
             return;
@@ -1398,6 +1592,303 @@ public sealed class MainWindowViewModel : ViewModelBase
         finally
         {
             _bypassUnsavedGuard = false;
+        }
+    }
+
+    internal void ShowPreviewDriveConnected(string email, string status)
+    {
+        _previewDriveConfigured = true;
+        _previewDriveConnected = true;
+        _previewDriveError = false;
+        DriveAccountEmail = email;
+        DriveStatusText = status;
+        DriveErrorText = string.Empty;
+        RaiseDriveState();
+    }
+
+    internal void ShowPreviewDriveDisconnected()
+    {
+        _previewDriveConfigured = true;
+        _previewDriveConnected = false;
+        DriveAccountEmail = string.Empty;
+        DriveStatusText = string.Empty;
+        DriveErrorText = string.Empty;
+        RaiseDriveState();
+    }
+
+    internal void ShowPreviewDriveChoice()
+    {
+        ShowPreviewDriveDisconnected();
+        IsSettingsVisible = true;
+        SettingsBackupTab = false;
+        IsDriveChoiceVisible = true;
+    }
+
+    internal Task PollDriveAsync() => PollDriveCoreAsync();
+
+    private void OpenSettings(object? parameter)
+    {
+        IsSettingsVisible = true;
+        SettingsBackupTab = true;
+        RefreshDriveState();
+    }
+
+    private void CloseSettings(object? parameter)
+    {
+        IsSettingsVisible = false;
+        IsDriveChoiceVisible = false;
+        IsShareVisible = false;
+    }
+
+    private async Task ConnectGoogleDriveAsync()
+    {
+        if (!GoogleDriveBuildConfig.IsConfigured && !_previewDriveConfigured)
+        {
+            DriveErrorText = "Google Drive sync isn't configured in this build.";
+            SettingsBackupTab = false;
+            IsSettingsVisible = true;
+            return;
+        }
+
+        if (_sync is null)
+        {
+            DriveErrorText = "Google Drive sync isn't configured in this build.";
+            return;
+        }
+
+        IsDriveBusy = true;
+        DriveErrorText = string.Empty;
+        DriveStatusText = "Syncing…";
+        try
+        {
+            await _sync.ConnectGoogleAsync(CancellationToken.None).ConfigureAwait(true);
+            RefreshDriveState();
+            IsDriveChoiceVisible = true;
+            SettingsBackupTab = false;
+            IsSettingsVisible = true;
+        }
+        catch (Exception ex)
+        {
+            DriveErrorText = string.IsNullOrWhiteSpace(ex.Message)
+                ? "Could not connect Google Drive."
+                : ex.Message;
+            DriveStatusText = "Error";
+        }
+        finally
+        {
+            IsDriveBusy = false;
+        }
+    }
+
+    private async Task CreateSharedBudgetAsync()
+    {
+        if (_sync is null)
+        {
+            return;
+        }
+
+        IsDriveBusy = true;
+        try
+        {
+            await _sync.CreateSharedBudgetAsync(_archive, CancellationToken.None).ConfigureAwait(true);
+            IsDriveChoiceVisible = false;
+            RefreshDriveState();
+        }
+        catch (Exception ex)
+        {
+            DriveErrorText = ex.Message;
+        }
+        finally
+        {
+            IsDriveBusy = false;
+        }
+    }
+
+    private async Task OpenSharedBudgetAsync()
+    {
+        if (_sync is null)
+        {
+            return;
+        }
+
+        IsDriveBusy = true;
+        try
+        {
+            await _sync.OpenSharedBudgetAsync(CancellationToken.None).ConfigureAwait(true);
+            IsDriveChoiceVisible = false;
+            ReplaceArchive(_sync.LoadActiveArchive());
+            RefreshDriveState();
+        }
+        catch (Exception ex)
+        {
+            DriveErrorText = ex.Message;
+        }
+        finally
+        {
+            IsDriveBusy = false;
+        }
+    }
+
+    private void CloseDriveChoice(object? parameter) => IsDriveChoiceVisible = false;
+
+    private void DisconnectGoogleDrive(object? parameter)
+    {
+        _sync?.Disconnect(_archive);
+        _store?.Save(_archive);
+        RefreshDriveState();
+    }
+
+    private void OpenShare(object? parameter)
+    {
+        ShareEmail = string.Empty;
+        ShareStatusText = string.Empty;
+        IsShareVisible = true;
+    }
+
+    private void CloseShare(object? parameter) => IsShareVisible = false;
+
+    private async Task ConfirmShareAsync()
+    {
+        if (_sync is null || string.IsNullOrWhiteSpace(ShareEmail))
+        {
+            ShareStatusText = "Enter an email address.";
+            return;
+        }
+
+        IsDriveBusy = true;
+        try
+        {
+            await _sync.ShareAsync(ShareEmail.Trim(), CancellationToken.None).ConfigureAwait(true);
+            ShareStatusText = "Shared with " + ShareEmail.Trim() + ".";
+        }
+        catch (Exception ex)
+        {
+            ShareStatusText = ex.Message;
+        }
+        finally
+        {
+            IsDriveBusy = false;
+        }
+    }
+
+    private async Task RetrySyncAsync()
+    {
+        await SaveConnectedAsync(overwriteRemote: false).ConfigureAwait(true);
+        await PollDriveCoreAsync().ConfigureAwait(true);
+    }
+
+    private async Task SaveConnectedAsync(bool overwriteRemote)
+    {
+        if (_sync is null)
+        {
+            return;
+        }
+
+        DriveStatusText = "Syncing…";
+        try
+        {
+            var saved = await _sync.SaveAndSyncAsync(_archive, overwriteRemote, CancellationToken.None).ConfigureAwait(true);
+            if (!ReferenceEquals(saved, _archive) && !HasUnsavedChanges)
+            {
+                ReplaceArchive(saved);
+            }
+            else if (!ReferenceEquals(saved, _archive))
+            {
+                _pendingRemoteArchive = saved;
+            }
+
+            RefreshDriveState();
+        }
+        catch (Exception ex)
+        {
+            DriveStatusText = "Error";
+            DriveErrorText = ex.Message;
+        }
+    }
+
+    private async Task PollDriveCoreAsync()
+    {
+        if (_sync is null || !_sync.IsConnected)
+        {
+            return;
+        }
+
+        var merged = await _sync.PollAsync(_archive, CancellationToken.None).ConfigureAwait(true);
+        RefreshDriveState();
+        if (merged is null)
+        {
+            return;
+        }
+
+        if (HasUnsavedChanges)
+        {
+            _pendingRemoteArchive = merged;
+            return;
+        }
+
+        ReplaceArchive(merged);
+    }
+
+    private void ApplyPendingRemoteArchive()
+    {
+        if (_pendingRemoteArchive is null || HasUnsavedChanges)
+        {
+            return;
+        }
+
+        var pending = _pendingRemoteArchive;
+        _pendingRemoteArchive = null;
+        ReplaceArchive(pending);
+    }
+
+    private void RefreshDriveState()
+    {
+        if (_previewDriveConnected)
+        {
+            RaiseDriveState();
+            return;
+        }
+
+        DriveAccountEmail = _sync?.AccountEmail ?? string.Empty;
+        DriveErrorText = _sync?.Status == DriveSyncStatus.Error ? (_sync.LastError ?? "Sync error") : string.Empty;
+        DriveStatusText = _sync?.Status switch
+        {
+            DriveSyncStatus.Synced => "Synced",
+            DriveSyncStatus.Syncing => "Syncing…",
+            DriveSyncStatus.Offline => "Offline",
+            DriveSyncStatus.Error => "Error",
+            _ => string.Empty
+        };
+        RaiseDriveState();
+    }
+
+    private void RaiseDriveState()
+    {
+        OnPropertyChanged(nameof(IsDriveConnected));
+        OnPropertyChanged(nameof(IsDriveDisconnected));
+        OnPropertyChanged(nameof(HasGoogleSession));
+        OnPropertyChanged(nameof(ShowDriveChoiceActions));
+        OnPropertyChanged(nameof(ShowSidebarSyncStatus));
+        OnPropertyChanged(nameof(DriveStatusIsError));
+        OnPropertyChanged(nameof(ShowDriveUnconfiguredMessage));
+        RaiseCommand(ConnectGoogleDriveCommand);
+        RaiseCommand(DisconnectGoogleDriveCommand);
+        RaiseCommand(CreateSharedBudgetCommand);
+        RaiseCommand(OpenSharedBudgetCommand);
+        RaiseCommand(OpenShareCommand);
+        RaiseCommand(ConfirmShareCommand);
+        RaiseCommand(RetrySyncCommand);
+    }
+
+    public bool IsDriveBusy
+    {
+        get => _isDriveBusy;
+        private set
+        {
+            if (SetProperty(ref _isDriveBusy, value))
+            {
+                RaiseDriveState();
+            }
         }
     }
 }

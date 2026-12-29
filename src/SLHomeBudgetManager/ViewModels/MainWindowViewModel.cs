@@ -18,6 +18,8 @@ public sealed class MainWindowViewModel : ViewModelBase
     private BudgetArchive _archive;
     private BudgetSnapshot _snapshot;
     private readonly BudgetStore? _store;
+    private readonly AppSettingsStore? _settingsStore;
+    private bool _hideBulkAssignHint;
     private BudgetArchive? _pendingBackup;
     private ViewModelBase _currentPage = null!;
     private string _currentPageId = DashboardPageId;
@@ -87,6 +89,8 @@ public sealed class MainWindowViewModel : ViewModelBase
         _archive = archive;
         _snapshot = archive.ActiveSnapshot;
         _store = store;
+        _settingsStore = store is null ? null : AppSettingsStore.ForBudgetFile(store.FilePath);
+        _hideBulkAssignHint = _settingsStore?.LoadHideBulkAssignHint() == true;
         NavigateCommand = new RelayCommand(Navigate);
         OpenCategoryCommand = new RelayCommand(OpenCategory);
         OpenSubcategoryCommand = new RelayCommand(OpenSubcategory);
@@ -121,6 +125,7 @@ public sealed class MainWindowViewModel : ViewModelBase
         CancelSubcategoryDeleteCommand = new RelayCommand(_ => CategoryPage?.Manager.CancelDeleteCommand.Execute(null));
         KeepEditingCommand = new RelayCommand(KeepEditingUnsavedChanges);
         DiscardUnsavedChangesCommand = new RelayCommand(DiscardUnsavedChanges);
+        DontShowBulkAssignHintAgainCommand = new RelayCommand(_ => CategoryPage?.HideBulkAssignHintForever());
 
         NavItems =
         [
@@ -370,6 +375,8 @@ public sealed class MainWindowViewModel : ViewModelBase
 
     public bool IsBulkAssignHintVisible => CategoryPage?.IsBulkAssignHintVisible == true;
 
+    public ICommand DontShowBulkAssignHintAgainCommand { get; }
+
     public bool HasUnsavedChanges => CategoryPage?.HasUnsavedChanges == true;
 
     public bool IsUnsavedChangesVisible
@@ -583,7 +590,9 @@ public sealed class MainWindowViewModel : ViewModelBase
             ShowDashboard,
             OnBudgetChanged,
             focusSubcategoryId,
-            TryLeaveUnsavedChanges);
+            TryLeaveUnsavedChanges,
+            ShouldShowBulkAssignHint,
+            PersistHideBulkAssignHint);
         CurrentPage = CategoryPage;
         CurrentPageId = pageId;
         IsCategoryVisible = true;
@@ -681,6 +690,14 @@ public sealed class MainWindowViewModel : ViewModelBase
     {
         store = BudgetStore.CreateDefault();
         return store.LoadOrSeed();
+    }
+
+    private bool ShouldShowBulkAssignHint() => !_hideBulkAssignHint;
+
+    private void PersistHideBulkAssignHint()
+    {
+        _hideBulkAssignHint = true;
+        _settingsStore?.SaveHideBulkAssignHint(true);
     }
 
     private void OnBudgetChanged()

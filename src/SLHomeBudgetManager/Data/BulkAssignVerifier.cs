@@ -17,6 +17,7 @@ internal static class BulkAssignVerifier
             failures += VerifyFilterKeepsSelection(tempDir);
             failures += VerifyAssignSavesActiveYearOnly(tempDir);
             failures += VerifyCancelLeavesBudgetUnchanged(tempDir);
+            failures += VerifyHintPreferencePersists(tempDir);
         }
         finally
         {
@@ -251,6 +252,68 @@ internal static class BulkAssignVerifier
             ?? throw new InvalidOperationException("Reloaded living expenses missing.");
         failures += Expect(FindItemByName(reloaded, "Amazon Marketplace")?.SubcategoryId is null, "cancel and escape leave amazon uncategorised in budget.json");
         failures += Expect(reloaded.Items.Count == beforeCount, "cancel and escape keep the uncategorised count in budget.json");
+
+        return failures;
+    }
+
+    private static int VerifyHintPreferencePersists(string tempDir)
+    {
+        var failures = 0;
+        var path = Path.Combine(tempDir, "hint-preference.json");
+        var settingsPath = Path.Combine(tempDir, AppSettingsStore.FileName);
+        var backupPath = Path.Combine(tempDir, "hint-preference-backup.json");
+        var snapshot = SampleBudget.CreateBulkAssignPreview();
+        var archive = BudgetArchive.FromSingleYear(snapshot, 2026);
+        var store = new BudgetStore(path);
+        store.Save(archive);
+
+        var vm = new MainWindowViewModel(archive, store, checkForUpdatesOnStartup: false);
+        vm.ShowPage(SampleBudget.LivingExpensesId);
+        var page = vm.CategoryPage ?? throw new InvalidOperationException("Living Expenses page missing.");
+        page.EnterSelectMode();
+        failures += Expect(page.IsBulkAssignHintVisible, "bulk assign hint shows by default");
+        failures += Expect(vm.IsBulkAssignHintVisible, "window reports the bulk assign hint is visible");
+
+        vm.DontShowBulkAssignHintAgainCommand.Execute(null);
+        failures += Expect(!page.IsBulkAssignHintVisible, "don't show again hides the bulk assign hint immediately");
+        failures += Expect(page.IsSelectMode, "don't show again leaves bulk assign mode open");
+        failures += Expect(File.Exists(settingsPath), "don't show again writes settings.json");
+        failures += Expect(
+            File.ReadAllText(settingsPath).Contains("\"hideBulkAssignHint\": true", StringComparison.Ordinal),
+            "settings.json stores hideBulkAssignHint");
+        failures += Expect(
+            !File.ReadAllText(path).Contains("hideBulkAssignHint", StringComparison.Ordinal),
+            "budget.json does not store the bulk assign hint preference");
+
+        page.ExitSelectMode();
+        page.EnterSelectMode();
+        failures += Expect(page.IsSelectMode, "bulk assign reopens after don't show again");
+        failures += Expect(!page.IsBulkAssignHintVisible, "bulk assign hint stays hidden on the next entry");
+
+        var reloadedStore = new BudgetStore(path);
+        var reloadedArchive = reloadedStore.LoadOrSeed();
+        var reloadedVm = new MainWindowViewModel(reloadedArchive, reloadedStore, checkForUpdatesOnStartup: false);
+        reloadedVm.ShowPage(SampleBudget.LivingExpensesId);
+        var reloadedPage = reloadedVm.CategoryPage ?? throw new InvalidOperationException("Reloaded living expenses page missing.");
+        reloadedPage.EnterSelectMode();
+        failures += Expect(!reloadedPage.IsBulkAssignHintVisible, "bulk assign hint stays hidden after reload");
+
+        BudgetBackup.WriteFile(backupPath, reloadedArchive);
+        var backupJson = File.ReadAllText(backupPath);
+        failures += Expect(!backupJson.Contains("hideBulkAssignHint", StringComparison.Ordinal), "backup JSON omits the bulk assign hint preference");
+
+        reloadedArchive.ActiveSnapshot.ClearAllItems();
+        reloadedStore.Save(reloadedArchive);
+        failures += Expect(reloadedVm.TryPrepareBackupRestore(backupPath, out var restoreError), "hint preference restore accepts the backup");
+        failures += Expect(string.IsNullOrEmpty(restoreError), "hint preference restore reports no error");
+        reloadedVm.ConfirmLoadBackupCommand.Execute(null);
+        reloadedVm.ShowPage(SampleBudget.LivingExpensesId);
+        var restoredPage = reloadedVm.CategoryPage ?? throw new InvalidOperationException("Restored living expenses page missing.");
+        restoredPage.EnterSelectMode();
+        failures += Expect(!restoredPage.IsBulkAssignHintVisible, "loading a backup does not reset the hidden bulk assign hint");
+        failures += Expect(
+            File.ReadAllText(settingsPath).Contains("\"hideBulkAssignHint\": true", StringComparison.Ordinal),
+            "loading a backup leaves settings.json unchanged");
 
         return failures;
     }

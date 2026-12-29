@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Windows.Input;
 using Avalonia.Media;
 using SLHomeBudgetManager.Models;
 
@@ -10,6 +11,9 @@ public sealed class SubcategorySectionViewModel : ViewModelBase
     private readonly IBrush _pulseBrush;
     private bool _isPulseHighlighted;
     private IBrush _headerBackground;
+    private bool _isSelectMode;
+    private bool _areAllSelected;
+    private bool _isPartiallySelected;
 
     public SubcategorySectionViewModel(BudgetSubcategory subcategory, IReadOnlyList<BudgetLineViewModel> lines)
         : this(
@@ -46,6 +50,7 @@ public sealed class SubcategorySectionViewModel : ViewModelBase
         AccentBrush = Brush.Parse(accentHex);
         _headerBackground = _fillBrush;
         Lines = new ObservableCollection<BudgetLineViewModel>(lines);
+        ToggleSelectAllCommand = new RelayCommand(_ => { });
     }
 
     public string Id { get; }
@@ -70,6 +75,8 @@ public sealed class SubcategorySectionViewModel : ViewModelBase
 
     public ObservableCollection<BudgetLineViewModel> Lines { get; }
 
+    public ICommand ToggleSelectAllCommand { get; private set; }
+
     public bool IsPulseHighlighted
     {
         get => _isPulseHighlighted;
@@ -86,5 +93,46 @@ public sealed class SubcategorySectionViewModel : ViewModelBase
     {
         get => _headerBackground;
         private set => SetProperty(ref _headerBackground, value);
+    }
+
+    public bool IsSelectMode
+    {
+        get => _isSelectMode;
+        set => SetProperty(ref _isSelectMode, value);
+    }
+
+    public bool AreAllSelected
+    {
+        get => _areAllSelected;
+        set => SetProperty(ref _areAllSelected, value);
+    }
+
+    public bool IsPartiallySelected
+    {
+        get => _isPartiallySelected;
+        set => SetProperty(ref _isPartiallySelected, value);
+    }
+
+    public void ConfigureSelect(bool isSelectMode, ICommand toggleSelectAllCommand)
+    {
+        ToggleSelectAllCommand = toggleSelectAllCommand;
+        IsSelectMode = isSelectMode;
+        RefreshSelectionState();
+        OnPropertyChanged(nameof(ToggleSelectAllCommand));
+    }
+
+    public void RefreshSelectionState()
+    {
+        var selected = 0;
+        for (var i = 0; i < Lines.Count; i++)
+        {
+            if (Lines[i].IsSelected)
+            {
+                selected++;
+            }
+        }
+
+        AreAllSelected = Lines.Count > 0 && selected == Lines.Count;
+        IsPartiallySelected = selected > 0 && selected < Lines.Count;
     }
 }

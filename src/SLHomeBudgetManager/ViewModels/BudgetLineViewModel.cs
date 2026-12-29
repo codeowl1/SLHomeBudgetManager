@@ -7,6 +7,8 @@ namespace SLHomeBudgetManager.ViewModels;
 public sealed class BudgetLineViewModel : ViewModelBase
 {
     private bool _isPendingDelete;
+    private bool _isSelectMode;
+    private bool _isSelected;
 
     public BudgetLineViewModel(
         BudgetItem item,
@@ -30,6 +32,7 @@ public sealed class BudgetLineViewModel : ViewModelBase
         IsZero = item.YearlyAmount == 0m;
         EditCommand = editCommand;
         RequestDeleteCommand = requestDeleteCommand;
+        ToggleSelectCommand = new RelayCommand(_ => { });
     }
 
     public string Id { get; }
@@ -62,9 +65,39 @@ public sealed class BudgetLineViewModel : ViewModelBase
 
     public ICommand RequestDeleteCommand { get; }
 
+    public ICommand ToggleSelectCommand { get; private set; }
+
     public bool IsPendingDelete
     {
         get => _isPendingDelete;
         set => SetProperty(ref _isPendingDelete, value);
+    }
+
+    public bool IsSelectMode
+    {
+        get => _isSelectMode;
+        set
+        {
+            if (SetProperty(ref _isSelectMode, value))
+            {
+                OnPropertyChanged(nameof(ShowRowActions));
+            }
+        }
+    }
+
+    public bool ShowRowActions => !_isSelectMode;
+
+    public bool IsSelected
+    {
+        get => _isSelected;
+        set => SetProperty(ref _isSelected, value);
+    }
+
+    public void ConfigureSelect(bool isSelectMode, bool isSelected, ICommand toggleSelectCommand)
+    {
+        ToggleSelectCommand = toggleSelectCommand;
+        IsSelectMode = isSelectMode;
+        IsSelected = isSelected;
+        OnPropertyChanged(nameof(ToggleSelectCommand));
     }
 }

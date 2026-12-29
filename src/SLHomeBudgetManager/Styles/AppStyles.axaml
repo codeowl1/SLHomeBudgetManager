@@ -656,6 +656,42 @@
     <Setter Property="Foreground" Value="#1C2830" />
   </Style>
 
+  <Style Selector="Button.ghost.icon-manage.on">
+    <Setter Property="Background" Value="#1C2830" />
+    <Setter Property="BorderBrush" Value="#1C2830" />
+    <Setter Property="Foreground" Value="#FFFFFF" />
+  </Style>
+
+  <Style Selector="Button.ghost.icon-manage.on /template/ ContentPresenter">
+    <Setter Property="Background" Value="#1C2830" />
+    <Setter Property="BorderBrush" Value="#1C2830" />
+    <Setter Property="Foreground" Value="#FFFFFF" />
+  </Style>
+
+  <Style Selector="Button.ghost.icon-manage.on PathIcon">
+    <Setter Property="Foreground" Value="#FFFFFF" />
+  </Style>
+
+  <Style Selector="Button.ghost.icon-manage.on:pointerover /template/ ContentPresenter">
+    <Setter Property="Background" Value="#2A3A44" />
+    <Setter Property="BorderBrush" Value="#2A3A44" />
+    <Setter Property="Foreground" Value="#FFFFFF" />
+  </Style>
+
+  <Style Selector="Button.ghost.icon-manage.on:pressed /template/ ContentPresenter">
+    <Setter Property="Background" Value="#152026" />
+    <Setter Property="BorderBrush" Value="#152026" />
+    <Setter Property="Foreground" Value="#FFFFFF" />
+  </Style>
+
+  <Style Selector="Button.ghost.icon-manage.on:pointerover PathIcon">
+    <Setter Property="Foreground" Value="#FFFFFF" />
+  </Style>
+
+  <Style Selector="Button.ghost.icon-manage.on:pressed PathIcon">
+    <Setter Property="Foreground" Value="#FFFFFF" />
+  </Style>
+
   <Style Selector="StackPanel.row-actions">
     <Setter Property="Opacity" Value="0" />
     <Setter Property="IsHitTestVisible" Value="False" />
@@ -671,6 +707,10 @@
   <Style Selector="Border.item-row:pointerover StackPanel.row-actions">
     <Setter Property="Opacity" Value="1" />
     <Setter Property="IsHitTestVisible" Value="True" />
+  </Style>
+
+  <Style Selector="Border.item-row.selected">
+    <Setter Property="Background" Value="#F7F3EB" />
   </Style>
 
   <Style Selector="Border.item-row:focus-within StackPanel.row-actions">
@@ -864,5 +904,142 @@
     <Setter Property="CornerRadius" Value="4" />
     <Setter Property="Foreground" Value="#1C2830" />
     <Setter Property="Background" Value="#EFEAE0" />
+  </Style>
+
+  <Style Selector="Button.select-check">
+    <Setter Property="Width" Value="22" />
+    <Setter Property="Height" Value="22" />
+    <Setter Property="MinWidth" Value="22" />
+    <Setter Property="MinHeight" Value="22" />
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="CornerRadius" Value="6" />
+    <Setter Property="Background" Value="#FFFCF8" />
+    <Setter Property="BorderBrush" Value="#C9BBA6" />
+    <Setter Property="BorderThickness" Value="1.5" />
+    <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="HorizontalContentAlignment" Value="Center" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+  </Style>
+
+  <Style Selector="Button.select-check /template/ ContentPresenter">
+    <Setter Property="Background" Value="#FFFCF8" />
+    <Setter Property="BorderBrush" Value="#C9BBA6" />
+    <Setter Property="CornerRadius" Value="6" />
+  </Style>
+
+  <Style Selector="Button.select-check:pointerover /template/ ContentPresenter">
+    <Setter Property="Background" Value="#F7F3EB" />
+    <Setter Property="BorderBrush" Value="#1C2830" />
+  </Style>
+
+  <Style Selector="Button.select-check.checked">
+    <Setter Property="Background" Value="#1C2830" />
+    <Setter Property="BorderBrush" Value="#1C2830" />
+  </Style>
+
+  <Style Selector="Button.select-check.checked /template/ ContentPresenter">
+    <Setter Property="Background" Value="#1C2830" />
+    <Setter Property="BorderBrush" Value="#1C2830" />
+  </Style>
+
+  <Style Selector="Button.select-check.checked PathIcon">
+    <Setter Property="Foreground" Value="#FFFFFF" />
+  </Style>
+
+  <Style Selector="Button.select-check.partial">
+    <Setter Property="Background" Value="#1C2830" />
+    <Setter Property="BorderBrush" Value="#1C2830" />
+  </Style>
+
+  <Style Selector="Button.select-check.partial /template/ ContentPresenter">
+    <Setter Property="Background" Value="#1C2830" />
+    <Setter Property="BorderBrush" Value="#1C2830" />
+  </Style>
+
+  <Style Selector="Button.select-check.partial PathIcon">
+    <Setter Property="Foreground" Value="#FFFFFF" />
+  </Style>
+
+  <Style Selector="Border.bulk-action-bar">
+    <Setter Property="Background" Value="#FFFCF8" />
+    <Setter Property="BorderBrush" Value="#E4DDD0" />
+    <Setter Property="BorderThickness" Value="0,1,0,0" />
+    <Setter Property="Padding" Value="28,10" />
+    <Setter Property="BoxShadow" Value="0 -6 14 -4 #221A2630" />
+  </Style>
+
+  <Style Selector="Button.assign-trigger">
+    <Setter Property="Background" Value="#FFFCF8" />
+    <Setter Property="BorderBrush" Value="#E4DDD0" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="Padding" Value="12,7" />
+    <Setter Property="CornerRadius" Value="10" />
+    <Setter Property="Foreground" Value="#1C2830" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="MinWidth" Value="132" />
+  </Style>
+
+  <Style Selector="Button.assign-trigger PathIcon">
+    <Setter Property="Foreground" Value="#5C6B73" />
+  </Style>
+
+  <Style Selector="Button.assign-trigger:pointerover /template/ ContentPresenter">
+    <Setter Property="Background" Value="#F7F3EB" />
+    <Setter Property="BorderBrush" Value="#D5CBBA" />
+    <Setter Property="Foreground" Value="#1C2830" />
+  </Style>
+
+  <Style Selector="Button.assign-trigger.open">
+    <Setter Property="Background" Value="#F7F3EB" />
+    <Setter Property="BorderBrush" Value="#1C2830" />
+  </Style>
+
+  <Style Selector="Button.assign-trigger.open /template/ ContentPresenter">
+    <Setter Property="Background" Value="#F7F3EB" />
+    <Setter Property="BorderBrush" Value="#1C2830" />
+    <Setter Property="Foreground" Value="#1C2830" />
+  </Style>
+
+  <Style Selector="Button.assign-trigger:disabled">
+    <Setter Property="Opacity" Value="0.45" />
+  </Style>
+
+  <Style Selector="Border.assign-menu">
+    <Setter Property="Background" Value="#FFFCF8" />
+    <Setter Property="BorderBrush" Value="#E4DDD0" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="12" />
+    <Setter Property="Padding" Value="6" />
+    <Setter Property="MinWidth" Value="228" />
+    <Setter Property="BoxShadow" Value="0 10 24 -6 #331A2630" />
+    <Setter Property="ZIndex" Value="30" />
+  </Style>
+
+  <Style Selector="Button.assign-option">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="Padding" Value="10,8" />
+    <Setter Property="CornerRadius" Value="8" />
+    <Setter Property="Foreground" Value="#1C2830" />
+    <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
+  </Style>
+
+  <Style Selector="Button.assign-option /template/ ContentPresenter">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderBrush" Value="Transparent" />
+  </Style>
+
+  <Style Selector="Button.assign-option:pointerover /template/ ContentPresenter">
+    <Setter Property="Background" Value="#F7F3EB" />
+    <Setter Property="BorderBrush" Value="Transparent" />
+    <Setter Property="Foreground" Value="#1C2830" />
+  </Style>
+
+  <Style Selector="Button.assign-option:pressed /template/ ContentPresenter">
+    <Setter Property="Background" Value="#EFEAE0" />
+    <Setter Property="BorderBrush" Value="Transparent" />
+    <Setter Property="Foreground" Value="#1C2830" />
   </Style>
 </Styles>

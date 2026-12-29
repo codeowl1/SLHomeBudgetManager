@@ -141,6 +141,56 @@ public static class SampleBudget
         => BudgetArchive.FromSingleYear(Create(), BudgetArchive.CurrentCalendarYear);
 
     /// <summary>
+    /// Living Expenses preview with a large Uncategorized group, used by the bulk-assign mockup screenshots.
+    /// Default sample data stays unchanged so seed totals and verifiers keep matching the workbook.
+    /// </summary>
+    public static BudgetSnapshot CreateBulkAssignPreview()
+    {
+        var snapshot = Create();
+        var living = snapshot.FindCategory(LivingExpensesId)
+            ?? throw new InvalidOperationException("Living Expenses missing.");
+
+        foreach (var item in BulkAssignUncategorizedItems)
+        {
+            living.AddItem(item, BudgetCategory.UncategorizedId);
+        }
+
+        snapshot.Recalculate();
+        return snapshot;
+    }
+
+    private static readonly BudgetItem[] BulkAssignUncategorizedItems =
+    [
+        new("Amazon Marketplace", 186.40m),
+        new("Chemist Warehouse", 94.20m),
+        new("Haircut", 280.00m),
+        new("Netflix", 275.88m),
+        new("Spotify", 155.88m),
+        new("Audible", 179.40m),
+        new("News subscription", 120.00m),
+        new("Dry cleaning", 96.00m),
+        new("Postage", 42.50m),
+        new("Hardware store", 164.00m),
+        new("Garden centre", 210.00m),
+        new("Officeworks", 78.30m),
+        new("Kmart household", 132.00m),
+        new("Birthday gifts", 240.00m),
+        new("School photos", 65.00m),
+        new("Parking", 88.00m),
+        new("Tolls", 146.70m),
+        new("Coffee pods", 112.00m),
+        new("Batteries", 28.40m),
+        new("Light globes", 36.00m),
+        new("Cleaning products", 74.50m),
+        new("Takeaway", 320.00m),
+        new("Uber", 98.60m),
+        new("Stationery", 41.20m),
+        new("Phone case", 39.00m),
+        new("Streaming rental", 24.99m),
+        new("Miscellaneous cash", 150.00m)
+    ];
+
+    /// <summary>
     /// Optional three-year preview used for History screenshots. Default sample data stays a single year.
     /// </summary>
     public static BudgetArchive CreateHistoryPreview()

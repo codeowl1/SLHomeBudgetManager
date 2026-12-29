@@ -149,7 +149,7 @@ public sealed class MainWindowViewModel : ViewModelBase
         CloseSettingsCommand = new RelayCommand(CloseSettings);
         SelectBackupTabCommand = new RelayCommand(_ => SettingsBackupTab = true);
         SelectCloudSyncTabCommand = new RelayCommand(_ => SettingsBackupTab = false);
-        ConnectGoogleDriveCommand = new RelayCommand(_ => _ = ConnectGoogleDriveAsync(), _ => !_isDriveBusy);
+        ConnectGoogleDriveCommand = new RelayCommand(_ => _ = ConnectGoogleDriveAsync(), _ => CanConnectGoogleDrive);
         DisconnectGoogleDriveCommand = new RelayCommand(DisconnectGoogleDrive, _ => IsDriveConnected && !_isDriveBusy);
         CreateSharedBudgetCommand = new RelayCommand(_ => _ = CreateSharedBudgetAsync(), _ => !_isDriveBusy);
         OpenSharedBudgetCommand = new RelayCommand(_ => _ = OpenSharedBudgetAsync(), _ => !_isDriveBusy);
@@ -696,7 +696,17 @@ public sealed class MainWindowViewModel : ViewModelBase
 
     public bool HasShareStatusText => !string.IsNullOrWhiteSpace(_shareStatusText);
 
-    public bool ShowDriveUnconfiguredMessage => !GoogleDriveBuildConfig.IsConfigured && !_previewDriveConfigured;
+    public const string DriveUnconfiguredMessageText = "Google Drive sync isn't configured in this build.";
+
+    public string DriveUnconfiguredMessage => DriveUnconfiguredMessageText;
+
+    public bool IsDriveBuildConfigured => GoogleDriveBuildConfig.IsConfigured || _previewDriveConfigured;
+
+    public bool ShowDriveUnconfiguredMessage => !IsDriveBuildConfigured;
+
+    public bool CanConnectGoogleDrive => IsDriveBuildConfigured && !_isDriveBusy;
+
+    public string? ConnectGoogleDriveTooltip => ShowDriveUnconfiguredMessage ? DriveUnconfiguredMessageText : null;
 
     private bool _previewDriveConnected;
     private bool _previewDriveConfigured;
@@ -1642,11 +1652,8 @@ public sealed class MainWindowViewModel : ViewModelBase
 
     private async Task ConnectGoogleDriveAsync()
     {
-        if (!GoogleDriveBuildConfig.IsConfigured && !_previewDriveConfigured)
+        if (!IsDriveBuildConfigured)
         {
-            DriveErrorText = "Google Drive sync isn't configured in this build.";
-            SettingsBackupTab = false;
-            IsSettingsVisible = true;
             return;
         }
 
@@ -1870,7 +1877,10 @@ public sealed class MainWindowViewModel : ViewModelBase
         OnPropertyChanged(nameof(ShowDriveChoiceActions));
         OnPropertyChanged(nameof(ShowSidebarSyncStatus));
         OnPropertyChanged(nameof(DriveStatusIsError));
+        OnPropertyChanged(nameof(IsDriveBuildConfigured));
         OnPropertyChanged(nameof(ShowDriveUnconfiguredMessage));
+        OnPropertyChanged(nameof(CanConnectGoogleDrive));
+        OnPropertyChanged(nameof(ConnectGoogleDriveTooltip));
         RaiseCommand(ConnectGoogleDriveCommand);
         RaiseCommand(DisconnectGoogleDriveCommand);
         RaiseCommand(CreateSharedBudgetCommand);

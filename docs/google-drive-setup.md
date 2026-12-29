@@ -2,7 +2,7 @@
 
 SL Home Budget Manager can share one `budget.json` file through Google Drive. The app talks to Google with its own `HttpClient` code. Do not add Google API NuGet packages.
 
-Drive sync stays optional. If this build has no Google credentials, **Settings → Cloud Sync → Connect Google Drive** shows `Google Drive sync isn't configured in this build.`
+Drive sync stays optional. If this build has no Google credentials, **Settings → Cloud Sync** shows a muted line: `Google Drive sync isn't configured in this build.` **Connect Google Drive** stays disabled, with that same explanation as a tooltip.
 
 ## 1. Create a Google Cloud project
 

@@ -144,6 +144,14 @@ internal static class ScreenshotRunner
                 vm.SelectCloudSyncTabCommand.Execute(null);
             }
         });
+        Capture(outputDir, "dashboard", "settings-cloud-sync-unconfigured.png", 1440, 980, window =>
+        {
+            if (window.DataContext is MainWindowViewModel vm)
+            {
+                vm.OpenSettingsCommand.Execute(null);
+                vm.SelectCloudSyncTabCommand.Execute(null);
+            }
+        });
         Capture(outputDir, "dashboard", "settings-cloud-sync-connected.png", 1440, 980, window =>
         {
             if (window.DataContext is MainWindowViewModel vm)

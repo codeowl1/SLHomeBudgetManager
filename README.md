@@ -154,6 +154,14 @@ Verify bulk assign, filter-stable selection, persistence, and year isolation:
 dotnet run --project src/SLHomeBudgetManager/SLHomeBudgetManager.csproj -- --verify-bulk-assign
 ```
 
+Dashboard **Total Remaining** figures are colour-coded by sign after rounding to cents: green (`#1F8A4C`, matching Total Income) when positive, red (`#C23B3B`, matching Total Outgoing) when negative, and the normal dark money colour (`#1C2830`) when the displayed amount is zero. The orange **Total Remaining** labels stay unchanged. The headline amount follows the selected period, and the KPI sub-values plus the Source table row update when items change.
+
+Verify the remaining sign-to-colour mapping without launching the UI:
+
+```bash
+dotnet run --project src/SLHomeBudgetManager/SLHomeBudgetManager.csproj -- --verify-remaining-colour
+```
+
 Verify multi-year migration, cloning, trend math, and persistence:
 
 ```bash

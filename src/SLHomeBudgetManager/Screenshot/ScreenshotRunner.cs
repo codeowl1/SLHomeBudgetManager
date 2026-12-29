@@ -31,6 +31,9 @@ internal static class ScreenshotRunner
 
         Capture(outputDir, "dashboard", "dashboard.png", 1440, 980, ShowPreviewUpdate);
         Capture(outputDir, "dashboard", "dashboard_source_header_border.png", 1440, 980);
+        Capture(outputDir, "dashboard", "remaining-positive.png", 1440, 980);
+        Capture(outputDir, "dashboard", "remaining-negative.png", 1440, 980, MakeRemainingNegative);
+        Capture(outputDir, "dashboard", "remaining-zero.png", 1440, 980, MakeRemainingZero);
         Capture(outputDir, "living-expenses", "living-expenses-detail.png", 1440, 1280);
         Capture(outputDir, "debt", "debt-detail.png", 1440, 900);
         Capture(outputDir, "income", "income-detail.png", 1440, 900);
@@ -449,6 +452,51 @@ internal static class ScreenshotRunner
                 return;
             }
         }
+    }
+
+    private static void MakeRemainingNegative(MainWindow window)
+    {
+        if (window.DataContext is not MainWindowViewModel vm)
+        {
+            return;
+        }
+
+        vm.ShowPage(SampleBudget.DebtId);
+        if (vm.CategoryPage is null)
+        {
+            return;
+        }
+
+        string? mortgageId = null;
+        for (var i = 0; i < vm.CategoryPage.VisibleLines.Count; i++)
+        {
+            if (string.Equals(vm.CategoryPage.VisibleLines[i].Name, "Mortgage", StringComparison.Ordinal))
+            {
+                mortgageId = vm.CategoryPage.VisibleLines[i].Id;
+                break;
+            }
+        }
+
+        if (mortgageId is null)
+        {
+            return;
+        }
+
+        vm.CategoryPage.EditItemCommand.Execute(mortgageId);
+        vm.CategoryPage.Editor.AmountText = "62000";
+        vm.CategoryPage.Editor.SaveCommand.Execute(null);
+        vm.ShowPage(MainWindowViewModel.DashboardPageId);
+    }
+
+    private static void MakeRemainingZero(MainWindow window)
+    {
+        if (window.DataContext is not MainWindowViewModel vm)
+        {
+            return;
+        }
+
+        vm.OpenStartFreshCommand.Execute(null);
+        vm.ZeroAllAmountsCommand.Execute(null);
     }
 
     private static void ShowPreviewUpdate(MainWindow window)

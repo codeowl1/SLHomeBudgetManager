@@ -487,6 +487,43 @@
       </Border>
     </Border>
 
+    <Border x:Name="BulkAssignHintOverlay"
+            IsVisible="False"
+            IsHitTestVisible="False"
+            Opacity="0"
+            Background="#550E1519"
+            PointerPressed="OnBulkAssignHintPressed">
+      <Border.Transitions>
+        <Transitions>
+          <DoubleTransition Property="Opacity" Duration="0:0:0.22" />
+        </Transitions>
+      </Border.Transitions>
+      <Border Width="460"
+              MaxWidth="460"
+              Margin="32"
+              Background="#FFFCF8"
+              BorderBrush="#E4DDD0"
+              BorderThickness="1"
+              CornerRadius="16"
+              Padding="24"
+              HorizontalAlignment="Center"
+              VerticalAlignment="Center"
+              BoxShadow="0 10 24 -6 #331A2630">
+        <StackPanel Spacing="8">
+          <TextBlock Text="BULK ASSIGN" Classes="eyebrow" />
+          <TextBlock Text="Bulk assign"
+                     FontSize="22"
+                     FontWeight="SemiBold"
+                     Foreground="#1C2830" />
+          <TextBlock Text="Tick the items you want to move, then use the controls at the bottom of the window to assign them to a subcategory."
+                     Classes="muted"
+                     TextWrapping="Wrap"
+                     FontSize="13"
+                     LineHeight="20" />
+        </StackPanel>
+      </Border>
+    </Border>
+
     <Border IsVisible="{Binding IsReleaseNotesVisible}"
             Background="#990E1519"
             PointerPressed="OnReleaseNotesBackdropPressed">

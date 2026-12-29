@@ -9,6 +9,10 @@ public sealed class PeriodTotalsRowViewModel : ViewModelBase
     private string _fortnightlyText = string.Empty;
     private string _monthlyText = string.Empty;
     private string _yearlyText = string.Empty;
+    private IBrush _weeklyBrush = RemainingColour.ZeroBrush;
+    private IBrush _fortnightlyBrush = RemainingColour.ZeroBrush;
+    private IBrush _monthlyBrush = RemainingColour.ZeroBrush;
+    private IBrush _yearlyBrush = RemainingColour.ZeroBrush;
 
     public PeriodTotalsRowViewModel(string label, decimal yearlyAmount, string accentHex, string labelForegroundHex, string fillHex)
     {
@@ -45,6 +49,30 @@ public sealed class PeriodTotalsRowViewModel : ViewModelBase
         private set => SetProperty(ref _yearlyText, value);
     }
 
+    public IBrush WeeklyBrush
+    {
+        get => _weeklyBrush;
+        private set => SetProperty(ref _weeklyBrush, value);
+    }
+
+    public IBrush FortnightlyBrush
+    {
+        get => _fortnightlyBrush;
+        private set => SetProperty(ref _fortnightlyBrush, value);
+    }
+
+    public IBrush MonthlyBrush
+    {
+        get => _monthlyBrush;
+        private set => SetProperty(ref _monthlyBrush, value);
+    }
+
+    public IBrush YearlyBrush
+    {
+        get => _yearlyBrush;
+        private set => SetProperty(ref _yearlyBrush, value);
+    }
+
     public IBrush AccentBrush { get; }
 
     public IBrush LabelForeground { get; }
@@ -53,9 +81,16 @@ public sealed class PeriodTotalsRowViewModel : ViewModelBase
 
     public void Update(decimal yearlyAmount)
     {
-        WeeklyText = MoneyMath.Format(MoneyMath.WeeklyFromYearly(yearlyAmount));
-        FortnightlyText = MoneyMath.Format(MoneyMath.FortnightlyFromYearly(yearlyAmount));
-        MonthlyText = MoneyMath.Format(MoneyMath.MonthlyFromYearly(yearlyAmount));
+        var weekly = MoneyMath.WeeklyFromYearly(yearlyAmount);
+        var fortnightly = MoneyMath.FortnightlyFromYearly(yearlyAmount);
+        var monthly = MoneyMath.MonthlyFromYearly(yearlyAmount);
+        WeeklyText = MoneyMath.Format(weekly);
+        FortnightlyText = MoneyMath.Format(fortnightly);
+        MonthlyText = MoneyMath.Format(monthly);
         YearlyText = MoneyMath.Format(yearlyAmount);
+        WeeklyBrush = RemainingColour.BrushFor(weekly);
+        FortnightlyBrush = RemainingColour.BrushFor(fortnightly);
+        MonthlyBrush = RemainingColour.BrushFor(monthly);
+        YearlyBrush = RemainingColour.BrushFor(yearlyAmount);
     }
 }

@@ -8,6 +8,7 @@
   <Application.Resources>
     <conv:CurrencyConverter x:Key="CurrencyConverter" />
     <conv:PercentConverter x:Key="PercentConverter" />
+    <conv:RemainingColourConverter x:Key="RemainingColourConverter" />
     <SolidColorBrush x:Key="AppBackgroundBrush" Color="#F3F0E8" />
     <SolidColorBrush x:Key="SurfaceBrush" Color="#FFFcf8" />
     <SolidColorBrush x:Key="SidebarBrush" Color="#1C2830" />

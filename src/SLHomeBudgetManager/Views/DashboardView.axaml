@@ -83,20 +83,20 @@
           <StackPanel Spacing="8">
             <TextBlock Text="{Binding Remaining.Title}" FontWeight="SemiBold" Foreground="{Binding Remaining.AccentBrush}" />
             <TextBlock Text="{Binding Remaining.Caption}" Classes="muted" />
-            <TextBlock Text="{Binding RemainingHero}" FontSize="28" Classes="money" />
+            <TextBlock Text="{Binding RemainingHero}" FontSize="28" Classes="money" Foreground="{Binding RemainingHeroBrush}" />
             <TextBlock Text="{Binding HeroPeriodLabel}" Classes="muted" />
             <Grid ColumnDefinitions="*,*,*" Margin="0,6,0,0">
               <StackPanel>
                 <TextBlock Text="Fortnightly" Classes="muted" />
-                <TextBlock Text="{Binding Remaining.FortnightlyText}" Classes="money" />
+                <TextBlock Text="{Binding Remaining.FortnightlyText}" Classes="money" Foreground="{Binding Remaining.FortnightlyBrush}" />
               </StackPanel>
               <StackPanel Grid.Column="1">
                 <TextBlock Text="Monthly" Classes="muted" />
-                <TextBlock Text="{Binding Remaining.MonthlyText}" Classes="money" />
+                <TextBlock Text="{Binding Remaining.MonthlyText}" Classes="money" Foreground="{Binding Remaining.MonthlyBrush}" />
               </StackPanel>
               <StackPanel Grid.Column="2">
                 <TextBlock Text="Yearly" Classes="muted" />
-                <TextBlock Text="{Binding Remaining.YearlyText}" Classes="money" />
+                <TextBlock Text="{Binding Remaining.YearlyText}" Classes="money" Foreground="{Binding Remaining.YearlyBrush}" />
               </StackPanel>
             </Grid>
           </StackPanel>
@@ -140,10 +140,10 @@
           <Border Background="{Binding RemainingRow.FillBrush}" BorderBrush="{Binding RemainingRow.AccentBrush}" BorderThickness="4,0,0,1" Padding="14,12,18,12" CornerRadius="0,0,14,14">
             <Grid ColumnDefinitions="2.2*,*,*,*,*">
               <TextBlock Text="{Binding RemainingRow.Label}" FontWeight="SemiBold" Foreground="{Binding RemainingRow.LabelForeground}" VerticalAlignment="Center" />
-              <TextBlock Grid.Column="1" Text="{Binding RemainingRow.WeeklyText}" Classes="money" HorizontalAlignment="Right" />
-              <TextBlock Grid.Column="2" Text="{Binding RemainingRow.FortnightlyText}" Classes="money" HorizontalAlignment="Right" />
-              <TextBlock Grid.Column="3" Text="{Binding RemainingRow.MonthlyText}" Classes="money" HorizontalAlignment="Right" />
-              <TextBlock Grid.Column="4" Text="{Binding RemainingRow.YearlyText}" Classes="money" HorizontalAlignment="Right" />
+              <TextBlock Grid.Column="1" Text="{Binding RemainingRow.WeeklyText}" Classes="money" Foreground="{Binding RemainingRow.WeeklyBrush}" HorizontalAlignment="Right" />
+              <TextBlock Grid.Column="2" Text="{Binding RemainingRow.FortnightlyText}" Classes="money" Foreground="{Binding RemainingRow.FortnightlyBrush}" HorizontalAlignment="Right" />
+              <TextBlock Grid.Column="3" Text="{Binding RemainingRow.MonthlyText}" Classes="money" Foreground="{Binding RemainingRow.MonthlyBrush}" HorizontalAlignment="Right" />
+              <TextBlock Grid.Column="4" Text="{Binding RemainingRow.YearlyText}" Classes="money" Foreground="{Binding RemainingRow.YearlyBrush}" HorizontalAlignment="Right" />
             </Grid>
           </Border>
         </StackPanel>

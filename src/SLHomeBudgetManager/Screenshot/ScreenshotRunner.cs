@@ -31,6 +31,9 @@ internal static class ScreenshotRunner
 
         Capture(outputDir, "dashboard", "dashboard.png", 1440, 980, ShowPreviewUpdate);
         Capture(outputDir, "dashboard", "dashboard_source_header_border.png", 1440, 980);
+        Capture(outputDir, "dashboard", "remaining-positive.png", 1440, 980);
+        Capture(outputDir, "dashboard", "remaining-negative.png", 1440, 980, MakeRemainingNegative);
+        Capture(outputDir, "dashboard", "remaining-zero.png", 1440, 980, MakeRemainingZero);
         Capture(outputDir, "living-expenses", "living-expenses-detail.png", 1440, 1280);
         Capture(outputDir, "debt", "debt-detail.png", 1440, 900);
         Capture(outputDir, "income", "income-detail.png", 1440, 900);
@@ -180,7 +183,9 @@ internal static class ScreenshotRunner
             }
         });
         CaptureBulkAssignToolbar(outputDir, "bulk-assign-toolbar.png", 1440, 980);
+        CaptureBulkAssignHint(outputDir, "bulk-assign-hint.png", 1440, 980);
         CaptureBulkAssignMockup(outputDir, "bulk-assign-mode.png", 1440, 980, selectMode: true, openAssignMenu: false);
+        CaptureBulkAssignMockup(outputDir, "bulk-assign-toggle-disabled.png", 1440, 980, selectMode: true, openAssignMenu: false);
         CaptureBulkAssignMockup(outputDir, "bulk-assign-dropdown.png", 1440, 980, selectMode: true, openAssignMenu: true);
         return 0;
     }
@@ -261,6 +266,37 @@ internal static class ScreenshotRunner
         window.Close();
     }
 
+    private static void CaptureBulkAssignHint(
+        string outputDir,
+        string fileName,
+        double width,
+        double height)
+    {
+        var window = App.CreateMainWindow(
+            "living-expenses",
+            checkForUpdatesOnStartup: false,
+            bulkAssignPreview: true);
+        window.Width = width;
+        window.Height = height;
+        window.WindowState = WindowState.Normal;
+        window.Show();
+        Pump();
+        Pump();
+
+        if (window.DataContext is MainWindowViewModel vm && vm.CategoryPage is not null)
+        {
+            vm.CategoryPage.EnterSelectMode();
+        }
+
+        Pump();
+        Thread.Sleep(280);
+        Pump();
+        Pump();
+
+        SaveFrame(window, outputDir, fileName, "living-expenses");
+        window.Close();
+    }
+
     private static void CaptureBulkAssignMockup(
         string outputDir,
         string fileName,
@@ -286,6 +322,7 @@ internal static class ScreenshotRunner
             if (selectMode)
             {
                 page.EnterSelectMode();
+                page.DismissBulkAssignHint();
                 SelectFirstUncategorizedItems(page, 3);
                 if (openAssignMenu)
                 {
@@ -449,6 +486,51 @@ internal static class ScreenshotRunner
                 return;
             }
         }
+    }
+
+    private static void MakeRemainingNegative(MainWindow window)
+    {
+        if (window.DataContext is not MainWindowViewModel vm)
+        {
+            return;
+        }
+
+        vm.ShowPage(SampleBudget.DebtId);
+        if (vm.CategoryPage is null)
+        {
+            return;
+        }
+
+        string? mortgageId = null;
+        for (var i = 0; i < vm.CategoryPage.VisibleLines.Count; i++)
+        {
+            if (string.Equals(vm.CategoryPage.VisibleLines[i].Name, "Mortgage", StringComparison.Ordinal))
+            {
+                mortgageId = vm.CategoryPage.VisibleLines[i].Id;
+                break;
+            }
+        }
+
+        if (mortgageId is null)
+        {
+            return;
+        }
+
+        vm.CategoryPage.EditItemCommand.Execute(mortgageId);
+        vm.CategoryPage.Editor.AmountText = "62000";
+        vm.CategoryPage.Editor.SaveCommand.Execute(null);
+        vm.ShowPage(MainWindowViewModel.DashboardPageId);
+    }
+
+    private static void MakeRemainingZero(MainWindow window)
+    {
+        if (window.DataContext is not MainWindowViewModel vm)
+        {
+            return;
+        }
+
+        vm.OpenStartFreshCommand.Execute(null);
+        vm.ZeroAllAmountsCommand.Execute(null);
     }
 
     private static void ShowPreviewUpdate(MainWindow window)

@@ -41,6 +41,11 @@ internal static class Program
             return BulkAssignVerifier.Run();
         }
 
+        if (HasFlag(args, "--verify-remaining-colour"))
+        {
+            return RemainingColourVerifier.Run();
+        }
+
         AppInstanceMutex.Acquire();
         BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
         return 0;

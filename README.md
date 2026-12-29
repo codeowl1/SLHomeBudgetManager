@@ -146,12 +146,20 @@ Verify add/edit/delete recalculation and JSON round-trip without launching the U
 dotnet run --project src/SLHomeBudgetManager/SLHomeBudgetManager.csproj -- --verify-crud
 ```
 
-On a category tab with subcategories on, **Bulk assign** enters a selection mode. Tick rows or use a group select-all, filter without losing ticks, then **Assign to** a subcategory or **Uncategorised**. **Cancel** or Escape leaves the budget unchanged.
+On a category tab with subcategories on, **Bulk assign** enters a selection mode. A short hint overlay fades in, stays about 2.5 seconds, then fades out; click anywhere or Escape dismisses it early. Tick rows or use a group select-all, filter without losing ticks, then **Assign to** a subcategory or **Uncategorised**. **Cancel** or Escape leaves the budget unchanged.
 
 Verify bulk assign, filter-stable selection, persistence, and year isolation:
 
 ```bash
 dotnet run --project src/SLHomeBudgetManager/SLHomeBudgetManager.csproj -- --verify-bulk-assign
+```
+
+Dashboard **Total Remaining** figures are colour-coded by sign after rounding to cents: green (`#1F8A4C`, matching Total Income) when positive, red (`#C23B3B`, matching Total Outgoing) when negative, and the normal dark money colour (`#1C2830`) when the displayed amount is zero. The orange **Total Remaining** labels stay unchanged. The headline amount follows the selected period, and the KPI sub-values plus the Source table row update when items change. The Budget Summary subtitle is also sign-aware: a surplus keeps `Weekly surplus $X · yearly surplus $Y. Income covers outgoing with a small buffer.`, a shortfall reads `Weekly shortfall $X · yearly shortfall $Y. Outgoing is higher than income.` with unsigned amounts, and a zero remaining reads `Income exactly covers outgoing.`
+
+Verify the remaining sign-to-colour mapping without launching the UI:
+
+```bash
+dotnet run --project src/SLHomeBudgetManager/SLHomeBudgetManager.csproj -- --verify-remaining-colour
 ```
 
 Verify multi-year migration, cloning, trend math, and persistence:

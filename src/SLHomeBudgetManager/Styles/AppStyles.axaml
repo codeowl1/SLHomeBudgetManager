@@ -658,6 +658,22 @@
     <Setter Property="HorizontalAlignment" Value="Right" />
   </Style>
 
+  <Style Selector="Button.subcategory-toggle:disabled Border.toggle-track">
+    <Setter Property="Background" Value="#C5CDD1" />
+  </Style>
+
+  <Style Selector="Button.subcategory-toggle:disabled Border.toggle-track.on">
+    <Setter Property="Background" Value="#8A969C" />
+  </Style>
+
+  <Style Selector="Button.subcategory-toggle:disabled Border.toggle-thumb">
+    <Setter Property="Background" Value="#E8E4DC" />
+  </Style>
+
+  <Style Selector="Button.subcategory-toggle:disabled Border.toggle-thumb.on">
+    <Setter Property="Background" Value="#E8E4DC" />
+  </Style>
+
   <Style Selector="Button.ghost.icon-manage">
     <Setter Property="Width" Value="36" />
     <Setter Property="Height" Value="36" />

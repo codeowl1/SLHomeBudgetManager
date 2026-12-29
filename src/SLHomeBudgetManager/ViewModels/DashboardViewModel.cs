@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.Windows.Input;
+using Avalonia.Media;
 using SLHomeBudgetManager.Models;
 
 namespace SLHomeBudgetManager.ViewModels;
@@ -12,6 +13,7 @@ public sealed class DashboardViewModel : ViewModelBase
     private string _incomeHero = string.Empty;
     private string _outgoingHero = string.Empty;
     private string _remainingHero = string.Empty;
+    private IBrush _remainingHeroBrush = RemainingColour.ZeroBrush;
     private string _livingWeeklyText = string.Empty;
     private string _livingMonthlyText = string.Empty;
     private string _livingYearlyText = string.Empty;
@@ -88,6 +90,7 @@ public sealed class DashboardViewModel : ViewModelBase
         IncomeHero = Income.AmountFor(period);
         OutgoingHero = Outgoing.AmountFor(period);
         RemainingHero = Remaining.AmountFor(period);
+        RemainingHeroBrush = Remaining.AmountBrushFor(period);
     }
 
     public void Refresh()
@@ -114,7 +117,7 @@ public sealed class DashboardViewModel : ViewModelBase
         LivingWeeklyText = MoneyMath.Format(living.WeeklyAmount);
         LivingMonthlyText = MoneyMath.Format(living.MonthlyAmount);
         LivingYearlyText = MoneyMath.Format(living.YearlyAmount);
-        SurplusNote = "Weekly surplus " + Remaining.WeeklyText + " · yearly surplus " + Remaining.YearlyText + ". Income covers outgoing with a small buffer.";
+        SurplusNote = RemainingColour.FormatSummaryNote(Remaining.WeeklyAmount, Remaining.YearlyAmount);
 
         LivingSubcategories.Clear();
         if (living.SubcategoriesEnabled)
@@ -225,5 +228,11 @@ public sealed class DashboardViewModel : ViewModelBase
     {
         get => _remainingHero;
         private set => SetProperty(ref _remainingHero, value);
+    }
+
+    public IBrush RemainingHeroBrush
+    {
+        get => _remainingHeroBrush;
+        private set => SetProperty(ref _remainingHeroBrush, value);
     }
 }

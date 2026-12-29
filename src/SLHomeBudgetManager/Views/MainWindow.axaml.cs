@@ -1,8 +1,10 @@
 using System.ComponentModel;
 using System.Text;
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -21,6 +23,7 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        AddHandler(PointerPressedEvent, OnWindowPointerPressed, RoutingStrategies.Tunnel);
         KeyDown += OnWindowKeyDown;
         DataContextChanged += OnDataContextChanged;
         Closing += OnWindowClosing;
@@ -103,6 +106,7 @@ public partial class MainWindow : Window
             return;
         }
 
+        BulkAssignHintOverlay.IsHitTestVisible = false;
         BulkAssignHintOverlay.Opacity = 0;
         StopBulkAssignHintHideTimer();
         _bulkAssignHintHideTimer = new DispatcherTimer
@@ -221,6 +225,41 @@ public partial class MainWindow : Window
         };
         _bulkAssignHintTimer.Tick += OnBulkAssignHintTimerTick;
         _bulkAssignHintTimer.Start();
+    }
+
+    private void OnWindowPointerPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (_viewModel?.CategoryPage?.IsAssignMenuOpen != true)
+        {
+            return;
+        }
+
+        if (IsInsideAssignMenuOrTrigger(e.Source))
+        {
+            return;
+        }
+
+        _viewModel.CategoryPage.CloseAssignMenu();
+        e.Handled = true;
+    }
+
+    private static bool IsInsideAssignMenuOrTrigger(object? source)
+    {
+        for (var visual = source as Visual; visual is not null; visual = visual.GetVisualParent())
+        {
+            if (visual is Border border && border.Classes.Contains("assign-menu"))
+            {
+                return true;
+            }
+
+            if (visual is Button button
+                && string.Equals(AutomationProperties.GetName(button), "Assign to", StringComparison.Ordinal))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private void OnWindowKeyDown(object? sender, KeyEventArgs e)

@@ -1,5 +1,12 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Input;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
 using SLHomeBudgetManager.Models;
 using SLHomeBudgetManager.ViewModels;
+using SLHomeBudgetManager.Views;
 
 namespace SLHomeBudgetManager.Data;
 
@@ -18,6 +25,7 @@ internal static class BulkAssignVerifier
             failures += VerifyAssignSavesActiveYearOnly(tempDir);
             failures += VerifyCancelLeavesBudgetUnchanged(tempDir);
             failures += VerifyHintPreferencePersists(tempDir);
+            failures += VerifyAssignMenuLightDismiss();
         }
         finally
         {
@@ -316,6 +324,201 @@ internal static class BulkAssignVerifier
             "loading a backup leaves settings.json unchanged");
 
         return failures;
+    }
+
+    private static int VerifyAssignMenuLightDismiss()
+    {
+        var failures = 0;
+        EnsureHeadlessApp();
+
+        var window = App.CreateMainWindow(
+            "living-expenses",
+            checkForUpdatesOnStartup: false,
+            bulkAssignPreview: true);
+        window.Width = 1440;
+        window.Height = 980;
+        window.WindowState = WindowState.Normal;
+        window.Show();
+        Pump();
+        Pump();
+
+        try
+        {
+            var vm = window.DataContext as MainWindowViewModel
+                ?? throw new InvalidOperationException("Bulk assign window view model missing.");
+            var page = vm.CategoryPage ?? throw new InvalidOperationException("Living Expenses page missing.");
+            page.EnterSelectMode();
+            page.DismissBulkAssignHint();
+            Pump();
+            Thread.Sleep(280);
+            Pump();
+            Pump();
+
+            var amazon = FindVisibleItem(page, "Amazon Marketplace")
+                ?? throw new InvalidOperationException("Amazon Marketplace missing.");
+            page.SetItemSelected(amazon.Id, selected: true);
+            page.OpenAssignMenu();
+            Pump();
+            Pump();
+            failures += Expect(page.IsAssignMenuOpen, "assign menu opens before light-dismiss");
+
+            var menu = FindAssignMenu(window)
+                ?? throw new InvalidOperationException("Assign menu missing from the visual tree.");
+            var emptyPoint = FindEmptyDismissPoint(window, menu);
+            Click(window, emptyPoint);
+            failures += Expect(!page.IsAssignMenuOpen, "clicking an empty area closes the assign menu");
+            failures += Expect(page.IsSelectMode, "light-dismiss leaves bulk assign mode open");
+            failures += Expect(page.SelectedCount == 1, "empty-area light-dismiss does not change the selection");
+            failures += Expect(
+                FindVisibleItem(page, "Amazon Marketplace") is not null
+                    && page.FindVisibleSection(BudgetCategory.UncategorizedId)?.Lines.Any(line => line.Id == amazon.Id) == true,
+                "empty-area light-dismiss does not assign the selected item");
+
+            page.OpenAssignMenu();
+            Pump();
+            Pump();
+            failures += Expect(page.IsAssignMenuOpen, "assign menu reopens after light-dismiss");
+            window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
+            window.KeyReleaseQwerty(PhysicalKey.Escape, RawInputModifiers.None);
+            Pump();
+            failures += Expect(!page.IsAssignMenuOpen, "escape still closes the assign menu");
+            failures += Expect(page.IsSelectMode, "escape leaves bulk assign mode open after closing the menu");
+
+            page.OpenAssignMenu();
+            Pump();
+            Pump();
+            var option = FindAssignOption(window, "Food")
+                ?? throw new InvalidOperationException("Food assign option missing.");
+            Click(window, CenterOf(option, window));
+            failures += Expect(!page.IsSelectMode, "clicking an assign option still assigns and exits bulk assign");
+        }
+        finally
+        {
+            window.Close();
+        }
+
+        return failures;
+    }
+
+    private static bool _headlessReady;
+
+    private static void EnsureHeadlessApp()
+    {
+        if (_headlessReady)
+        {
+            return;
+        }
+
+        AppBuilder.Configure<App>()
+            .UseSkia()
+            .UseHeadless(new AvaloniaHeadlessPlatformOptions
+            {
+                UseHeadlessDrawing = false
+            })
+            .WithInterFont()
+            .SetupWithoutStarting();
+        _headlessReady = true;
+    }
+
+    private static void Pump()
+    {
+        Dispatcher.UIThread.RunJobs();
+        AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    private static void Click(MainWindow window, Point point)
+    {
+        window.MouseMove(point, RawInputModifiers.None);
+        window.MouseDown(point, MouseButton.Left, RawInputModifiers.None);
+        window.MouseUp(point, MouseButton.Left, RawInputModifiers.None);
+        Pump();
+        Pump();
+    }
+
+    private static Border? FindAssignMenu(MainWindow window)
+    {
+        foreach (var visual in window.GetVisualDescendants())
+        {
+            if (visual is Border border && border.Classes.Contains("assign-menu") && border.IsVisible && border.Bounds.Height > 0)
+            {
+                return border;
+            }
+        }
+
+        return null;
+    }
+
+    private static Button? FindAssignOption(MainWindow window, string name)
+    {
+        foreach (var visual in window.GetVisualDescendants())
+        {
+            if (visual is Button button
+                && button.Classes.Contains("assign-option")
+                && button.Bounds.Height > 0
+                && OptionName(button) == name)
+            {
+                return button;
+            }
+        }
+
+        return null;
+    }
+
+    private static string? OptionName(Button button)
+    {
+        foreach (var visual in button.GetVisualDescendants())
+        {
+            if (visual is TextBlock text && !string.IsNullOrWhiteSpace(text.Text) && text.Text != "ASSIGN TO")
+            {
+                return text.Text;
+            }
+        }
+
+        return button.Content as string;
+    }
+
+    private static Point FindEmptyDismissPoint(MainWindow window, Border menu)
+    {
+        var candidates = new[]
+        {
+            new Point(window.Bounds.Width * 0.62, window.Bounds.Height * 0.42),
+            new Point(window.Bounds.Width * 0.55, 220),
+            new Point(180, 220)
+        };
+
+        for (var i = 0; i < candidates.Length; i++)
+        {
+            if (!ContainsPoint(menu, window, candidates[i]))
+            {
+                return candidates[i];
+            }
+        }
+
+        return new Point(window.Bounds.Width - 40, 40);
+    }
+
+    private static bool ContainsPoint(Visual visual, Visual root, Point point)
+    {
+        var origin = visual.TranslatePoint(new Point(0, 0), root);
+        if (origin is null)
+        {
+            return false;
+        }
+
+        return point.X >= origin.Value.X
+            && point.Y >= origin.Value.Y
+            && point.X <= origin.Value.X + visual.Bounds.Width
+            && point.Y <= origin.Value.Y + visual.Bounds.Height;
+    }
+
+    private static Point CenterOf(Visual visual, Visual root)
+    {
+        var origin = visual.TranslatePoint(new Point(0, 0), root)
+            ?? throw new InvalidOperationException("Could not map a control into window coordinates.");
+        return new Point(
+            origin.X + (visual.Bounds.Width / 2),
+            origin.Y + (visual.Bounds.Height / 2));
     }
 
     private static BudgetLineViewModel? FindVisibleItem(CategoryDetailViewModel page, string name)

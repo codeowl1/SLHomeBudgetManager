@@ -146,9 +146,9 @@ Verify add/edit/delete recalculation and JSON round-trip without launching the U
 dotnet run --project src/SLHomeBudgetManager/SLHomeBudgetManager.csproj -- --verify-crud
 ```
 
-On a category tab with subcategories on, **Bulk assign** enters a selection mode. A short hint overlay fades in, stays about 2.5 seconds, then fades out; click anywhere or Escape dismisses it early. Hovering the hint holds it open so **Don't show this again** can be clicked; leaving the hint resumes the fade. That link hides the hint immediately and stores the choice in `settings.json` next to `budget.json`, so later bulk-assign entries skip the hint, including after restart or update. Backups keep budget data only: loading a backup does not overwrite this UI preference. Tick rows or use a group select-all, filter without losing ticks, then **Assign to** a subcategory or **Uncategorised**. **Cancel** or Escape leaves the budget unchanged.
+On a category tab with subcategories on, **Bulk assign** enters a selection mode. A short hint overlay fades in, stays about 2.5 seconds, then fades out; click anywhere or Escape dismisses it early. Hovering the hint holds it open so **Don't show this again** can be clicked; leaving the hint resumes the fade. That link hides the hint immediately and stores the choice in `settings.json` next to `budget.json`, so later bulk-assign entries skip the hint, including after restart or update. Backups keep budget data only: loading a backup does not overwrite this UI preference. Tick rows or use a group select-all, filter without losing ticks, then **Assign to** a subcategory or **Uncategorised**. Clicking outside the open **Assign to** list closes it without taking another action; Escape still closes it. **Cancel** or Escape leaves the budget unchanged.
 
-Verify bulk assign, filter-stable selection, persistence, year isolation, and the hint preference:
+Verify bulk assign, filter-stable selection, persistence, year isolation, the hint preference, and assign-menu light-dismiss:
 
 ```bash
 dotnet run --project src/SLHomeBudgetManager/SLHomeBudgetManager.csproj -- --verify-bulk-assign

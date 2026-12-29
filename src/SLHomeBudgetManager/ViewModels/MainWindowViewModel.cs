@@ -761,6 +761,11 @@ public sealed class MainWindowViewModel : ViewModelBase
             return;
         }
 
+        if (!TryLeaveUnsavedChanges(() => RequestExportBackup()))
+        {
+            return;
+        }
+
         ExportBackupRequested?.Invoke(this, EventArgs.Empty);
     }
 

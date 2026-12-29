@@ -179,8 +179,10 @@ internal static class UnsavedChangesVerifier
         failures += VerifyManageSubcategoriesGuard();
         failures += VerifyBulkAssignGuard();
         failures += VerifyStartFreshGuard();
+        failures += VerifyExportBackupGuard();
         failures += VerifyLoadBackupGuard();
         failures += VerifyDownloadInstallGuard();
+        failures += VerifyCheckForUpdatesStaysUnguarded();
         return failures;
     }
 
@@ -318,6 +320,57 @@ internal static class UnsavedChangesVerifier
         return failures;
     }
 
+    private static int VerifyExportBackupGuard()
+    {
+        var failures = 0;
+        var vm = CreateLivingExpensesWindow();
+        var page = RequireCategory(vm);
+        page.BeginAdd();
+        page.Editor.Name = "Back up item";
+        var exportRequested = 0;
+        vm.ExportBackupRequested += (_, _) => exportRequested++;
+
+        vm.ExportBackupCommand.Execute(null);
+        failures += Expect(vm.IsUnsavedChangesVisible, "dirty editor prompts before back up data");
+        failures += Expect(exportRequested == 0, "back up data does not start while unsaved changes are pending");
+        vm.KeepEditingCommand.Execute(null);
+        failures += Expect(exportRequested == 0, "keep editing cancels back up data");
+        failures += Expect(page.Editor.IsOpen && page.Editor.Name == "Back up item", "keep editing leaves the dirty editor open after back up data");
+
+        vm.ExportBackupCommand.Execute(null);
+        vm.DiscardUnsavedChangesCommand.Execute(null);
+        failures += Expect(exportRequested == 1, "discard continues back up data");
+        failures += Expect(!page.Editor.IsOpen, "discard closes the editor before back up data");
+
+        vm = CreateLivingExpensesWindow();
+        page = RequireCategory(vm);
+        page.BeginAdd();
+        exportRequested = 0;
+        vm.ExportBackupRequested += (_, _) => exportRequested++;
+        vm.ExportBackupCommand.Execute(null);
+        failures += Expect(!vm.IsUnsavedChangesVisible, "clean editor backs up with no prompt");
+        failures += Expect(exportRequested == 1, "clean editor starts back up data immediately");
+        failures += Expect(page.Editor.IsOpen, "clean back up data leaves the editor open");
+
+        vm = CreateLivingExpensesWindow();
+        page = RequireCategory(vm);
+        page.BeginManageSubcategories();
+        page.Manager.ShowAddForm();
+        page.Manager.NewName = "Pets";
+        exportRequested = 0;
+        vm.ExportBackupRequested += (_, _) => exportRequested++;
+        vm.ExportBackupCommand.Execute(null);
+        failures += Expect(vm.IsUnsavedChangesVisible, "dirty new subcategory form prompts before back up data");
+        failures += Expect(exportRequested == 0, "dirty subcategory form does not start back up data while pending");
+        vm.KeepEditingCommand.Execute(null);
+        failures += Expect(page.Manager.IsAddFormOpen && page.Manager.NewName == "Pets", "keep editing leaves the dirty subcategory form open after back up data");
+        vm.ExportBackupCommand.Execute(null);
+        vm.DiscardUnsavedChangesCommand.Execute(null);
+        failures += Expect(exportRequested == 1, "discard continues back up data from a dirty subcategory form");
+        failures += Expect(!page.Manager.IsOpen, "discard closes manage subcategories before back up data");
+        return failures;
+    }
+
     private static int VerifyLoadBackupGuard()
     {
         var failures = 0;
@@ -362,6 +415,21 @@ internal static class UnsavedChangesVerifier
         vm.KeepEditingCommand.Execute(null);
         failures += Expect(!vm.IsInstallingUpdate, "keep editing cancels download and install");
         failures += Expect(vm.CategoryPage is not null && vm.CategoryPage.Editor.IsOpen, "keep editing leaves the editor open after download and install");
+        return failures;
+    }
+
+    private static int VerifyCheckForUpdatesStaysUnguarded()
+    {
+        var failures = 0;
+        var vm = CreateLivingExpensesWindow();
+        var page = RequireCategory(vm);
+        page.BeginAdd();
+        page.Editor.Name = "Update check item";
+
+        failures += Expect(vm.CheckForUpdatesCommand.CanExecute(null), "check for updates stays available with a dirty editor");
+        vm.CheckForUpdatesCommand.Execute(null);
+        failures += Expect(!vm.IsUnsavedChangesVisible, "check for updates does not prompt for unsaved changes");
+        failures += Expect(page.Editor.IsOpen && page.Editor.Name == "Update check item", "check for updates leaves the dirty editor open");
         return failures;
     }
 

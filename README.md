@@ -162,7 +162,7 @@ Verify the remaining sign-to-colour mapping without launching the UI:
 dotnet run --project src/SLHomeBudgetManager/SLHomeBudgetManager.csproj -- --verify-remaining-colour
 ```
 
-Unsaved add/edit item panels, and a dirty Manage subcategories **New subcategory** form, ask before leaving. Existing subcategory rename and recolour save immediately, so they do not prompt.
+Unsaved add/edit item panels, and a dirty Manage subcategories **New subcategory** form, ask before leaving, including **Back up data** and **Load backup**. **Check for updates** stays unguarded. Existing subcategory rename and recolour save immediately, so they do not prompt.
 
 ```bash
 dotnet run --project src/SLHomeBudgetManager/SLHomeBudgetManager.csproj -- --verify-unsaved-changes

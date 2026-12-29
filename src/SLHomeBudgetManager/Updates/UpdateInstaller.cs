@@ -1,9 +1,11 @@
+using System.ComponentModel;
 using System.Diagnostics;
 using System.Net;
 using System.Net.Http.Headers;
 using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Threading;
+using SLHomeBudgetManager.Data;
 
 namespace SLHomeBudgetManager.Updates;
 
@@ -23,11 +25,26 @@ internal sealed class UpdateInstallResult
 
 internal sealed class UpdateInstaller : IDisposable
 {
+    public const string LogHint = " See Settings > Log.";
+    public const string DownloadFailedMessage = "Could not download the installer.";
+    public const string ChecksumMismatchMessage = "The downloaded installer failed SHA-256 verification.";
+    public const string SaveFailedMessage = "Could not save the update data.";
+    public const string CancelledAtPromptMessage = "Install was cancelled at the Windows prompt.";
+    public const string InstallerBlockedMessage = "The installer was blocked or cancelled.";
+    public const string CouldNotStartMessage = "Could not start the installer.";
+    public const string GenericFailureMessage = "The update could not be installed.";
+    public const string DownloadCancelledMessage = "The update download was cancelled.";
+
+    private const int ErrorCancelled = 1223;
     private static readonly TimeSpan DownloadTimeout = TimeSpan.FromMinutes(2);
     private const int MaxRedirects = 5;
 
     private readonly HttpClient _httpClient;
     private readonly bool _ownsClient;
+    private readonly bool _allowInstallOnThisPlatform;
+    private readonly Func<string, bool>? _startInstaller;
+    private readonly Action? _shutdownApp;
+    private readonly string? _updateDirectory;
 
     public UpdateInstaller()
         : this(CreateClient(AppVersion.Format(AppVersion.Current)), ownsClient: true)
@@ -35,9 +52,24 @@ internal sealed class UpdateInstaller : IDisposable
     }
 
     internal UpdateInstaller(HttpClient httpClient, bool ownsClient = false)
+        : this(httpClient, ownsClient, allowInstallOnThisPlatform: false, startInstaller: null, shutdownApp: null, updateDirectory: null)
+    {
+    }
+
+    internal UpdateInstaller(
+        HttpClient httpClient,
+        bool ownsClient,
+        bool allowInstallOnThisPlatform,
+        Func<string, bool>? startInstaller,
+        Action? shutdownApp,
+        string? updateDirectory)
     {
         _httpClient = httpClient;
         _ownsClient = ownsClient;
+        _allowInstallOnThisPlatform = allowInstallOnThisPlatform;
+        _startInstaller = startInstaller;
+        _shutdownApp = shutdownApp;
+        _updateDirectory = updateDirectory;
     }
 
     public async Task<UpdateInstallResult> InstallAsync(
@@ -46,7 +78,7 @@ internal sealed class UpdateInstaller : IDisposable
         CancellationToken cancellationToken = default,
         Action? flushPendingState = null)
     {
-        if (!OperatingSystem.IsWindows())
+        if (!OperatingSystem.IsWindows() && !_allowInstallOnThisPlatform)
         {
             return Fallback("Windows installer required. Opening the release page.");
         }
@@ -71,51 +103,126 @@ internal sealed class UpdateInstaller : IDisposable
             return Fail("The release download URL is not a trusted GitHub HTTPS address.");
         }
 
-        var updateDir = Path.Combine(Path.GetTempPath(), "SLHomeBudgetManager-Updates");
-        Directory.CreateDirectory(updateDir);
+        var updateDir = _updateDirectory ?? Path.Combine(Path.GetTempPath(), "SLHomeBudgetManager-Updates");
         var installerPath = Path.Combine(updateDir, installerName);
+        AppLog.Info("Update: starting install of " + installerName);
 
         try
         {
-            progress?.Report("Downloading…");
-            await DownloadFileAsync(installerUrl!, installerPath, progress, cancellationToken).ConfigureAwait(false);
+            try
+            {
+                Directory.CreateDirectory(updateDir);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                AppLog.Error("Update: could not create the update folder.", ex);
+                return Fail(SaveFailedMessage);
+            }
 
-            progress?.Report("Verifying download…");
-            var sumsText = await DownloadTextAsync(checksumsUrl!, cancellationToken).ConfigureAwait(false);
+            ReportProgress(progress, "Downloading…");
+            AppLog.Info("Update: downloading installer.");
+            try
+            {
+                await DownloadFileAsync(installerUrl!, installerPath, progress, cancellationToken).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+                throw;
+            }
+            catch (HttpRequestException ex)
+            {
+                TryDelete(installerPath);
+                AppLog.Error("Update: installer download failed.", ex);
+                return Fail(FormatDownloadFailure(ex));
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                TryDelete(installerPath);
+                AppLog.Error("Update: could not save the installer.", ex);
+                return Fail(SaveFailedMessage);
+            }
+
+            ReportProgress(progress, "Verifying download…");
+            AppLog.Info("Update: verifying download.");
+            string sumsText;
+            try
+            {
+                sumsText = await DownloadTextAsync(checksumsUrl!, cancellationToken).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+                throw;
+            }
+            catch (HttpRequestException ex)
+            {
+                TryDelete(installerPath);
+                AppLog.Error("Update: checksum download failed.", ex);
+                return Fail(FormatDownloadFailure(ex));
+            }
+
             if (!ReleaseAssetSelector.TryGetExpectedHash(sumsText, installerName, out var expectedHash)
                 || !ReleaseAssetSelector.FileMatchesHash(installerPath, expectedHash))
             {
                 TryDelete(installerPath);
-                return Fail("The downloaded installer failed SHA-256 verification.");
+                AppLog.Error("Update: SHA-256 verification failed for " + installerName);
+                return Fail(ChecksumMismatchMessage);
             }
 
-            progress?.Report("Starting installer…");
-            flushPendingState?.Invoke();
-            var started = Process.Start(new ProcessStartInfo(installerPath)
+            ReportProgress(progress, "Starting installer…");
+            AppLog.Info("Update: flushing pending budget data on the UI thread.");
+            if (flushPendingState is not null)
             {
-                UseShellExecute = true
-            });
-            if (started is null)
+                await RunOnUiThreadAsync(flushPendingState).ConfigureAwait(false);
+            }
+
+            AppLog.Info("Update: starting installer.");
+            bool started;
+            try
             {
-                return Fail("Could not start the downloaded installer.");
+                started = StartInstaller(installerPath);
+            }
+            catch (Win32Exception ex) when (ex.NativeErrorCode == ErrorCancelled)
+            {
+                AppLog.Error("Update: installer was cancelled at the Windows prompt.", ex);
+                return Fail(CancelledAtPromptMessage);
+            }
+            catch (Win32Exception ex)
+            {
+                AppLog.Error("Update: installer was blocked or could not start.", ex);
+                return Fail(InstallerBlockedMessage);
+            }
+
+            if (!started)
+            {
+                AppLog.Error("Update: Process.Start returned no process for the installer.");
+                return Fail(CouldNotStartMessage);
             }
 
             ShutdownApp();
+            AppLog.Info("Update: installer started; shutting down.");
             return new UpdateInstallResult
             {
                 Status = UpdateInstallStatus.Succeeded,
                 Message = "Starting installer…"
             };
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException ex)
         {
             TryDelete(installerPath);
-            return Fail("The update download was cancelled.");
+            if (cancellationToken.IsCancellationRequested)
+            {
+                AppLog.Error("Update: download was cancelled.", ex);
+                return Fail(DownloadCancelledMessage);
+            }
+
+            AppLog.Error("Update: download timed out.", ex);
+            return Fail(DownloadFailedMessage);
         }
-        catch (Exception)
+        catch (Exception ex)
         {
             TryDelete(installerPath);
-            return Fail("Could not download or verify the installer.");
+            AppLog.Error("Update: install failed.", ex);
+            return Fail(GenericFailureMessage);
         }
     }
 
@@ -127,6 +234,16 @@ internal sealed class UpdateInstaller : IDisposable
         }
     }
 
+    internal static string WithLogHint(string message)
+    {
+        if (string.IsNullOrWhiteSpace(message) || message.Contains("Settings > Log", StringComparison.Ordinal))
+        {
+            return message;
+        }
+
+        return message.TrimEnd() + LogHint;
+    }
+
     private async Task DownloadFileAsync(
         string url,
         string destinationPath,
@@ -134,7 +251,13 @@ internal sealed class UpdateInstaller : IDisposable
         CancellationToken cancellationToken)
     {
         using var response = await SendValidatedAsync(url, cancellationToken).ConfigureAwait(false);
-        response.EnsureSuccessStatusCode();
+        if (!response.IsSuccessStatusCode)
+        {
+            throw new HttpRequestException(
+                "The installer download failed with HTTP " + (int)response.StatusCode + ".",
+                inner: null,
+                statusCode: response.StatusCode);
+        }
 
         var total = response.Content.Headers.ContentLength;
         await using var input = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
@@ -154,7 +277,7 @@ internal sealed class UpdateInstaller : IDisposable
                 if (percent != lastPercent)
                 {
                     lastPercent = percent;
-                    progress?.Report("Downloading… " + percent + "%");
+                    ReportProgress(progress, "Downloading… " + percent + "%");
                 }
             }
         }
@@ -163,7 +286,14 @@ internal sealed class UpdateInstaller : IDisposable
     private async Task<string> DownloadTextAsync(string url, CancellationToken cancellationToken)
     {
         using var response = await SendValidatedAsync(url, cancellationToken).ConfigureAwait(false);
-        response.EnsureSuccessStatusCode();
+        if (!response.IsSuccessStatusCode)
+        {
+            throw new HttpRequestException(
+                "The checksum download failed with HTTP " + (int)response.StatusCode + ".",
+                inner: null,
+                statusCode: response.StatusCode);
+        }
+
         return await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
     }
 
@@ -208,8 +338,28 @@ internal sealed class UpdateInstaller : IDisposable
             or HttpStatusCode.TemporaryRedirect
             or HttpStatusCode.PermanentRedirect;
 
-    private static void ShutdownApp()
+    private bool StartInstaller(string installerPath)
     {
+        if (_startInstaller is not null)
+        {
+            return _startInstaller(installerPath);
+        }
+
+        var started = Process.Start(new ProcessStartInfo(installerPath)
+        {
+            UseShellExecute = true
+        });
+        return started is not null;
+    }
+
+    private void ShutdownApp()
+    {
+        if (_shutdownApp is not null)
+        {
+            _shutdownApp();
+            return;
+        }
+
         void ShutdownCore()
         {
             if (Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
@@ -230,6 +380,43 @@ internal sealed class UpdateInstaller : IDisposable
         Dispatcher.UIThread.Invoke(ShutdownCore);
     }
 
+    private static void ReportProgress(IProgress<string>? progress, string text)
+    {
+        if (progress is null)
+        {
+            return;
+        }
+
+        if (Dispatcher.UIThread.CheckAccess())
+        {
+            progress.Report(text);
+            return;
+        }
+
+        Dispatcher.UIThread.Post(() => progress.Report(text));
+    }
+
+    private static async Task RunOnUiThreadAsync(Action action)
+    {
+        if (Dispatcher.UIThread.CheckAccess())
+        {
+            action();
+            return;
+        }
+
+        await Dispatcher.UIThread.InvokeAsync(action);
+    }
+
+    private static string FormatDownloadFailure(HttpRequestException exception)
+    {
+        if (exception.StatusCode is { } status)
+        {
+            return DownloadFailedMessage + " HTTP " + (int)status + ".";
+        }
+
+        return DownloadFailedMessage + " Check the network connection.";
+    }
+
     private static UpdateInstallResult Fallback(string message) => new()
     {
         Status = UpdateInstallStatus.FallbackToReleasePage,
@@ -239,7 +426,7 @@ internal sealed class UpdateInstaller : IDisposable
     private static UpdateInstallResult Fail(string message) => new()
     {
         Status = UpdateInstallStatus.Failed,
-        Message = message
+        Message = WithLogHint(message)
     };
 
     private static void TryDelete(string path)

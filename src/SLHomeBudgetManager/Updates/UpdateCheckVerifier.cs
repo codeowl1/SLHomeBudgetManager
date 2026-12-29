@@ -58,6 +58,8 @@ internal static class UpdateCheckVerifier
         var upToDate = UpdateChecker.Evaluate(olderRemote, new Version(0, 1, 10));
         failures += Expect(upToDate.Status == UpdateCheckStatus.UpToDate, "older remote release is not an update");
 
+        failures += UpdateInstallVerifier.Run();
+
         if (failures == 0)
         {
             Console.WriteLine("Update checker verification passed.");

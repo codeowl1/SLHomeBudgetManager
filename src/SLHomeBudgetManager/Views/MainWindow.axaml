@@ -524,6 +524,47 @@
       </Border>
     </Border>
 
+    <Border IsVisible="{Binding IsUnsavedChangesVisible}"
+            Background="#990E1519"
+            PointerPressed="OnUnsavedChangesBackdropPressed">
+      <Border Width="520"
+              MaxWidth="520"
+              Margin="32"
+              Background="#FFFCF8"
+              BorderBrush="#E4DDD0"
+              BorderThickness="1"
+              CornerRadius="16"
+              Padding="24"
+              HorizontalAlignment="Center"
+              VerticalAlignment="Center"
+              PointerPressed="OnUnsavedChangesModalPressed">
+        <StackPanel Spacing="14">
+          <StackPanel Spacing="4">
+            <TextBlock Text="UNSAVED CHANGES" Classes="eyebrow" />
+            <TextBlock Text="Unsaved changes"
+                       FontSize="22"
+                       FontWeight="SemiBold"
+                       Foreground="#1C2830"
+                       TextWrapping="Wrap" />
+            <TextBlock Text="{Binding UnsavedChangesMessage}"
+                       Classes="muted"
+                       TextWrapping="Wrap" />
+          </StackPanel>
+          <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+            <Button Classes="ghost"
+                    Content="Keep editing"
+                    IsCancel="True"
+                    IsDefault="True"
+                    Command="{Binding KeepEditingCommand}" />
+            <Button Classes="danger"
+                    Content="Discard"
+                    IsDefault="False"
+                    Command="{Binding DiscardUnsavedChangesCommand}" />
+          </StackPanel>
+        </StackPanel>
+      </Border>
+    </Border>
+
     <Border IsVisible="{Binding IsReleaseNotesVisible}"
             Background="#990E1519"
             PointerPressed="OnReleaseNotesBackdropPressed">

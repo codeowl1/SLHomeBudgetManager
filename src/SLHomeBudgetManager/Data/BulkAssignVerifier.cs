@@ -56,12 +56,12 @@ internal static class BulkAssignVerifier
         failures += Expect(livingPage.CanAddItem, "add item starts enabled");
 
         livingPage.BeginAdd();
-        failures += Expect(!livingPage.CanUseBulkAssign, "bulk assign disables while add-item panel is open");
+        failures += Expect(livingPage.CanUseBulkAssign, "bulk assign stays available while add-item panel is open");
         livingPage.Editor.CancelCommand.Execute(null);
 
         livingPage.BeginManageSubcategories();
         livingPage.Manager.ShowAddForm();
-        failures += Expect(!livingPage.CanUseBulkAssign, "bulk assign disables while manage add form is open");
+        failures += Expect(livingPage.CanUseBulkAssign, "bulk assign stays available while manage add form is open");
         livingPage.Manager.CancelAddCommand.Execute(null);
         livingPage.Manager.CloseCommand.Execute(null);
 

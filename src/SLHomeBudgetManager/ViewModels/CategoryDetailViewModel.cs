@@ -10,6 +10,7 @@ public sealed class CategoryDetailViewModel : ViewModelBase
     private readonly BudgetCategory _category;
     private readonly Action _goBack;
     private readonly Action _onBudgetChanged;
+    private readonly Func<Action, bool>? _tryLeaveUnsaved;
     private string _searchText = string.Empty;
     private string _statusMessage = "Add, edit, or delete items. Changes save automatically.";
     private string _subtotalWeeklyText = string.Empty;
@@ -33,11 +34,13 @@ public sealed class CategoryDetailViewModel : ViewModelBase
         BudgetCategory category,
         Action goBack,
         Action onBudgetChanged,
-        string? focusSubcategoryId = null)
+        string? focusSubcategoryId = null,
+        Func<Action, bool>? tryLeaveUnsaved = null)
     {
         _category = category;
         _goBack = goBack;
         _onBudgetChanged = onBudgetChanged;
+        _tryLeaveUnsaved = tryLeaveUnsaved;
         FocusSubcategoryId = focusSubcategoryId;
         if (!string.IsNullOrWhiteSpace(focusSubcategoryId))
         {
@@ -68,7 +71,7 @@ public sealed class CategoryDetailViewModel : ViewModelBase
         DoneSelectCommand = new RelayCommand(ExitSelectMode);
         Editor = new ItemEditorViewModel(SaveEditor, CancelEditor);
         Editor.PropertyChanged += OnEditorPropertyChanged;
-        Manager = new SubcategoryManagerViewModel(category, OnSubcategoriesChanged, OnManagerClosed);
+        Manager = new SubcategoryManagerViewModel(category, OnSubcategoriesChanged, OnManagerClosed, TryLeaveUnsaved);
         Manager.PropertyChanged += OnManagerPropertyChanged;
         ApplySubcategoryMode();
         Refresh();
@@ -112,9 +115,7 @@ public sealed class CategoryDetailViewModel : ViewModelBase
 
     public bool CanBulkSelect => SubcategoriesEnabled;
 
-    public bool CanUseBulkAssign
-        => SubcategoriesEnabled
-            && (_isSelectMode || (!Editor.IsOpen && !Manager.IsAddFormOpen));
+    public bool CanUseBulkAssign => SubcategoriesEnabled;
 
     public bool CanToggleSubcategories => !_isSelectMode;
 
@@ -292,6 +293,11 @@ public sealed class CategoryDetailViewModel : ViewModelBase
             return;
         }
 
+        if (!TryLeaveUnsaved(() => SetSubcategoriesEnabled(enabled)))
+        {
+            return;
+        }
+
         _category.SetSubcategoriesEnabled(enabled);
         if (!enabled)
         {
@@ -318,6 +324,11 @@ public sealed class CategoryDetailViewModel : ViewModelBase
             return;
         }
 
+        if (!TryLeaveUnsaved(BeginAdd))
+        {
+            return;
+        }
+
         CancelDelete();
         Manager.Close();
         Editor.OpenAdd(_category);
@@ -333,6 +344,11 @@ public sealed class CategoryDetailViewModel : ViewModelBase
             return;
         }
 
+        if (!TryLeaveUnsaved(BeginManageSubcategories))
+        {
+            return;
+        }
+
         CancelDelete();
         Editor.Close();
         Manager.Open();
@@ -343,6 +359,11 @@ public sealed class CategoryDetailViewModel : ViewModelBase
     public void EnterSelectMode()
     {
         if (!CanUseBulkAssign || _isSelectMode)
+        {
+            return;
+        }
+
+        if (!TryLeaveUnsaved(EnterSelectMode))
         {
             return;
         }
@@ -486,6 +507,11 @@ public sealed class CategoryDetailViewModel : ViewModelBase
             return;
         }
 
+        if (!TryLeaveUnsaved(() => BeginEdit(parameter)))
+        {
+            return;
+        }
+
         CancelDelete();
         Manager.Close();
         Editor.OpenEdit(_category, item, subcategory?.Id ?? item.SubcategoryId);
@@ -501,6 +527,11 @@ public sealed class CategoryDetailViewModel : ViewModelBase
 
         var item = _category.FindItem(itemId, out _);
         if (item is null || _isSelectMode)
+        {
+            return;
+        }
+
+        if (!TryLeaveUnsaved(() => RequestDelete(parameter)))
         {
             return;
         }
@@ -647,7 +678,49 @@ public sealed class CategoryDetailViewModel : ViewModelBase
         RaiseToolbarState();
     }
 
-    private void GoBack() => _goBack();
+    private void GoBack()
+    {
+        if (!TryLeaveUnsaved(_goBack))
+        {
+            return;
+        }
+
+        _goBack();
+    }
+
+    internal bool HasUnsavedChanges
+        => Editor.IsDirty || Manager.IsAddFormDirty;
+
+    internal string UnsavedChangesLabel
+        => Editor.IsDirty
+            ? Editor.UnsavedChangesLabel
+            : Manager.UnsavedChangesLabel;
+
+    internal void DiscardUnsavedChanges()
+    {
+        if (Editor.IsOpen)
+        {
+            Editor.Close();
+            StatusMessage = "Add, edit, or delete items. Changes save automatically.";
+            RaiseAddItemState();
+            RaiseToolbarState();
+        }
+
+        if (Manager.IsOpen)
+        {
+            Manager.Close();
+        }
+    }
+
+    private bool TryLeaveUnsaved(Action continueAction)
+    {
+        if (_tryLeaveUnsaved is null)
+        {
+            return true;
+        }
+
+        return _tryLeaveUnsaved(continueAction);
+    }
 
     private void ToggleSubcategories(object? parameter)
     {

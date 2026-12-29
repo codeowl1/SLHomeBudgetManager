@@ -9,21 +9,28 @@ public sealed class SubcategoryManagerViewModel : ViewModelBase
     private readonly BudgetCategory _category;
     private readonly Action _onChanged;
     private readonly Action _onClosed;
+    private readonly Func<Action, bool>? _tryLeaveUnsaved;
     private bool _isOpen;
     private bool _isAddFormOpen;
     private string _newName = string.Empty;
     private string _newFillHex = SubcategoryPalette.Default.FillHex;
+    private string _openedNewFillHex = SubcategoryPalette.Default.FillHex;
     private string _validationMessage = string.Empty;
     private ColourSwatchViewModel? _selectedNewSwatch;
     private string? _pendingDeleteId;
     private string _pendingDeleteName = string.Empty;
 
-    public SubcategoryManagerViewModel(BudgetCategory category, Action onChanged, Action onClosed)
+    public SubcategoryManagerViewModel(
+        BudgetCategory category,
+        Action onChanged,
+        Action onClosed,
+        Func<Action, bool>? tryLeaveUnsaved = null)
     {
         _category = category;
         _onChanged = onChanged;
         _onClosed = onClosed;
-        CloseCommand = new RelayCommand(Close);
+        _tryLeaveUnsaved = tryLeaveUnsaved;
+        CloseCommand = new RelayCommand(RequestClose);
         ShowAddFormCommand = new RelayCommand(_ => ShowAddForm(), _ => CanShowAddForm);
         CancelAddCommand = new RelayCommand(CancelAdd);
         AddCommand = new RelayCommand(Add);
@@ -77,6 +84,20 @@ public sealed class SubcategoryManagerViewModel : ViewModelBase
 
     public bool CanShowAddForm => !IsAddFormOpen;
 
+    public bool IsAddFormDirty
+        => IsAddFormOpen
+            && (!string.IsNullOrEmpty(NewName)
+                || !string.Equals(_newFillHex, _openedNewFillHex, StringComparison.OrdinalIgnoreCase));
+
+    public string UnsavedChangesLabel
+    {
+        get
+        {
+            var name = NewName.Trim();
+            return string.IsNullOrWhiteSpace(name) ? "New subcategory" : name;
+        }
+    }
+
     public bool IsDeleteConfirmVisible => !string.IsNullOrWhiteSpace(_pendingDeleteId);
 
     public string DeleteConfirmText
@@ -127,6 +148,22 @@ public sealed class SubcategoryManagerViewModel : ViewModelBase
 
         ResetAddForm();
         IsAddFormOpen = true;
+        _openedNewFillHex = _newFillHex;
+    }
+
+    public void RequestClose()
+    {
+        if (!IsOpen)
+        {
+            return;
+        }
+
+        if (_tryLeaveUnsaved is not null && !_tryLeaveUnsaved(Close))
+        {
+            return;
+        }
+
+        Close();
     }
 
     public void Close()
@@ -190,6 +227,7 @@ public sealed class SubcategoryManagerViewModel : ViewModelBase
     {
         NewName = string.Empty;
         SelectNewFill(SubcategoryPalette.Default.FillHex);
+        _openedNewFillHex = _newFillHex;
         IsAddFormOpen = false;
     }
 

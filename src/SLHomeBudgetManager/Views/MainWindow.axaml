@@ -286,7 +286,6 @@
               PointerPressed="OnDeleteYearModalPressed">
         <StackPanel Spacing="14">
           <StackPanel Classes="modal-header">
-            <TextBlock Text="DELETE YEAR" Classes="eyebrow" />
             <TextBlock Text="{Binding DeleteYearConfirmText}"
                        Classes="modal-title"
                        TextWrapping="Wrap" />
@@ -372,49 +371,51 @@
               BoxShadow="0 10 24 -6 #331A2630"
               PointerPressed="OnSettingsModalPressed">
         <StackPanel Spacing="14">
-          <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,5">
-            <TextBlock Text="Settings"
-                       Classes="modal-title"
-                       VerticalAlignment="Center" />
-            <Button Grid.Column="1"
-                    Classes="modal-close"
-                    Command="{Binding CloseSettingsCommand}"
-                    ToolTip.Tip="Close"
-                    AutomationProperties.Name="Close"
-                    VerticalAlignment="Center"
-                    IsTabStop="True">
-              <Path Data="M6,6 L18,18 M18,6 L6,18"
-                    Width="14"
-                    Height="14"
-                    Stretch="Uniform" />
-            </Button>
-          </Grid>
-          <StackPanel Spacing="0">
-            <StackPanel Orientation="Horizontal">
-              <Button Classes="settings-tab"
-                      Classes.selected="{Binding SettingsBackupTab}"
-                      Command="{Binding SelectBackupTabCommand}"
-                      AutomationProperties.Name="Backup">
-                <StackPanel Spacing="6">
-                  <TextBlock Text="Backup" />
-                  <Border Height="2"
-                          Background="#1C2830"
-                          IsVisible="{Binding SettingsBackupTab}" />
-                </StackPanel>
+          <StackPanel Spacing="7">
+            <Grid ColumnDefinitions="*,Auto">
+              <TextBlock Text="Settings"
+                         Classes="modal-title"
+                         VerticalAlignment="Center" />
+              <Button Grid.Column="1"
+                      Classes="modal-close"
+                      Command="{Binding CloseSettingsCommand}"
+                      ToolTip.Tip="Close"
+                      AutomationProperties.Name="Close"
+                      VerticalAlignment="Center"
+                      IsTabStop="True">
+                <Path Data="M6,6 L18,18 M18,6 L6,18"
+                      Width="14"
+                      Height="14"
+                      Stretch="Uniform" />
               </Button>
-              <Button Classes="settings-tab"
-                      Classes.selected="{Binding SettingsCloudSyncTab}"
-                      Command="{Binding SelectCloudSyncTabCommand}"
-                      AutomationProperties.Name="Cloud Sync">
-                <StackPanel Spacing="6">
-                  <TextBlock Text="Cloud Sync" />
-                  <Border Height="2"
-                          Background="#1C2830"
-                          IsVisible="{Binding SettingsCloudSyncTab}" />
-                </StackPanel>
-              </Button>
+            </Grid>
+            <StackPanel Spacing="0">
+              <StackPanel Orientation="Horizontal">
+                <Button Classes="settings-tab"
+                        Classes.selected="{Binding SettingsBackupTab}"
+                        Command="{Binding SelectBackupTabCommand}"
+                        AutomationProperties.Name="Backup">
+                  <StackPanel Spacing="6">
+                    <TextBlock Text="Backup" />
+                    <Border Height="2"
+                            Background="#1C2830"
+                            IsVisible="{Binding SettingsBackupTab}" />
+                  </StackPanel>
+                </Button>
+                <Button Classes="settings-tab"
+                        Classes.selected="{Binding SettingsCloudSyncTab}"
+                        Command="{Binding SelectCloudSyncTabCommand}"
+                        AutomationProperties.Name="Cloud Sync">
+                  <StackPanel Spacing="6">
+                    <TextBlock Text="Cloud Sync" />
+                    <Border Height="2"
+                            Background="#1C2830"
+                            IsVisible="{Binding SettingsCloudSyncTab}" />
+                  </StackPanel>
+                </Button>
+              </StackPanel>
+              <Border Height="1" Background="#E4DDD0" />
             </StackPanel>
-            <Border Height="1" Background="#E4DDD0" />
           </StackPanel>
 
           <StackPanel Spacing="10" IsVisible="{Binding SettingsBackupTab}">
@@ -646,7 +647,6 @@
               PointerPressed="OnItemDeleteModalPressed">
         <StackPanel Spacing="14">
           <StackPanel Classes="modal-header">
-            <TextBlock Text="DELETE ITEM" Classes="eyebrow" />
             <TextBlock Text="{Binding ItemDeleteConfirmText}"
                        Classes="modal-title"
                        TextWrapping="Wrap" />
@@ -684,7 +684,6 @@
               PointerPressed="OnSubcategoryDeleteModalPressed">
         <StackPanel Spacing="14">
           <StackPanel Classes="modal-header">
-            <TextBlock Text="DELETE SUBCATEGORY" Classes="eyebrow" />
             <TextBlock Text="{Binding SubcategoryDeleteConfirmText}"
                        Classes="modal-title"
                        TextWrapping="Wrap" />

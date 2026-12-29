@@ -194,6 +194,7 @@ The **Settings** button in the left sidebar opens a centred modal. The **Backup*
 **Settings → Cloud Sync** can connect a Google account and share one budget file. Setup steps for the Google Cloud project, OAuth client, Picker API key, and GitHub secrets are in [docs/google-drive-setup.md](docs/google-drive-setup.md).
 
 - Disconnected, the app keeps using the local `budget.json`.
+- If this build has no Google credentials, **Cloud Sync** shows one muted line, `Google Drive sync isn't configured in this build.`, and **Connect Google Drive** stays disabled with that explanation as a tooltip.
 - **Connect Google Drive** uses the system browser, a loopback redirect, and PKCE. The app requests `drive.file` plus `openid email` so it can show the connected account.
 - After the first connect, choose **Create new shared budget** or **Open a budget shared with me**.
 - **Share with…** grants writer access and lets Google email the other person.
@@ -204,6 +205,12 @@ Verify merge, tombstones, backup overwrite, and legacy ID migration without laun
 
 ```bash
 dotnet run --project src/SLHomeBudgetManager/SLHomeBudgetManager.csproj -- --verify-sync
+```
+
+Verify the unconfigured Cloud Sync tab shows the muted message once, keeps **Connect Google Drive** disabled, and leaves configured connect behaviour unchanged:
+
+```bash
+dotnet run --project src/SLHomeBudgetManager/SLHomeBudgetManager.csproj -- --verify-cloud-sync
 ```
 
 Verify export, restore, multi-year round-trip, and single-year backward compatibility without launching the UI:

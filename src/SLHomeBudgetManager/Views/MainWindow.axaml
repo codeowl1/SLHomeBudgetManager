@@ -450,14 +450,18 @@
             <TextBlock Text="Share one budget file with another Google account. The app still works offline from a local cache."
                        Classes="muted"
                        TextWrapping="Wrap" />
-            <TextBlock Text="Google Drive sync isn't configured in this build."
+            <TextBlock Text="{Binding DriveUnconfiguredMessage}"
                        IsVisible="{Binding ShowDriveUnconfiguredMessage}"
-                       Foreground="#C23B3B"
+                       Classes="muted"
                        TextWrapping="Wrap" />
             <Button Classes="primary"
                     Content="Connect Google Drive"
                     Command="{Binding ConnectGoogleDriveCommand}"
+                    IsEnabled="{Binding CanConnectGoogleDrive}"
                     IsVisible="{Binding IsDriveDisconnected}"
+                    ToolTip.Tip="{Binding ConnectGoogleDriveTooltip}"
+                    ToolTip.ShowOnDisabled="True"
+                    AutomationProperties.Name="Connect Google Drive"
                     HorizontalAlignment="Stretch"
                     HorizontalContentAlignment="Center" />
             <StackPanel Spacing="8" IsVisible="{Binding IsDriveConnected}">

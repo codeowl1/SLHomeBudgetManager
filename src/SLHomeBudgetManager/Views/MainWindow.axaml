@@ -219,12 +219,10 @@
               VerticalAlignment="Center"
               PointerPressed="OnNewYearModalPressed">
         <StackPanel Spacing="14">
-          <StackPanel Spacing="4">
+          <StackPanel Classes="modal-header">
             <TextBlock Text="START NEW YEAR" Classes="eyebrow" />
             <TextBlock Text="Create another yearly budget"
-                       FontSize="22"
-                       FontWeight="SemiBold"
-                       Foreground="#1C2830"
+                       Classes="modal-title"
                        TextWrapping="Wrap" />
             <TextBlock Text="Keep this year as history, then edit the new snapshot independently. Trends appear on the History tab once two years exist."
                        Classes="muted"
@@ -287,12 +285,10 @@
               VerticalAlignment="Center"
               PointerPressed="OnDeleteYearModalPressed">
         <StackPanel Spacing="14">
-          <StackPanel Spacing="4">
+          <StackPanel Classes="modal-header">
             <TextBlock Text="DELETE YEAR" Classes="eyebrow" />
             <TextBlock Text="{Binding DeleteYearConfirmText}"
-                       FontSize="22"
-                       FontWeight="SemiBold"
-                       Foreground="#1C2830"
+                       Classes="modal-title"
                        TextWrapping="Wrap" />
             <TextBlock Text="The last remaining year cannot be deleted."
                        Classes="muted"
@@ -327,12 +323,10 @@
               VerticalAlignment="Center"
               PointerPressed="OnStartFreshModalPressed">
         <StackPanel Spacing="14">
-          <StackPanel Spacing="4">
+          <StackPanel Classes="modal-header">
             <TextBlock Text="START FRESH" Classes="eyebrow" />
             <TextBlock Text="Replace the sample figures"
-                       FontSize="22"
-                       FontWeight="SemiBold"
-                       Foreground="#1C2830"
+                       Classes="modal-title"
                        TextWrapping="Wrap" />
             <TextBlock Text="Choose how you want to begin your own household budget. Categories and Living Expenses subcategories stay in place either way."
                        Classes="muted"
@@ -378,17 +372,16 @@
               BoxShadow="0 10 24 -6 #331A2630"
               PointerPressed="OnSettingsModalPressed">
         <StackPanel Spacing="14">
-          <Grid ColumnDefinitions="*,Auto">
+          <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,5">
             <TextBlock Text="Settings"
-                       FontSize="22"
-                       FontWeight="SemiBold"
-                       Foreground="#1C2830"
+                       Classes="modal-title"
                        VerticalAlignment="Center" />
             <Button Grid.Column="1"
                     Classes="modal-close"
                     Command="{Binding CloseSettingsCommand}"
                     ToolTip.Tip="Close"
                     AutomationProperties.Name="Close"
+                    VerticalAlignment="Center"
                     IsTabStop="True">
               <Path Data="M6,6 L18,18 M18,6 L6,18"
                     Width="14"
@@ -530,12 +523,10 @@
               BoxShadow="0 10 24 -6 #331A2630"
               PointerPressed="OnDriveChoiceModalPressed">
         <StackPanel Spacing="14">
-          <StackPanel Spacing="4">
+          <StackPanel Classes="modal-header">
             <TextBlock Text="GOOGLE DRIVE" Classes="eyebrow" />
             <TextBlock Text="Choose a shared budget"
-                       FontSize="22"
-                       FontWeight="SemiBold"
-                       Foreground="#1C2830"
+                       Classes="modal-title"
                        TextWrapping="Wrap" />
             <TextBlock Text="Create a new shared file from this computer, or open a budget someone already shared with you."
                        Classes="muted"
@@ -575,11 +566,9 @@
               BoxShadow="0 10 24 -6 #331A2630"
               PointerPressed="OnShareModalPressed">
         <StackPanel Spacing="14">
-          <StackPanel Spacing="4">
+          <StackPanel Classes="modal-header">
             <TextBlock Text="Share with…"
-                       FontSize="22"
-                       FontWeight="SemiBold"
-                       Foreground="#1C2830" />
+                       Classes="modal-title" />
             <TextBlock Text="Google emails this person and gives them edit access to the shared budget."
                        Classes="muted"
                        TextWrapping="Wrap" />
@@ -618,12 +607,10 @@
               VerticalAlignment="Center"
               PointerPressed="OnRestoreConfirmModalPressed">
         <StackPanel Spacing="14">
-          <StackPanel Spacing="4">
+          <StackPanel Classes="modal-header">
             <TextBlock Text="LOAD BACKUP" Classes="eyebrow" />
             <TextBlock Text="Replace the current budget"
-                       FontSize="22"
-                       FontWeight="SemiBold"
-                       Foreground="#1C2830"
+                       Classes="modal-title"
                        TextWrapping="Wrap" />
             <TextBlock Text="{Binding RestoreConfirmMessage}"
                        Classes="muted"
@@ -658,12 +645,10 @@
               VerticalAlignment="Center"
               PointerPressed="OnItemDeleteModalPressed">
         <StackPanel Spacing="14">
-          <StackPanel Spacing="4">
+          <StackPanel Classes="modal-header">
             <TextBlock Text="DELETE ITEM" Classes="eyebrow" />
             <TextBlock Text="{Binding ItemDeleteConfirmText}"
-                       FontSize="22"
-                       FontWeight="SemiBold"
-                       Foreground="#1C2830"
+                       Classes="modal-title"
                        TextWrapping="Wrap" />
             <TextBlock Text="This cannot be undone."
                        Classes="muted"
@@ -698,12 +683,10 @@
               VerticalAlignment="Center"
               PointerPressed="OnSubcategoryDeleteModalPressed">
         <StackPanel Spacing="14">
-          <StackPanel Spacing="4">
+          <StackPanel Classes="modal-header">
             <TextBlock Text="DELETE SUBCATEGORY" Classes="eyebrow" />
             <TextBlock Text="{Binding SubcategoryDeleteConfirmText}"
-                       FontSize="22"
-                       FontWeight="SemiBold"
-                       Foreground="#1C2830"
+                       Classes="modal-title"
                        TextWrapping="Wrap" />
             <TextBlock Text="This cannot be undone."
                        Classes="muted"
@@ -748,11 +731,9 @@
               BoxShadow="0 10 24 -6 #331A2630"
               PointerEntered="OnBulkAssignHintPointerEntered"
               PointerExited="OnBulkAssignHintPointerExited">
-        <StackPanel Spacing="8">
+        <StackPanel Spacing="13">
           <TextBlock Text="Bulk assign"
-                     FontSize="22"
-                     FontWeight="SemiBold"
-                     Foreground="#1C2830" />
+                     Classes="modal-title" />
           <TextBlock Text="Tick the items you want to move, then use the controls at the bottom of the window to assign them to a subcategory."
                      Classes="muted"
                      TextWrapping="Wrap"
@@ -787,11 +768,9 @@
               VerticalAlignment="Center"
               PointerPressed="OnUnsavedChangesModalPressed">
         <StackPanel Spacing="14">
-          <StackPanel Spacing="4">
+          <StackPanel Classes="modal-header">
             <TextBlock Text="Unsaved changes"
-                       FontSize="22"
-                       FontWeight="SemiBold"
-                       Foreground="#1C2830"
+                       Classes="modal-title"
                        TextWrapping="Wrap" />
             <TextBlock Text="{Binding UnsavedChangesMessage}"
                        Classes="muted"
@@ -828,12 +807,10 @@
               VerticalAlignment="Center"
               PointerPressed="OnReleaseNotesModalPressed">
         <DockPanel>
-          <StackPanel DockPanel.Dock="Top" Spacing="4">
+          <StackPanel DockPanel.Dock="Top" Classes="modal-header">
             <TextBlock Text="RELEASE NOTES" Classes="eyebrow" />
             <TextBlock Text="{Binding ReleaseNotesTitle}"
-                       FontSize="22"
-                       FontWeight="SemiBold"
-                       Foreground="#1C2830"
+                       Classes="modal-title"
                        TextWrapping="Wrap" />
             <TextBlock Text="{Binding ReleaseNotesMeta}"
                        Classes="muted"

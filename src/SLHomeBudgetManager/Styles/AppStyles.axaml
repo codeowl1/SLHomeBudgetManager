@@ -24,6 +24,16 @@
     <Setter Property="Foreground" Value="#1C2830" />
   </Style>
 
+  <Style Selector="TextBlock.modal-title">
+    <Setter Property="FontSize" Value="19" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="Foreground" Value="#1C2830" />
+  </Style>
+
+  <Style Selector="StackPanel.modal-header">
+    <Setter Property="Spacing" Value="9" />
+  </Style>
+
   <Style Selector="TextBlock.muted">
     <Setter Property="Foreground" Value="#5C6B73" />
     <Setter Property="FontSize" Value="12" />

@@ -146,6 +146,38 @@ internal static class ScreenshotRunner
         CaptureHistory(outputDir, "sidebar-year-switcher.png", 1440, 980, vm => vm.ShowPage(MainWindowViewModel.DashboardPageId));
         CaptureHistory(outputDir, "new-year-modal.png", 1440, 980, vm => vm.OpenNewYearCommand.Execute(null));
         Capture(outputDir, "history", "history-single-year.png", 1440, 980);
+        CaptureHistory(outputDir, "sidebar-compact.png", 1440, 980, vm => vm.ShowPage(MainWindowViewModel.DashboardPageId));
+        CaptureHistoryMin(outputDir, "sidebar-compact-min.png", 1180, 760);
+        CaptureSidebarYearIconHover(outputDir, "sidebar-year-icon-hover.png", 1440, 980);
+        Capture(outputDir, "living-expenses", "delete-item-modal.png", 1440, 980, window =>
+        {
+            if (window.DataContext is MainWindowViewModel vm && vm.CategoryPage is not null)
+            {
+                var itemId = FindFirstVisibleItemId(vm.CategoryPage);
+                if (itemId is not null)
+                {
+                    vm.CategoryPage.RequestDeleteCommand.Execute(itemId);
+                }
+            }
+        });
+        Capture(outputDir, "living-expenses", "subcategory-add-shadow.png", 1440, 1280, window =>
+        {
+            if (window.DataContext is MainWindowViewModel vm && vm.CategoryPage is not null)
+            {
+                vm.CategoryPage.BeginManageSubcategories();
+                vm.CategoryPage.Manager.ShowAddForm();
+                vm.CategoryPage.Manager.NewName = "Pets";
+            }
+        });
+        Capture(outputDir, "living-expenses", "add-item-shadow.png", 1440, 1280, window =>
+        {
+            if (window.DataContext is MainWindowViewModel vm && vm.CategoryPage is not null)
+            {
+                vm.CategoryPage.BeginAdd();
+                vm.CategoryPage.Editor.Name = "Garden mulch";
+                vm.CategoryPage.Editor.AmountText = "180";
+            }
+        });
         return 0;
     }
 
@@ -370,6 +402,67 @@ internal static class ScreenshotRunner
 
         SaveFrame(window, outputDir, fileName, "sidebar-update-hover");
         window.Close();
+    }
+
+    private static void CaptureSidebarYearIconHover(
+        string outputDir,
+        string fileName,
+        double width,
+        double height)
+    {
+        var window = App.CreateMainWindow("dashboard", checkForUpdatesOnStartup: false, historyPreview: true);
+        window.Width = width;
+        window.Height = height;
+        window.WindowState = WindowState.Normal;
+        window.Show();
+        Pump();
+        Pump();
+
+        Button? newYearButton = null;
+        for (var attempt = 0; attempt < 8 && newYearButton is null; attempt++)
+        {
+            Pump();
+            newYearButton = FindButtonByAutomationName(window, "New year");
+        }
+
+        if (newYearButton is null)
+        {
+            throw new InvalidOperationException("Could not find the New year icon button to hover.");
+        }
+
+        var origin = newYearButton.TranslatePoint(new Point(0, 0), window)
+            ?? throw new InvalidOperationException("Could not map the New year button into window coordinates.");
+        var hoverPoint = new Point(
+            origin.X + (newYearButton.Bounds.Width / 2),
+            origin.Y + (newYearButton.Bounds.Height / 2));
+        window.MouseMove(hoverPoint, RawInputModifiers.None);
+        Pump();
+        Thread.Sleep(180);
+        Pump();
+        Pump();
+
+        if (!newYearButton.IsPointerOver)
+        {
+            throw new InvalidOperationException("Headless pointer hover did not activate the New year icon.");
+        }
+
+        SaveFrame(window, outputDir, fileName, "sidebar-year-icon-hover");
+        window.Close();
+    }
+
+    private static Button? FindButtonByAutomationName(MainWindow window, string name)
+    {
+        foreach (var visual in window.GetVisualDescendants())
+        {
+            if (visual is Button button
+                && string.Equals(Avalonia.Automation.AutomationProperties.GetName(button), name, StringComparison.Ordinal)
+                && button.Bounds.Height > 0)
+            {
+                return button;
+            }
+        }
+
+        return null;
     }
 
     private static Button? FindButtonByContent(MainWindow window, string content)

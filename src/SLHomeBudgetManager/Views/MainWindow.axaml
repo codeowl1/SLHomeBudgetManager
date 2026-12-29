@@ -10,55 +10,56 @@
         MinWidth="1180"
         MinHeight="760"
         WindowStartupLocation="CenterScreen">
-  <Grid>
-    <Grid ColumnDefinitions="248,*">
+  <Grid ClipToBounds="False">
+    <Grid ColumnDefinitions="248,*" ClipToBounds="False">
       <Border Grid.Column="0" Background="{StaticResource SidebarBrush}" Padding="16,16">
         <DockPanel>
-          <StackPanel DockPanel.Dock="Top" Spacing="4" Margin="6,0,6,14">
-            <StackPanel Orientation="Horizontal" Spacing="10">
-              <Image Source="avares://SLHomeBudgetManager/Assets/app-icon.png"
-                     Width="28"
-                     Height="28"
-                     VerticalAlignment="Center" />
-              <TextBlock Text="{Binding AppTitle}"
-                         FontSize="20"
-                         FontWeight="SemiBold"
-                         Foreground="#F7F4EE"
+          <StackPanel DockPanel.Dock="Top" Spacing="6" Margin="6,2,6,14">
+            <Grid ColumnDefinitions="*,Auto">
+              <TextBlock Text="YEAR"
+                         Classes="eyebrow"
+                         Foreground="#9AADB8"
                          VerticalAlignment="Center" />
-            </StackPanel>
-            <TextBlock Text="{Binding HouseholdLabel}" FontSize="12" Foreground="#9AADB8" Margin="38,0,0,0" />
-            <StackPanel Spacing="6" Margin="0,8,0,0">
-              <TextBlock Text="YEAR" Classes="eyebrow" Foreground="#9AADB8" />
-              <ItemsControl ItemsSource="{Binding YearOptions}">
-                <ItemsControl.ItemsPanel>
-                  <ItemsPanelTemplate>
-                    <WrapPanel />
-                  </ItemsPanelTemplate>
-                </ItemsControl.ItemsPanel>
-                <ItemsControl.ItemTemplate>
-                  <DataTemplate x:DataType="vm:YearOptionViewModel">
-                    <Button Classes="year-pill"
-                            Classes.selected="{Binding IsSelected}"
-                            Content="{Binding Label}"
-                            Command="{Binding SelectCommand}"
-                            CommandParameter="{Binding Year}"
-                            Margin="0,0,6,6" />
-                  </DataTemplate>
-                </ItemsControl.ItemTemplate>
-              </ItemsControl>
-              <Grid ColumnDefinitions="*,Auto">
-                <Button Classes="sidebar-check"
-                        Content="+ New Year"
+              <StackPanel Grid.Column="1"
+                          Orientation="Horizontal"
+                          Spacing="4"
+                          VerticalAlignment="Center">
+                <Button Classes="sidebar-icon"
                         Command="{Binding OpenNewYearCommand}"
-                        HorizontalAlignment="Stretch" />
-                <Button Grid.Column="1"
-                        Classes="sidebar-update-ghost"
-                        Content="Delete"
+                        ToolTip.Tip="New year"
+                        AutomationProperties.Name="New year">
+                  <PathIcon Data="M19,13 H13 V19 H11 V13 H5 V11 H11 V5 H13 V11 H19 V13 Z"
+                            Width="14"
+                            Height="14" />
+                </Button>
+                <Button Classes="sidebar-icon"
                         Command="{Binding OpenDeleteYearCommand}"
                         IsVisible="{Binding CanDeleteActiveYear}"
-                        Margin="6,0,0,0" />
-              </Grid>
-            </StackPanel>
+                        ToolTip.Tip="Delete year"
+                        AutomationProperties.Name="Delete year">
+                  <PathIcon Data="M6,19 C6,20.1 6.9,21 8,21 H16 C17.1,21 18,20.1 18,19 V7 H6 V19 Z M19,4 H15.5 L14.5,3 H9.5 L8.5,4 H5 V6 H19 V4 Z"
+                            Width="14"
+                            Height="14" />
+                </Button>
+              </StackPanel>
+            </Grid>
+            <ItemsControl ItemsSource="{Binding YearOptions}">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <WrapPanel />
+                </ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:YearOptionViewModel">
+                  <Button Classes="year-pill"
+                          Classes.selected="{Binding IsSelected}"
+                          Content="{Binding Label}"
+                          Command="{Binding SelectCommand}"
+                          CommandParameter="{Binding Year}"
+                          Margin="0,0,6,6" />
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
           </StackPanel>
 
           <StackPanel DockPanel.Dock="Bottom" Spacing="8" Margin="0,10,0,0">
@@ -305,9 +306,11 @@
           <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
             <Button Classes="ghost"
                     Content="Cancel"
+                    IsCancel="True"
                     Command="{Binding CloseDeleteYearCommand}" />
             <Button Classes="danger"
                     Content="Delete year"
+                    IsDefault="False"
                     Command="{Binding ConfirmDeleteYearCommand}" />
           </StackPanel>
         </StackPanel>
@@ -399,6 +402,86 @@
             <Button Classes="primary"
                     Content="Load Backup"
                     Command="{Binding ConfirmLoadBackupCommand}" />
+          </StackPanel>
+        </StackPanel>
+      </Border>
+    </Border>
+
+    <Border IsVisible="{Binding IsItemDeleteConfirmVisible}"
+            Background="#990E1519"
+            PointerPressed="OnItemDeleteBackdropPressed">
+      <Border Width="520"
+              MaxWidth="520"
+              Margin="32"
+              Background="#FFFCF8"
+              BorderBrush="#E4DDD0"
+              BorderThickness="1"
+              CornerRadius="16"
+              Padding="24"
+              HorizontalAlignment="Center"
+              VerticalAlignment="Center"
+              PointerPressed="OnItemDeleteModalPressed">
+        <StackPanel Spacing="14">
+          <StackPanel Spacing="4">
+            <TextBlock Text="DELETE ITEM" Classes="eyebrow" />
+            <TextBlock Text="{Binding ItemDeleteConfirmText}"
+                       FontSize="22"
+                       FontWeight="SemiBold"
+                       Foreground="#1C2830"
+                       TextWrapping="Wrap" />
+            <TextBlock Text="This cannot be undone."
+                       Classes="muted"
+                       TextWrapping="Wrap" />
+          </StackPanel>
+          <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+            <Button Classes="ghost"
+                    Content="Cancel"
+                    IsCancel="True"
+                    Command="{Binding CancelItemDeleteCommand}" />
+            <Button Classes="danger"
+                    Content="Delete"
+                    IsDefault="False"
+                    Command="{Binding ConfirmItemDeleteCommand}" />
+          </StackPanel>
+        </StackPanel>
+      </Border>
+    </Border>
+
+    <Border IsVisible="{Binding IsSubcategoryDeleteConfirmVisible}"
+            Background="#990E1519"
+            PointerPressed="OnSubcategoryDeleteBackdropPressed">
+      <Border Width="520"
+              MaxWidth="520"
+              Margin="32"
+              Background="#FFFCF8"
+              BorderBrush="#E4DDD0"
+              BorderThickness="1"
+              CornerRadius="16"
+              Padding="24"
+              HorizontalAlignment="Center"
+              VerticalAlignment="Center"
+              PointerPressed="OnSubcategoryDeleteModalPressed">
+        <StackPanel Spacing="14">
+          <StackPanel Spacing="4">
+            <TextBlock Text="DELETE SUBCATEGORY" Classes="eyebrow" />
+            <TextBlock Text="{Binding SubcategoryDeleteConfirmText}"
+                       FontSize="22"
+                       FontWeight="SemiBold"
+                       Foreground="#1C2830"
+                       TextWrapping="Wrap" />
+            <TextBlock Text="This cannot be undone."
+                       Classes="muted"
+                       TextWrapping="Wrap" />
+          </StackPanel>
+          <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+            <Button Classes="ghost"
+                    Content="Cancel"
+                    IsCancel="True"
+                    Command="{Binding CancelSubcategoryDeleteCommand}" />
+            <Button Classes="danger"
+                    Content="Delete"
+                    IsDefault="False"
+                    Command="{Binding ConfirmSubcategoryDeleteCommand}" />
           </StackPanel>
         </StackPanel>
       </Border>

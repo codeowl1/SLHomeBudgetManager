@@ -110,6 +110,10 @@ public sealed class MainWindowViewModel : ViewModelBase
         LoadBackupCommand = new RelayCommand(_ => RequestLoadBackup(), _ => !_isBackupBusy && !_isRestoreConfirmVisible);
         CancelLoadBackupCommand = new RelayCommand(CancelLoadBackup);
         ConfirmLoadBackupCommand = new RelayCommand(ConfirmLoadBackup, _ => _pendingBackup is not null);
+        ConfirmItemDeleteCommand = new RelayCommand(_ => CategoryPage?.ConfirmDeleteCommand.Execute(null));
+        CancelItemDeleteCommand = new RelayCommand(_ => CategoryPage?.CancelDeleteCommand.Execute(null));
+        ConfirmSubcategoryDeleteCommand = new RelayCommand(_ => CategoryPage?.Manager.ConfirmDeleteCommand.Execute(null));
+        CancelSubcategoryDeleteCommand = new RelayCommand(_ => CategoryPage?.Manager.CancelDeleteCommand.Execute(null));
 
         NavItems =
         [
@@ -145,10 +149,6 @@ public sealed class MainWindowViewModel : ViewModelBase
             Dispatcher.UIThread.Post(() => _ = CheckForUpdatesAsync(manual: false), DispatcherPriority.Background);
         }
     }
-
-    public string AppTitle { get; } = "SL Home Budget";
-
-    public string HouseholdLabel { get; } = "Household budget";
 
     public string AppVersionDisplay { get; } = "Installed: " + AppVersion.Display;
 
@@ -221,6 +221,14 @@ public sealed class MainWindowViewModel : ViewModelBase
     public ICommand CancelLoadBackupCommand { get; }
 
     public ICommand ConfirmLoadBackupCommand { get; }
+
+    public ICommand ConfirmItemDeleteCommand { get; }
+
+    public ICommand CancelItemDeleteCommand { get; }
+
+    public ICommand ConfirmSubcategoryDeleteCommand { get; }
+
+    public ICommand CancelSubcategoryDeleteCommand { get; }
 
     internal event EventHandler? ExportBackupRequested;
 
@@ -322,8 +330,29 @@ public sealed class MainWindowViewModel : ViewModelBase
     public CategoryDetailViewModel? CategoryPage
     {
         get => _categoryPage;
-        private set => SetProperty(ref _categoryPage, value);
+        private set
+        {
+            if (ReferenceEquals(_categoryPage, value))
+            {
+                return;
+            }
+
+            DetachCategoryPage(_categoryPage);
+            if (SetProperty(ref _categoryPage, value))
+            {
+                AttachCategoryPage(_categoryPage);
+                RaiseDeleteConfirmState();
+            }
+        }
     }
+
+    public bool IsItemDeleteConfirmVisible => CategoryPage?.IsDeleteConfirmVisible == true;
+
+    public string ItemDeleteConfirmText => CategoryPage?.DeleteConfirmText ?? string.Empty;
+
+    public bool IsSubcategoryDeleteConfirmVisible => CategoryPage?.Manager.IsDeleteConfirmVisible == true;
+
+    public string SubcategoryDeleteConfirmText => CategoryPage?.Manager.DeleteConfirmText ?? string.Empty;
 
     public bool IsUpdateAvailable
     {
@@ -1147,5 +1176,53 @@ public sealed class MainWindowViewModel : ViewModelBase
         {
             relay.RaiseCanExecuteChanged();
         }
+    }
+
+    private void AttachCategoryPage(CategoryDetailViewModel? page)
+    {
+        if (page is null)
+        {
+            return;
+        }
+
+        page.PropertyChanged += OnCategoryPagePropertyChanged;
+        page.Manager.PropertyChanged += OnCategoryManagerPropertyChanged;
+    }
+
+    private void DetachCategoryPage(CategoryDetailViewModel? page)
+    {
+        if (page is null)
+        {
+            return;
+        }
+
+        page.PropertyChanged -= OnCategoryPagePropertyChanged;
+        page.Manager.PropertyChanged -= OnCategoryManagerPropertyChanged;
+    }
+
+    private void OnCategoryPagePropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(CategoryDetailViewModel.IsDeleteConfirmVisible)
+            or nameof(CategoryDetailViewModel.DeleteConfirmText))
+        {
+            RaiseDeleteConfirmState();
+        }
+    }
+
+    private void OnCategoryManagerPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(SubcategoryManagerViewModel.IsDeleteConfirmVisible)
+            or nameof(SubcategoryManagerViewModel.DeleteConfirmText))
+        {
+            RaiseDeleteConfirmState();
+        }
+    }
+
+    private void RaiseDeleteConfirmState()
+    {
+        OnPropertyChanged(nameof(IsItemDeleteConfirmVisible));
+        OnPropertyChanged(nameof(ItemDeleteConfirmText));
+        OnPropertyChanged(nameof(IsSubcategoryDeleteConfirmVisible));
+        OnPropertyChanged(nameof(SubcategoryDeleteConfirmText));
     }
 }

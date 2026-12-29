@@ -269,6 +269,24 @@
     <Setter Property="Foreground" Value="#FFFFFF" />
   </Style>
 
+  <Style Selector="Button.primary:disabled">
+    <Setter Property="Background" Value="#5C6B73" />
+    <Setter Property="Foreground" Value="#F7F4EE" />
+    <Setter Property="Opacity" Value="1" />
+  </Style>
+
+  <Style Selector="Button.primary:disabled /template/ ContentPresenter">
+    <Setter Property="Background" Value="#5C6B73" />
+    <Setter Property="BorderBrush" Value="Transparent" />
+    <Setter Property="Foreground" Value="#F7F4EE" />
+  </Style>
+
+  <Style Selector="Button.primary:disabled /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="#5C6B73" />
+    <Setter Property="BorderBrush" Value="Transparent" />
+    <Setter Property="Foreground" Value="#F7F4EE" />
+  </Style>
+
   <Style Selector="Button.primary.icon-add">
     <Setter Property="Width" Value="36" />
     <Setter Property="Height" Value="36" />
@@ -290,6 +308,85 @@
 
   <Style Selector="Button.primary.icon-add:pressed PathIcon">
     <Setter Property="Foreground" Value="#FFFFFF" />
+  </Style>
+
+  <Style Selector="Button.primary.icon-add:disabled PathIcon">
+    <Setter Property="Foreground" Value="#F7F4EE" />
+  </Style>
+
+  <Style Selector="Button.sidebar-icon">
+    <Setter Property="Background" Value="#24343D" />
+    <Setter Property="BorderBrush" Value="#4A6270" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="Width" Value="28" />
+    <Setter Property="Height" Value="28" />
+    <Setter Property="MinWidth" Value="28" />
+    <Setter Property="MinHeight" Value="28" />
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="CornerRadius" Value="8" />
+    <Setter Property="Foreground" Value="#F7F4EE" />
+    <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="HorizontalContentAlignment" Value="Center" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+  </Style>
+
+  <Style Selector="Button.sidebar-icon PathIcon">
+    <Setter Property="Foreground" Value="#F7F4EE" />
+  </Style>
+
+  <Style Selector="Button.sidebar-icon /template/ ContentPresenter">
+    <Setter Property="Background" Value="#24343D" />
+    <Setter Property="BorderBrush" Value="#4A6270" />
+    <Setter Property="Foreground" Value="#F7F4EE" />
+  </Style>
+
+  <Style Selector="Button.sidebar-icon:pointerover /template/ ContentPresenter">
+    <Setter Property="Background" Value="#3B5360" />
+    <Setter Property="BorderBrush" Value="#8AA0AE" />
+    <Setter Property="Foreground" Value="#FFFFFF" />
+  </Style>
+
+  <Style Selector="Button.sidebar-icon:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="#3B5360" />
+    <Setter Property="BorderBrush" Value="#8AA0AE" />
+    <Setter Property="Foreground" Value="#FFFFFF" />
+  </Style>
+
+  <Style Selector="Button.sidebar-icon:pressed /template/ ContentPresenter">
+    <Setter Property="Background" Value="#314550" />
+    <Setter Property="BorderBrush" Value="#8AA0AE" />
+    <Setter Property="Foreground" Value="#FFFFFF" />
+  </Style>
+
+  <Style Selector="Button.sidebar-icon:pressed /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="#314550" />
+    <Setter Property="BorderBrush" Value="#8AA0AE" />
+    <Setter Property="Foreground" Value="#FFFFFF" />
+  </Style>
+
+  <Style Selector="Button.sidebar-icon:pointerover PathIcon">
+    <Setter Property="Foreground" Value="#FFFFFF" />
+  </Style>
+
+  <Style Selector="Button.sidebar-icon:pressed PathIcon">
+    <Setter Property="Foreground" Value="#FFFFFF" />
+  </Style>
+
+  <Style Selector="Button.sidebar-icon:disabled">
+    <Setter Property="Background" Value="#25333B" />
+    <Setter Property="BorderBrush" Value="#4A6270" />
+    <Setter Property="Foreground" Value="#D5E0E6" />
+    <Setter Property="Opacity" Value="1" />
+  </Style>
+
+  <Style Selector="Button.sidebar-icon:disabled /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="#25333B" />
+    <Setter Property="BorderBrush" Value="#4A6270" />
+    <Setter Property="Foreground" Value="#D5E0E6" />
+  </Style>
+
+  <Style Selector="Button.sidebar-icon:disabled PathIcon">
+    <Setter Property="Foreground" Value="#D5E0E6" />
   </Style>
 
   <Style Selector="Button.sidebar-check">
@@ -763,9 +860,20 @@
   <Style Selector="Border.editor">
     <Setter Property="Background" Value="#FFFCF8" />
     <Setter Property="BorderBrush" Value="#E4DDD0" />
-    <Setter Property="BorderThickness" Value="0,0,0,1" />
+    <Setter Property="BorderThickness" Value="0" />
     <Setter Property="Padding" Value="28,14" />
-    <Setter Property="BoxShadow" Value="0 6 14 -2 #221A2630" />
+    <Setter Property="Margin" Value="12,0,12,12" />
+    <Setter Property="CornerRadius" Value="12" />
+    <Setter Property="BoxShadow" Value="0 8 18 0 #401C2830" />
+    <Setter Property="ClipToBounds" Value="False" />
+  </Style>
+
+  <Style Selector="Border.add-form">
+    <Setter Property="Background" Value="#F7F3EB" />
+    <Setter Property="CornerRadius" Value="10" />
+    <Setter Property="Padding" Value="12" />
+    <Setter Property="Margin" Value="0,0,0,14" />
+    <Setter Property="BoxShadow" Value="0 8 18 0 #401C2830" />
     <Setter Property="ClipToBounds" Value="False" />
   </Style>
 

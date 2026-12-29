@@ -490,3 +490,6 @@ $RECYCLE.BIN/
 screenshots/
 artifacts/
 installer/Output/
+
+# Local Google Drive OAuth/Picker credentials for development builds
+google-drive.local.json

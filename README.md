@@ -94,7 +94,7 @@ On Windows, **Download & Install** starts the verified installer and then shuts 
 1. Checks out the full history (`fetch-depth: 0`) so `git rev-list --count HEAD` is exact
 2. Computes `VERSION="0.1.$(git rev-list --count HEAD)"`
 3. Installs the .NET 11 SDK from `global.json`
-4. Publishes the Native AOT `win-x64` binary with `-p:Version=$VERSION`
+4. Publishes the Native AOT `win-x64` binary with `-p:Version=$VERSION`, injecting Google Drive client ID, client secret, API key, and project number from GitHub Actions secrets/variables when those values are set
 5. Compiles the Inno Setup installer (`iscc` on `windows-latest`, with a `choco install innosetup` fallback)
 6. Writes `SHA256SUMS.txt` for the installer
 7. Creates a GitHub Release tagged `v$VERSION` with generated notes, attaching the installer and checksum file
@@ -182,11 +182,29 @@ dotnet run --project src/SLHomeBudgetManager/SLHomeBudgetManager.csproj -- --ver
 
 ## Backup and restore
 
-The **BACKUP** card in the left sidebar can save the complete multi-year budget store to a JSON file and restore from a previously saved backup.
+The **Settings** button in the left sidebar opens a centred modal. The **Backup** tab can save the complete multi-year budget store to a JSON file and restore from a previously saved backup.
 
 - **Back up data** opens a save dialog with the suggested name `SLHomeBudget-Backup-yyyy-MM-dd.json` and writes pretty-printed JSON for `activeYear` plus every saved year, including categories, items, subcategories, and per-category subcategory toggles.
 - **Load backup** opens a JSON file, validates it first, and leaves the current budget untouched if the file is unreadable or missing required budget data. Multi-year backups restore every saved year. Single-year backup files from v0.1.13 remain supported and load as one yearly snapshot.
 - A valid file opens a confirmation overlay that shows the filename plus year count and item count, for example `3 years, 144 items` or `1 year, 48 items`. **Load Backup** replaces the active store, writes `budget.json`, refreshes the dashboard, category tabs, and History, and hides the sample-data card when the restored file is not sample data.
+- If Google Drive sync is connected, **Load backup** replaces the shared Drive file after the same confirmation. That restore is a deliberate full overwrite and is not merged with the previous Drive contents.
+
+## Google Drive sync
+
+**Settings → Cloud Sync** can connect a Google account and share one budget file. Setup steps for the Google Cloud project, OAuth client, Picker API key, and GitHub secrets are in [docs/google-drive-setup.md](docs/google-drive-setup.md).
+
+- Disconnected, the app keeps using the local `budget.json`.
+- **Connect Google Drive** uses the system browser, a loopback redirect, and PKCE. The app requests `drive.file` plus `openid email` so it can show the connected account.
+- After the first connect, choose **Create new shared budget** or **Open a budget shared with me**.
+- **Share with…** grants writer access and lets Google email the other person.
+- While connected, the active store is the Drive file, with a local cache for offline use. Saves merge concurrent item edits, and a small sync status appears under **Settings**.
+- **Disconnect** returns to the local file and keeps a copy of the latest data.
+
+Verify merge, tombstones, backup overwrite, and legacy ID migration without launching the UI:
+
+```bash
+dotnet run --project src/SLHomeBudgetManager/SLHomeBudgetManager.csproj -- --verify-sync
+```
 
 Verify export, restore, multi-year round-trip, and single-year backward compatibility without launching the UI:
 

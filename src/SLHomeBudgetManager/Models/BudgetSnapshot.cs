@@ -13,9 +13,12 @@ public sealed class BudgetSnapshot
         OutgoingCategories = outgoingCategories;
         IsSampleData = isSampleData;
         Recalculate();
+        UpdatedAt = BudgetTimestamps.Migrated;
     }
 
     public string Title { get; }
+
+    public DateTimeOffset UpdatedAt { get; private set; }
 
     public bool IsSampleData { get; set; }
 
@@ -86,9 +89,14 @@ public sealed class BudgetSnapshot
         Recalculate();
     }
 
+    public void SetUpdatedAt(DateTimeOffset updatedAt) => UpdatedAt = BudgetTimestamps.Normalize(updatedAt);
+
+    public void Touch(DateTimeOffset? updatedAt = null) => UpdatedAt = BudgetTimestamps.Normalize(updatedAt ?? BudgetTimestamps.UtcNow);
+
     public void DismissSampleData()
     {
         IsSampleData = false;
+        Touch();
     }
 
     public BudgetSnapshot Clone()
@@ -99,7 +107,9 @@ public sealed class BudgetSnapshot
             outgoing.Add(OutgoingCategories[i].Clone());
         }
 
-        return new BudgetSnapshot(Title, Income.Clone(), outgoing, IsSampleData);
+        var clone = new BudgetSnapshot(Title, Income.Clone(), outgoing, IsSampleData);
+        clone.SetUpdatedAt(UpdatedAt);
+        return clone;
     }
 
     public BudgetSnapshot CloneBlank()

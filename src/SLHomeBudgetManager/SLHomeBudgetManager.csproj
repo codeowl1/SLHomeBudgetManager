@@ -25,6 +25,19 @@
     <AvaloniaResource Include="Assets\**" />
   </ItemGroup>
 
+  <Target Name="GenerateGoogleDriveBuildConfig" BeforeTargets="CoreCompile">
+    <PropertyGroup>
+      <_GoogleDriveConfigOutput>$(IntermediateOutputPath)GeneratedGoogleDriveConfig.g.cs</_GoogleDriveConfigOutput>
+      <_GoogleDrivePython Condition="'$(OS)' == 'Windows_NT'">python</_GoogleDrivePython>
+      <_GoogleDrivePython Condition="'$(OS)' != 'Windows_NT'">python3</_GoogleDrivePython>
+    </PropertyGroup>
+    <Exec Command="$(_GoogleDrivePython) &quot;$(MSBuildThisFileDirectory)..\..\build\generate-google-drive-config.py&quot; &quot;$(MSBuildThisFileDirectory)..\..&quot; &quot;$(_GoogleDriveConfigOutput)&quot;" />
+    <ItemGroup>
+      <Compile Remove="Sync\GeneratedGoogleDriveConfig.cs" />
+      <Compile Include="$(_GoogleDriveConfigOutput)" />
+    </ItemGroup>
+  </Target>
+
   <ItemGroup>
     <PackageReference Include="Avalonia" Version="11.3.24" />
     <PackageReference Include="Avalonia.Desktop" Version="11.3.24" />

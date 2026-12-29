@@ -117,7 +117,7 @@ public sealed class DashboardViewModel : ViewModelBase
         LivingWeeklyText = MoneyMath.Format(living.WeeklyAmount);
         LivingMonthlyText = MoneyMath.Format(living.MonthlyAmount);
         LivingYearlyText = MoneyMath.Format(living.YearlyAmount);
-        SurplusNote = "Weekly surplus " + Remaining.WeeklyText + " · yearly surplus " + Remaining.YearlyText + ". Income covers outgoing with a small buffer.";
+        SurplusNote = RemainingColour.FormatSummaryNote(Remaining.WeeklyAmount, Remaining.YearlyAmount);
 
         LivingSubcategories.Clear();
         if (living.SubcategoriesEnabled)

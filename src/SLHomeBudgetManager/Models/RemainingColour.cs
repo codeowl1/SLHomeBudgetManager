@@ -51,4 +51,24 @@ public static class RemainingColour
 
         return ZeroHex;
     }
+
+    public static string FormatSummaryNote(decimal weeklyRemaining, decimal yearlyRemaining)
+    {
+        var yearlyRounded = RoundToCents(yearlyRemaining);
+        if (yearlyRounded > 0m)
+        {
+            return "Weekly surplus " + MoneyMath.Format(weeklyRemaining)
+                + " · yearly surplus " + MoneyMath.Format(yearlyRemaining)
+                + ". Income covers outgoing with a small buffer.";
+        }
+
+        if (yearlyRounded < 0m)
+        {
+            return "Weekly shortfall " + MoneyMath.Format(Math.Abs(weeklyRemaining))
+                + " · yearly shortfall " + MoneyMath.Format(Math.Abs(yearlyRemaining))
+                + ". Outgoing is higher than income.";
+        }
+
+        return "Income exactly covers outgoing.";
+    }
 }

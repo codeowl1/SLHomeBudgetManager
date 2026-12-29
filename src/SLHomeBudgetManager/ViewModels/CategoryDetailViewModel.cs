@@ -25,6 +25,7 @@ public sealed class CategoryDetailViewModel : ViewModelBase
     private bool _canManageSubcategories;
     private bool _isSelectMode;
     private bool _isAssignMenuOpen;
+    private bool _isBulkAssignHintVisible;
     private int _selectedCount;
     private readonly HashSet<string> _selectedItemIds = new(StringComparer.Ordinal);
 
@@ -131,6 +132,12 @@ public sealed class CategoryDetailViewModel : ViewModelBase
                 RaiseToolbarState();
             }
         }
+    }
+
+    public bool IsBulkAssignHintVisible
+    {
+        get => _isBulkAssignHintVisible;
+        private set => SetProperty(ref _isBulkAssignHintVisible, value);
     }
 
     public bool ShowStatusBar => !_isSelectMode;
@@ -350,6 +357,7 @@ public sealed class CategoryDetailViewModel : ViewModelBase
         RebuildVisibleRows();
         RefreshSelectionState();
         StatusMessage = "Tick items, then assign them in bulk.";
+        IsBulkAssignHintVisible = true;
         RaiseToolbarState();
     }
 
@@ -362,6 +370,7 @@ public sealed class CategoryDetailViewModel : ViewModelBase
 
         _selectedItemIds.Clear();
         IsAssignMenuOpen = false;
+        IsBulkAssignHintVisible = false;
         IsSelectMode = false;
         RebuildVisibleRows();
         RefreshSelectionState();
@@ -374,8 +383,19 @@ public sealed class CategoryDetailViewModel : ViewModelBase
         IsAssignMenuOpen = false;
     }
 
+    public void DismissBulkAssignHint()
+    {
+        IsBulkAssignHintVisible = false;
+    }
+
     public bool HandleEscape()
     {
+        if (_isBulkAssignHintVisible)
+        {
+            DismissBulkAssignHint();
+            return true;
+        }
+
         if (_isAssignMenuOpen)
         {
             CloseAssignMenu();

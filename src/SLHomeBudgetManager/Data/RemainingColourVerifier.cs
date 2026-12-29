@@ -47,6 +47,12 @@ internal static class RemainingColourVerifier
 
         failures += Expect(snapshot.RemainingYearly > 0m, "sample remaining starts positive");
         failures += ExpectDashboardBrushes(dashboard, RemainingColour.PositiveHex, "sample remaining figures are green");
+        failures += Expect(
+            dashboard.SurplusNote == "Weekly surplus " + dashboard.Remaining.WeeklyText + " · yearly surplus " + dashboard.Remaining.YearlyText + ". Income covers outgoing with a small buffer.",
+            "positive remaining subtitle keeps surplus wording");
+        failures += Expect(
+            RemainingColour.FormatSummaryNote(12.63m, 656.95m) == "Weekly surplus $12.63 · yearly surplus $656.95. Income covers outgoing with a small buffer.",
+            "positive summary note uses surplus wording");
 
         dashboard.ApplyPeriod(BudgetPeriod.Yearly);
         failures += ExpectBrush(dashboard.RemainingHeroBrush, RemainingColour.PositiveHex, "yearly hero stays green on sample data");
@@ -59,6 +65,17 @@ internal static class RemainingColourVerifier
         dashboard.Refresh();
         failures += Expect(snapshot.RemainingYearly < 0m, "added outgoing makes remaining negative");
         failures += ExpectDashboardBrushes(dashboard, RemainingColour.NegativeHex, "negative remaining figures are red");
+        failures += Expect(
+            dashboard.SurplusNote == "Weekly shortfall " + MoneyMath.Format(Math.Abs(dashboard.Remaining.WeeklyAmount))
+                + " · yearly shortfall " + MoneyMath.Format(Math.Abs(dashboard.Remaining.YearlyAmount))
+                + ". Outgoing is higher than income.",
+            "negative remaining subtitle uses shortfall wording without a minus sign");
+        failures += Expect(
+            dashboard.SurplusNote.Contains('-', StringComparison.Ordinal) == false,
+            "negative remaining subtitle omits minus signs");
+        failures += Expect(
+            RemainingColour.FormatSummaryNote(-179.67m, -9343.05m) == "Weekly shortfall $179.67 · yearly shortfall $9,343.05. Outgoing is higher than income.",
+            "negative summary note uses shortfall wording");
 
         dashboard.ApplyPeriod(BudgetPeriod.Monthly);
         failures += ExpectBrush(dashboard.RemainingHeroBrush, RemainingColour.NegativeHex, "monthly hero turns red when remaining is negative");
@@ -67,6 +84,9 @@ internal static class RemainingColourVerifier
         dashboard.Refresh();
         failures += Expect(snapshot.RemainingYearly == 0m, "zeroed budget remaining is zero");
         failures += ExpectDashboardBrushes(dashboard, RemainingColour.ZeroHex, "zero remaining figures are dark text");
+        failures += Expect(dashboard.SurplusNote == "Income exactly covers outgoing.", "zero remaining subtitle says income exactly covers outgoing");
+        failures += Expect(RemainingColour.FormatSummaryNote(0m, 0m) == "Income exactly covers outgoing.", "zero summary note is exact-cover wording");
+        failures += Expect(RemainingColour.FormatSummaryNote(0.004m, 0.004m) == "Income exactly covers outgoing.", "sub-cent remaining summary note rounds to zero wording");
 
         dashboard.ApplyPeriod(BudgetPeriod.Fortnightly);
         failures += ExpectBrush(dashboard.RemainingHeroBrush, RemainingColour.ZeroHex, "fortnightly hero stays dark when remaining is zero");

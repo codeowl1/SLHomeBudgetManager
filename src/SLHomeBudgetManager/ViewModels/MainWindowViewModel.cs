@@ -342,6 +342,7 @@ public sealed class MainWindowViewModel : ViewModelBase
             {
                 AttachCategoryPage(_categoryPage);
                 RaiseDeleteConfirmState();
+                OnPropertyChanged(nameof(IsBulkAssignHintVisible));
             }
         }
     }
@@ -353,6 +354,8 @@ public sealed class MainWindowViewModel : ViewModelBase
     public bool IsSubcategoryDeleteConfirmVisible => CategoryPage?.Manager.IsDeleteConfirmVisible == true;
 
     public string SubcategoryDeleteConfirmText => CategoryPage?.Manager.DeleteConfirmText ?? string.Empty;
+
+    public bool IsBulkAssignHintVisible => CategoryPage?.IsBulkAssignHintVisible == true;
 
     public bool IsUpdateAvailable
     {
@@ -1206,6 +1209,11 @@ public sealed class MainWindowViewModel : ViewModelBase
             or nameof(CategoryDetailViewModel.DeleteConfirmText))
         {
             RaiseDeleteConfirmState();
+        }
+
+        if (e.PropertyName is nameof(CategoryDetailViewModel.IsBulkAssignHintVisible))
+        {
+            OnPropertyChanged(nameof(IsBulkAssignHintVisible));
         }
     }
 

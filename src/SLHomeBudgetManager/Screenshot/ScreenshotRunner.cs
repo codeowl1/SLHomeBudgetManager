@@ -183,7 +183,9 @@ internal static class ScreenshotRunner
             }
         });
         CaptureBulkAssignToolbar(outputDir, "bulk-assign-toolbar.png", 1440, 980);
+        CaptureBulkAssignHint(outputDir, "bulk-assign-hint.png", 1440, 980);
         CaptureBulkAssignMockup(outputDir, "bulk-assign-mode.png", 1440, 980, selectMode: true, openAssignMenu: false);
+        CaptureBulkAssignMockup(outputDir, "bulk-assign-toggle-disabled.png", 1440, 980, selectMode: true, openAssignMenu: false);
         CaptureBulkAssignMockup(outputDir, "bulk-assign-dropdown.png", 1440, 980, selectMode: true, openAssignMenu: true);
         return 0;
     }
@@ -264,6 +266,37 @@ internal static class ScreenshotRunner
         window.Close();
     }
 
+    private static void CaptureBulkAssignHint(
+        string outputDir,
+        string fileName,
+        double width,
+        double height)
+    {
+        var window = App.CreateMainWindow(
+            "living-expenses",
+            checkForUpdatesOnStartup: false,
+            bulkAssignPreview: true);
+        window.Width = width;
+        window.Height = height;
+        window.WindowState = WindowState.Normal;
+        window.Show();
+        Pump();
+        Pump();
+
+        if (window.DataContext is MainWindowViewModel vm && vm.CategoryPage is not null)
+        {
+            vm.CategoryPage.EnterSelectMode();
+        }
+
+        Pump();
+        Thread.Sleep(280);
+        Pump();
+        Pump();
+
+        SaveFrame(window, outputDir, fileName, "living-expenses");
+        window.Close();
+    }
+
     private static void CaptureBulkAssignMockup(
         string outputDir,
         string fileName,
@@ -289,6 +322,7 @@ internal static class ScreenshotRunner
             if (selectMode)
             {
                 page.EnterSelectMode();
+                page.DismissBulkAssignHint();
                 SelectFirstUncategorizedItems(page, 3);
                 if (openAssignMenu)
                 {

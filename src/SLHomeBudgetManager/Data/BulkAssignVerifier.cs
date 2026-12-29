@@ -67,6 +67,11 @@ internal static class BulkAssignVerifier
 
         livingPage.EnterSelectMode();
         failures += Expect(livingPage.IsSelectMode, "bulk assign mode opens");
+        failures += Expect(livingPage.IsBulkAssignHintVisible, "bulk assign hint shows when entering the mode");
+        livingPage.DismissBulkAssignHint();
+        failures += Expect(!livingPage.IsBulkAssignHintVisible, "bulk assign hint can be dismissed");
+        livingPage.EnterSelectMode();
+        failures += Expect(!livingPage.IsBulkAssignHintVisible, "bulk assign hint does not reappear while already in the mode");
         failures += Expect(!livingPage.CanToggleSubcategories, "subcategories toggle disables in bulk assign mode");
         failures += Expect(!livingPage.IsManageSubcategoriesEnabled, "manage subcategories disables in bulk assign mode");
         failures += Expect(!livingPage.CanAddItem, "add item disables in bulk assign mode");
@@ -77,6 +82,12 @@ internal static class BulkAssignVerifier
         livingPage.SearchText = "Amazon";
         failures += Expect(livingPage.SearchText == "Amazon", "filter stays usable in bulk assign mode");
 
+        livingPage.ExitSelectMode();
+        livingPage.EnterSelectMode();
+        failures += Expect(livingPage.IsBulkAssignHintVisible, "bulk assign hint shows again on a later entry");
+        failures += Expect(livingPage.HandleEscape(), "escape dismisses the bulk assign hint first");
+        failures += Expect(!livingPage.IsBulkAssignHintVisible, "escape hides the bulk assign hint");
+        failures += Expect(livingPage.IsSelectMode, "escape leaves bulk assign mode open after dismissing the hint");
         livingPage.HandleEscape();
         failures += Expect(!livingPage.IsSelectMode, "escape exits bulk assign mode");
         failures += Expect(livingPage.CanToggleSubcategories, "subcategories toggle re-enables after escape");
@@ -230,6 +241,7 @@ internal static class BulkAssignVerifier
 
         page.EnterSelectMode();
         page.SetItemSelected(amazon.Id, selected: true);
+        page.DismissBulkAssignHint();
         page.HandleEscape();
         failures += Expect(!page.IsSelectMode, "escape exits bulk assign mode");
         living.FindItem(amazon.Id, out amazonSub);

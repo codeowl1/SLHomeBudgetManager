@@ -1,7 +1,9 @@
+using System.ComponentModel;
 using System.Text;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Platform.Storage;
+using Avalonia.Threading;
 using SLHomeBudgetManager.Data;
 using SLHomeBudgetManager.ViewModels;
 
@@ -10,6 +12,8 @@ namespace SLHomeBudgetManager.Views;
 public partial class MainWindow : Window
 {
     private MainWindowViewModel? _viewModel;
+    private DispatcherTimer? _bulkAssignHintTimer;
+    private DispatcherTimer? _bulkAssignHintHideTimer;
 
     public MainWindow()
     {
@@ -24,6 +28,7 @@ public partial class MainWindow : Window
         {
             _viewModel.ExportBackupRequested -= OnExportBackupRequested;
             _viewModel.LoadBackupRequested -= OnLoadBackupRequested;
+            _viewModel.PropertyChanged -= OnViewModelPropertyChanged;
         }
 
         _viewModel = DataContext as MainWindowViewModel;
@@ -31,7 +36,121 @@ public partial class MainWindow : Window
         {
             _viewModel.ExportBackupRequested += OnExportBackupRequested;
             _viewModel.LoadBackupRequested += OnLoadBackupRequested;
+            _viewModel.PropertyChanged += OnViewModelPropertyChanged;
         }
+
+        SyncBulkAssignHintOverlay();
+    }
+
+    private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(MainWindowViewModel.IsBulkAssignHintVisible)
+            or nameof(MainWindowViewModel.CategoryPage))
+        {
+            SyncBulkAssignHintOverlay();
+        }
+    }
+
+    private void SyncBulkAssignHintOverlay()
+    {
+        if (_viewModel?.IsBulkAssignHintVisible == true)
+        {
+            ShowBulkAssignHintOverlay();
+            return;
+        }
+
+        HideBulkAssignHintOverlay();
+    }
+
+    private void ShowBulkAssignHintOverlay()
+    {
+        StopBulkAssignHintHideTimer();
+        BulkAssignHintOverlay.IsVisible = true;
+        BulkAssignHintOverlay.IsHitTestVisible = true;
+        BulkAssignHintOverlay.Opacity = 0;
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (_viewModel?.IsBulkAssignHintVisible == true)
+            {
+                BulkAssignHintOverlay.Opacity = 1;
+            }
+        }, DispatcherPriority.Background);
+
+        StopBulkAssignHintTimer();
+        _bulkAssignHintTimer = new DispatcherTimer
+        {
+            Interval = TimeSpan.FromMilliseconds(2500)
+        };
+        _bulkAssignHintTimer.Tick += OnBulkAssignHintTimerTick;
+        _bulkAssignHintTimer.Start();
+    }
+
+    private void HideBulkAssignHintOverlay()
+    {
+        StopBulkAssignHintTimer();
+        if (!BulkAssignHintOverlay.IsVisible)
+        {
+            BulkAssignHintOverlay.IsHitTestVisible = false;
+            BulkAssignHintOverlay.Opacity = 0;
+            return;
+        }
+
+        BulkAssignHintOverlay.Opacity = 0;
+        StopBulkAssignHintHideTimer();
+        _bulkAssignHintHideTimer = new DispatcherTimer
+        {
+            Interval = TimeSpan.FromMilliseconds(240)
+        };
+        _bulkAssignHintHideTimer.Tick += OnBulkAssignHintHideTick;
+        _bulkAssignHintHideTimer.Start();
+    }
+
+    private void OnBulkAssignHintTimerTick(object? sender, EventArgs e)
+    {
+        StopBulkAssignHintTimer();
+        _viewModel?.CategoryPage?.DismissBulkAssignHint();
+    }
+
+    private void OnBulkAssignHintHideTick(object? sender, EventArgs e)
+    {
+        StopBulkAssignHintHideTimer();
+        if (_viewModel?.IsBulkAssignHintVisible == true)
+        {
+            return;
+        }
+
+        BulkAssignHintOverlay.IsVisible = false;
+        BulkAssignHintOverlay.IsHitTestVisible = false;
+    }
+
+    private void StopBulkAssignHintTimer()
+    {
+        if (_bulkAssignHintTimer is null)
+        {
+            return;
+        }
+
+        _bulkAssignHintTimer.Tick -= OnBulkAssignHintTimerTick;
+        _bulkAssignHintTimer.Stop();
+        _bulkAssignHintTimer = null;
+    }
+
+    private void StopBulkAssignHintHideTimer()
+    {
+        if (_bulkAssignHintHideTimer is null)
+        {
+            return;
+        }
+
+        _bulkAssignHintHideTimer.Tick -= OnBulkAssignHintHideTick;
+        _bulkAssignHintHideTimer.Stop();
+        _bulkAssignHintHideTimer = null;
+    }
+
+    private void OnBulkAssignHintPressed(object? sender, PointerPressedEventArgs e)
+    {
+        _viewModel?.CategoryPage?.DismissBulkAssignHint();
+        e.Handled = true;
     }
 
     private void OnWindowKeyDown(object? sender, KeyEventArgs e)

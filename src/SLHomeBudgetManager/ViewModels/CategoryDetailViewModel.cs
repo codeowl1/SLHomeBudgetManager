@@ -22,6 +22,7 @@ public sealed class CategoryDetailViewModel : ViewModelBase
     private string _itemCountText = string.Empty;
     private string? _pendingDeleteItemId;
     private string _pendingDeleteName = string.Empty;
+    private bool _deleteAndAdvance;
     private bool _subcategoriesEnabled;
     private bool _hasSubcategories;
     private bool _isFlatList;
@@ -67,6 +68,7 @@ public sealed class CategoryDetailViewModel : ViewModelBase
         PreviousItemCommand = new RelayCommand(_ => MoveEditedItem(-1), _ => CanGoToPreviousItem);
         NextItemCommand = new RelayCommand(_ => MoveEditedItem(1), _ => CanGoToNextItem);
         RequestDeleteCommand = new RelayCommand(RequestDelete);
+        DeleteAndNextCommand = new RelayCommand(_ => RequestDeleteAndNext(), _ => ShowDeleteAndNext);
         ConfirmDeleteCommand = new RelayCommand(ConfirmDelete);
         CancelDeleteCommand = new RelayCommand(CancelDelete);
         ManageSubcategoriesCommand = new RelayCommand(_ => BeginManageSubcategories(), _ => IsManageSubcategoriesEnabled);
@@ -218,6 +220,19 @@ public sealed class CategoryDetailViewModel : ViewModelBase
 
     public ICommand RequestDeleteCommand { get; }
 
+    public ICommand DeleteAndNextCommand { get; }
+
+    public bool ShowDeleteAndNext => Editor.IsOpen && Editor.IsEditing;
+
+    public string DeleteAndNextLabel
+    {
+        get
+        {
+            var index = FindDisplayedItemIndex(Editor.ItemId);
+            return index >= 0 && index < CountDisplayedItems() - 1 ? "Delete & next" : "Delete";
+        }
+    }
+
     public ICommand ConfirmDeleteCommand { get; }
 
     public ICommand CancelDeleteCommand { get; }
@@ -280,6 +295,7 @@ public sealed class CategoryDetailViewModel : ViewModelBase
             if (SetProperty(ref _searchText, value))
             {
                 RebuildVisibleRows();
+                RaiseEditNavigation();
             }
         }
     }
@@ -576,6 +592,30 @@ public sealed class CategoryDetailViewModel : ViewModelBase
 
         Editor.Close();
         Manager.Close();
+        _deleteAndAdvance = false;
+        _pendingDeleteItemId = item.Id;
+        _pendingDeleteName = item.Name;
+        OnPropertyChanged(nameof(IsDeleteConfirmVisible));
+        OnPropertyChanged(nameof(DeleteConfirmText));
+        StatusMessage = "Confirm delete to remove this item.";
+        RebuildVisibleRows();
+    }
+
+    private void RequestDeleteAndNext()
+    {
+        if (!Editor.IsOpen || !Editor.IsEditing || string.IsNullOrWhiteSpace(Editor.ItemId) || _isSelectMode)
+        {
+            return;
+        }
+
+        var item = _category.FindItem(Editor.ItemId, out _);
+        if (item is null)
+        {
+            return;
+        }
+
+        Manager.Close();
+        _deleteAndAdvance = true;
         _pendingDeleteItemId = item.Id;
         _pendingDeleteName = item.Name;
         OnPropertyChanged(nameof(IsDeleteConfirmVisible));
@@ -592,27 +632,70 @@ public sealed class CategoryDetailViewModel : ViewModelBase
         }
 
         var name = _pendingDeleteName;
+        var advance = _deleteAndAdvance;
+        var advanceId = advance ? FindAdvanceItemId(_pendingDeleteItemId) : null;
         if (_category.RemoveItem(_pendingDeleteItemId))
         {
             CancelDelete();
             _onBudgetChanged();
             Refresh();
+            if (advance)
+            {
+                OpenItemAfterDelete(advanceId, name);
+                return;
+            }
+
             StatusMessage = "Deleted \"" + name + "\".";
         }
     }
 
     private void CancelDelete()
     {
-        if (_pendingDeleteItemId is null && string.IsNullOrEmpty(_pendingDeleteName))
+        if (_pendingDeleteItemId is null && string.IsNullOrEmpty(_pendingDeleteName) && !_deleteAndAdvance)
         {
             return;
         }
 
         _pendingDeleteItemId = null;
         _pendingDeleteName = string.Empty;
+        _deleteAndAdvance = false;
         OnPropertyChanged(nameof(IsDeleteConfirmVisible));
         OnPropertyChanged(nameof(DeleteConfirmText));
         RebuildVisibleRows();
+        RaiseEditNavigation();
+    }
+
+    private string? FindAdvanceItemId(string deletedItemId)
+    {
+        var displayed = CollectDisplayedItemIds();
+        var index = displayed.IndexOf(deletedItemId);
+        if (index < 0)
+        {
+            return displayed.Count > 0 ? displayed[0] : null;
+        }
+
+        return index < displayed.Count - 1 ? displayed[index + 1] : null;
+    }
+
+    private void OpenItemAfterDelete(string? advanceId, string deletedName)
+    {
+        if (!string.IsNullOrWhiteSpace(advanceId))
+        {
+            var item = _category.FindItem(advanceId, out var subcategory);
+            if (item is not null)
+            {
+                Editor.OpenEdit(_category, item, subcategory?.Id ?? item.SubcategoryId);
+                StatusMessage = "Deleted \"" + deletedName + "\".";
+                RaiseEditNavigation();
+                return;
+            }
+        }
+
+        Editor.Close();
+        StatusMessage = "Deleted \"" + deletedName + "\".";
+        RaiseAddItemState();
+        RaiseToolbarState();
+        RaiseEditNavigation();
     }
 
     private void SaveEditor()
@@ -724,10 +807,13 @@ public sealed class CategoryDetailViewModel : ViewModelBase
     private void RaiseEditNavigation()
     {
         OnPropertyChanged(nameof(ShowEditNavigation));
+        OnPropertyChanged(nameof(ShowDeleteAndNext));
+        OnPropertyChanged(nameof(DeleteAndNextLabel));
         OnPropertyChanged(nameof(CanGoToPreviousItem));
         OnPropertyChanged(nameof(CanGoToNextItem));
         RaiseCommand(PreviousItemCommand);
         RaiseCommand(NextItemCommand);
+        RaiseCommand(DeleteAndNextCommand);
         ApplyEditingHighlight();
     }
 

@@ -26,7 +26,8 @@ internal static class VerifierCatalog
         new("--verify-years", YearsVerifier.Run),
         new("--verify-migration", MigrationVerifier.Run),
         new("--verify-drive-picker", DrivePickerVerifier.Run),
-        new("--verify-budget-maths", BudgetMathsVerifier.Run)
+        new("--verify-budget-maths", BudgetMathsVerifier.Run),
+        new("--verify-delete-next", DeleteNextVerifier.Run)
     ];
 
     public static readonly string[] RequiredFlags =
@@ -51,7 +52,8 @@ internal static class VerifierCatalog
         "--verify-years",
         "--verify-migration",
         "--verify-drive-picker",
-        "--verify-budget-maths"
+        "--verify-budget-maths",
+        "--verify-delete-next"
     ];
 }
 

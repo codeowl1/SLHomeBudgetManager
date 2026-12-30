@@ -140,6 +140,20 @@ public static class SampleBudget
     public static BudgetArchive CreateArchive()
         => BudgetArchive.FromSingleYear(Create(), BudgetArchive.CurrentCalendarYear);
 
+    public static BudgetSnapshot CreateEmpty()
+    {
+        var factory = Create();
+        var outgoing = new BudgetCategory[factory.OutgoingCategories.Count];
+        for (var i = 0; i < outgoing.Length; i++)
+        {
+            outgoing[i] = WithoutItems(factory.OutgoingCategories[i]);
+        }
+
+        var empty = new BudgetSnapshot(factory.Title, WithoutItems(factory.Income), outgoing, isSampleData: false);
+        empty.Recalculate();
+        return empty;
+    }
+
     /// <summary>
     /// Living Expenses preview with a large Uncategorized group, used by the bulk-assign screenshots.
     /// Default sample data stays unchanged so seed totals and verifiers keep matching the workbook.
@@ -315,6 +329,32 @@ public static class SampleBudget
         }
 
         return null;
+    }
+
+    private static BudgetCategory WithoutItems(BudgetCategory source)
+    {
+        var subcategories = new List<BudgetSubcategory>(source.Subcategories.Count);
+        for (var i = 0; i < source.Subcategories.Count; i++)
+        {
+            var subcategory = source.Subcategories[i];
+            subcategories.Add(new BudgetSubcategory(
+                subcategory.Id,
+                subcategory.Name,
+                subcategory.FillHex,
+                subcategory.AccentHex,
+                items: []));
+        }
+
+        return new BudgetCategory(
+            source.Id,
+            source.Name,
+            source.TitleBarHex,
+            source.AccentHex,
+            source.SoftFillHex,
+            source.IsIncome,
+            items: [],
+            subcategories,
+            BudgetCategory.DefaultSubcategoriesEnabled(source.Id));
     }
 
     private static BudgetCategory Flat(

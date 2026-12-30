@@ -384,6 +384,13 @@ public partial class MainWindow : Window
             return;
         }
 
+        if (vm.IsResetConfirmVisible)
+        {
+            vm.CancelResetCommand.Execute(null);
+            e.Handled = true;
+            return;
+        }
+
         if (vm.IsClearLogConfirmVisible)
         {
             vm.CancelClearLogCommand.Execute(null);
@@ -744,6 +751,20 @@ public partial class MainWindow : Window
             vm.CloseSettingsCommand.Execute(null);
             e.Handled = true;
         }
+    }
+
+    private void OnResetConfirmBackdropPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (DataContext is MainWindowViewModel vm)
+        {
+            vm.CancelResetCommand.Execute(null);
+            e.Handled = true;
+        }
+    }
+
+    private void OnResetConfirmModalPressed(object? sender, PointerPressedEventArgs e)
+    {
+        e.Handled = true;
     }
 
     private void OnClearLogConfirmBackdropPressed(object? sender, PointerPressedEventArgs e)

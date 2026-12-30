@@ -424,6 +424,17 @@
                             IsVisible="{Binding SettingsLogTab}" />
                   </StackPanel>
                 </Button>
+                <Button Classes="settings-tab"
+                        Classes.selected="{Binding SettingsResetTab}"
+                        Command="{Binding SelectResetTabCommand}"
+                        AutomationProperties.Name="Reset">
+                  <StackPanel Spacing="6">
+                    <TextBlock Text="Reset" />
+                    <Border Height="2"
+                            Background="#1C2830"
+                            IsVisible="{Binding SettingsResetTab}" />
+                  </StackPanel>
+                </Button>
               </StackPanel>
               <Border Height="1" Background="#E4DDD0" />
             </StackPanel>
@@ -555,6 +566,56 @@
                       AutomationProperties.Name="Clear log" />
             </Grid>
           </StackPanel>
+
+          <StackPanel Spacing="14" IsVisible="{Binding SettingsResetTab}">
+            <TextBlock Text="These actions change every year. Back up data first if you want to keep a copy."
+                       Classes="muted"
+                       TextWrapping="Wrap" />
+            <StackPanel Spacing="8">
+              <TextBlock Text="Reset to sample data"
+                         FontWeight="SemiBold"
+                         Foreground="#1C2830" />
+              <TextBlock Text="Wipe every year, item, subcategory, and budget setting, then restore the built-in sample data exactly as on first run."
+                         Classes="muted"
+                         TextWrapping="Wrap" />
+              <Button Classes="ghost"
+                      Content="Reset to sample data"
+                      Command="{Binding OpenResetSampleCommand}"
+                      HorizontalAlignment="Stretch"
+                      HorizontalContentAlignment="Center"
+                      AutomationProperties.Name="Reset to sample data" />
+            </StackPanel>
+            <Border Height="1" Background="#E4DDD0" />
+            <StackPanel Spacing="8">
+              <TextBlock Text="Clear items"
+                         FontWeight="SemiBold"
+                         Foreground="#1C2830" />
+              <TextBlock Text="Delete every item in every year. Keep the years, current subcategories, names, colours, and Subcategories toggles."
+                         Classes="muted"
+                         TextWrapping="Wrap" />
+              <Button Classes="ghost"
+                      Content="Clear items"
+                      Command="{Binding OpenClearItemsCommand}"
+                      HorizontalAlignment="Stretch"
+                      HorizontalContentAlignment="Center"
+                      AutomationProperties.Name="Clear items" />
+            </StackPanel>
+            <Border Height="1" Background="#E4DDD0" />
+            <StackPanel Spacing="8">
+              <TextBlock Text="Clear items and user-created subcategories"
+                         FontWeight="SemiBold"
+                         Foreground="#1C2830" />
+              <TextBlock Text="Delete every item in every year, remove user-created subcategories, and restore the default subcategories, names, colours, and toggles. Keep the years."
+                         Classes="muted"
+                         TextWrapping="Wrap" />
+              <Button Classes="ghost"
+                      Content="Clear items and user-created subcategories"
+                      Command="{Binding OpenClearItemsAndSubcategoriesCommand}"
+                      HorizontalAlignment="Stretch"
+                      HorizontalContentAlignment="Center"
+                      AutomationProperties.Name="Clear items and user-created subcategories" />
+            </StackPanel>
+          </StackPanel>
         </StackPanel>
       </Border>
     </Border>
@@ -639,6 +700,48 @@
             <Button Classes="primary"
                     Content="Share"
                     Command="{Binding ConfirmShareCommand}" />
+          </StackPanel>
+        </StackPanel>
+      </Border>
+    </Border>
+
+    <Border IsVisible="{Binding IsResetConfirmVisible}"
+            Background="#990E1519"
+            PointerPressed="OnResetConfirmBackdropPressed">
+      <Border Width="560"
+              MaxWidth="560"
+              Margin="32"
+              Background="#FFFCF8"
+              BorderBrush="#E4DDD0"
+              BorderThickness="1"
+              CornerRadius="16"
+              Padding="24"
+              HorizontalAlignment="Center"
+              VerticalAlignment="Center"
+              PointerPressed="OnResetConfirmModalPressed">
+        <StackPanel Spacing="14">
+          <StackPanel Classes="modal-header">
+            <TextBlock Text="{Binding ResetConfirmTitle}"
+                       Classes="modal-title"
+                       TextWrapping="Wrap" />
+            <TextBlock Text="{Binding ResetConfirmMessage}"
+                       Classes="muted"
+                       TextWrapping="Wrap" />
+          </StackPanel>
+          <StackPanel Orientation="Horizontal"
+                      HorizontalAlignment="Right"
+                      Spacing="8">
+            <Button Classes="ghost"
+                    Content="Cancel"
+                    IsCancel="True"
+                    Command="{Binding CancelResetCommand}" />
+            <Button Classes="ghost"
+                    Content="Back up first"
+                    Command="{Binding BackupBeforeResetCommand}"
+                    AutomationProperties.Name="Back up first" />
+            <Button Classes="danger"
+                    Content="{Binding ResetConfirmActionLabel}"
+                    Command="{Binding ConfirmResetCommand}" />
           </StackPanel>
         </StackPanel>
       </Border>

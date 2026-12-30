@@ -161,6 +161,34 @@ internal static class ScreenshotRunner
                 vm.OpenClearLogCommand.Execute(null);
             }
         });
+        Capture(outputDir, "dashboard", "settings-reset-tab.png", 1440, 980, window =>
+        {
+            if (window.DataContext is MainWindowViewModel vm)
+            {
+                vm.ShowPreviewResetTab();
+            }
+        });
+        Capture(outputDir, "dashboard", "settings-reset-sample-confirm.png", 1440, 980, window =>
+        {
+            if (window.DataContext is MainWindowViewModel vm)
+            {
+                vm.ShowPreviewResetConfirm(BudgetResetKind.Sample);
+            }
+        });
+        Capture(outputDir, "dashboard", "settings-reset-clear-items-confirm.png", 1440, 980, window =>
+        {
+            if (window.DataContext is MainWindowViewModel vm)
+            {
+                vm.ShowPreviewResetConfirm(BudgetResetKind.ClearItems);
+            }
+        });
+        Capture(outputDir, "dashboard", "settings-reset-clear-subcategories-confirm.png", 1440, 980, window =>
+        {
+            if (window.DataContext is MainWindowViewModel vm)
+            {
+                vm.ShowPreviewResetConfirm(BudgetResetKind.ClearItemsAndUserSubcategories);
+            }
+        });
         Capture(outputDir, "dashboard", "settings-cloud-sync-disconnected.png", 1440, 980, window =>
         {
             if (window.DataContext is MainWindowViewModel vm)

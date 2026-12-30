@@ -111,4 +111,4 @@ Environment variables override `google-drive.local.json`.
 4. Click **Share with…** and enter the other person's Google email.
 5. On the second computer, connect that Google account, then choose **Open a budget shared with me** and pick the shared `budget.json` file in Google Picker.
 
-Each computer keeps a local cache, so the budget stays usable offline and syncs when the app is open and online.
+Each computer keeps a local cache, so the budget stays usable offline. Sync runs when the app opens, when you save, and when you press **Sync now**.

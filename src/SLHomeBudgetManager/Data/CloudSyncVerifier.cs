@@ -35,6 +35,7 @@ internal static class CloudSyncVerifier
         {
             failures += VerifyUnconfiguredTab();
             failures += VerifyConfiguredPreviewTab();
+            failures += VerifyConnectedSyncCopy();
         }
         catch (Exception ex)
         {
@@ -141,6 +142,47 @@ internal static class CloudSyncVerifier
         }
 
         return failures;
+    }
+
+    private static int VerifyConnectedSyncCopy()
+    {
+        var failures = 0;
+        var window = OpenWindow();
+        try
+        {
+            var vm = RequireViewModel(window);
+            vm.ShowPreviewDriveConnected("scotty@example.com", "Last synced 6:32 PM");
+            vm.OpenSettingsCommand.Execute(null);
+            vm.SelectCloudSyncTabCommand.Execute(null);
+            PumpUntilSettled(window);
+
+            failures += Expect(vm.ShowSyncNowButton, "connected preview shows the Sync now button");
+            failures += Expect(!vm.ShowFullWidthSettingsButton, "connected preview splits Sync now and Settings");
+            failures += Expect(
+                FindVisibleText(window, "Share one budget file with another Google account. The app still works offline from a local cache. It syncs when the app opens, when you save, and when you press Sync now."),
+                "connected Cloud Sync tab explains open, save, and Sync now");
+        }
+        finally
+        {
+            window.Close();
+        }
+
+        return failures;
+    }
+
+    private static bool FindVisibleText(MainWindow window, string text)
+    {
+        foreach (var visual in window.GetVisualDescendants())
+        {
+            if (visual is TextBlock block
+                && block.IsEffectivelyVisible
+                && string.Equals(block.Text, text, StringComparison.Ordinal))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private static MainWindow OpenCloudSyncTab()

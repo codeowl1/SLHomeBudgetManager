@@ -129,7 +129,8 @@ internal static class DriveSessionVerifier
         failures += Expect(vm.NeedsDriveReconnect, "view model shows the reconnect state");
         failures += Expect(vm.DriveStatusText == "Reconnect", "sidebar asks to reconnect instead of showing Error");
         failures += Expect(!vm.DriveStatusIsError, "reconnect state is not a generic error");
-        failures += Expect(!vm.IsDriveSyncActive, "reconnect state does not keep sync polling active");
+        failures += Expect(!vm.IsDriveSyncActive, "reconnect state does not keep sync active");
+        failures += Expect(!vm.ShowSyncNowButton, "reconnect state hides Sync now");
         return failures;
     }
 
@@ -149,8 +150,11 @@ internal static class DriveSessionVerifier
                 ?? throw new InvalidOperationException("Main window view model missing.");
             failures += Expect(!vm.ShowSidebarSyncStatus, "default disconnected window hides sidebar sync status");
             failures += Expect(string.IsNullOrWhiteSpace(vm.DriveStatusText), "default disconnected window has no sync status text");
+            failures += Expect(!vm.ShowSyncNowButton, "default disconnected window hides Sync now");
+            failures += Expect(vm.ShowFullWidthSettingsButton, "default disconnected window keeps Settings full width");
             failures += Expect(!FindVisibleStatus(window, "Error"), "default disconnected sidebar does not show Error");
             failures += Expect(!FindVisibleStatus(window, "Reconnect"), "default disconnected sidebar does not ask to reconnect");
+            failures += Expect(!FindVisibleButton(window, "Sync now"), "default disconnected sidebar does not show Sync now");
         }
         finally
         {
@@ -214,6 +218,21 @@ internal static class DriveSessionVerifier
             if (visual is TextBlock block
                 && block.IsEffectivelyVisible
                 && string.Equals(block.Text, text, StringComparison.Ordinal))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static bool FindVisibleButton(MainWindow window, string name)
+    {
+        foreach (var visual in window.GetVisualDescendants())
+        {
+            if (visual is Button button
+                && button.IsEffectivelyVisible
+                && string.Equals(Avalonia.Automation.AutomationProperties.GetName(button), name, StringComparison.Ordinal))
             {
                 return true;
             }

@@ -80,7 +80,8 @@ internal static class SyncVerifier
         failures += Expect(archive.ActiveSnapshot.Income.Items.Count == 1, "legacy item without id still loads");
         failures += Expect(!string.IsNullOrWhiteSpace(archive.ActiveSnapshot.Income.Items[0].Id), "legacy item receives a stable id");
         failures += Expect(json.Contains("\"updatedAt\":", StringComparison.Ordinal), "migrated budget.json stores updatedAt");
-        failures += Expect(json.Contains("\"version\": 5", StringComparison.Ordinal), "migrated budget.json writes document version 5");
+        failures += Expect(json.Contains("\"version\": 6", StringComparison.Ordinal), "migrated budget.json writes document version 6");
+        failures += Expect(json.Contains("\"sampleDataUpdatedAt\":", StringComparison.Ordinal), "migrated budget.json stores sampleDataUpdatedAt");
         failures += Expect(json.Contains("\"id\": \"2026\"", StringComparison.Ordinal), "migrated year stores a stable id");
         return failures;
     }

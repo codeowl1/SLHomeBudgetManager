@@ -10,6 +10,8 @@ internal sealed class BudgetDocument
 
     public bool IsSampleData { get; set; }
 
+    public string? SampleDataUpdatedAt { get; set; }
+
     public int? ActiveYear { get; set; }
 
     public string? UpdatedAt { get; set; }
@@ -28,6 +30,8 @@ internal sealed class BudgetYearDocument
     public string Title { get; set; } = string.Empty;
 
     public bool IsSampleData { get; set; }
+
+    public string? SampleDataUpdatedAt { get; set; }
 
     public string? UpdatedAt { get; set; }
 

@@ -706,11 +706,11 @@
             </StackPanel>
             <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
               <Button Classes="primary"
-                      Content="GitHub page"
+                      Content="Website"
                       Command="{Binding OpenGitHubPageCommand}"
                       HorizontalAlignment="Stretch"
                       HorizontalContentAlignment="Center"
-                      AutomationProperties.Name="GitHub page" />
+                      AutomationProperties.Name="Website" />
               <Button Grid.Column="1"
                       Classes="ghost"
                       Content="Releases"

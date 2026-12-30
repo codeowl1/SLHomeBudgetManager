@@ -70,11 +70,11 @@ internal static class AboutVerifier
             failures += Expect(FindVisibleText(window, "SL Home Budget Manager"), "About tab shows the product name");
             failures += Expect(FindVisibleText(window, AppVersion.Display), "About tab shows the installed version");
             failures += Expect(FindButton(window, "About") is not null, "Settings shows the About tab");
-            failures += Expect(FindButton(window, "GitHub page") is not null, "About tab shows GitHub page");
+            failures += Expect(FindButton(window, "Website") is not null, "About tab shows Website");
             failures += Expect(FindButton(window, "Releases") is not null, "About tab shows Releases");
             failures += Expect(FindVisibleImage(window), "About tab shows the app icon");
             failures += Expect(TabsFitOnOneRow(window), "all five Settings tabs fit on one row");
-            failures += Expect(MainWindowViewModel.GitHubPageUrl == "https://github.com/codeowl1/SLHomeBudgetManager", "GitHub page button uses the repository URL");
+            failures += Expect(MainWindowViewModel.GitHubPageUrl == "https://github.com/codeowl1/SLHomeBudgetManager", "Website button uses the repository URL");
             failures += Expect(MainWindowViewModel.ReleasesPageUrl == "https://github.com/codeowl1/SLHomeBudgetManager/releases", "Releases button uses the releases URL");
         }
         finally

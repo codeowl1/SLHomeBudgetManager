@@ -184,7 +184,7 @@ dotnet run --project src/SLHomeBudgetManager/SLHomeBudgetManager.csproj -- --ver
 
 ## Backup and restore
 
-The **Settings** button in the left sidebar opens a centred modal with **Backup**, **Cloud Sync**, **Log**, **Reset**, and **About** tabs. The **Backup** tab can save the complete multi-year budget store to a JSON file and restore from a previously saved backup. The **About** tab shows the product name, installed version, and buttons that open the GitHub page and Releases page.
+The **Settings** button in the left sidebar opens a centred modal with **Backup**, **Cloud Sync**, **Log**, **Reset**, and **About** tabs. The **Backup** tab can save the complete multi-year budget store to a JSON file and restore from a previously saved backup. The **About** tab shows the product name, installed version, and buttons that open the Website and Releases page.
 
 - **Back up data** opens a save dialog with the suggested name `SLHomeBudget-Backup-yyyy-MM-dd.json` and writes pretty-printed JSON for `activeYear` plus every saved year, including categories, items, subcategories, and per-category subcategory toggles.
 - **Load backup** opens a JSON file, validates it first, and leaves the current budget untouched if the file is unreadable or missing required budget data. Multi-year backups restore every saved year. Single-year backup files from v0.1.13 remain supported and load as one yearly snapshot.

@@ -1750,6 +1750,7 @@ public sealed class MainWindowViewModel : ViewModelBase
         }
 
         page.PropertyChanged += OnCategoryPagePropertyChanged;
+        page.Editor.PropertyChanged += OnCategoryEditorPropertyChanged;
         page.Manager.PropertyChanged += OnCategoryManagerPropertyChanged;
     }
 
@@ -1761,6 +1762,7 @@ public sealed class MainWindowViewModel : ViewModelBase
         }
 
         page.PropertyChanged -= OnCategoryPagePropertyChanged;
+        page.Editor.PropertyChanged -= OnCategoryEditorPropertyChanged;
         page.Manager.PropertyChanged -= OnCategoryManagerPropertyChanged;
     }
 
@@ -1778,12 +1780,26 @@ public sealed class MainWindowViewModel : ViewModelBase
         }
     }
 
+    private void OnCategoryEditorPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(ItemEditorViewModel.IsOpen) && CategoryPage?.Editor.IsOpen != true)
+        {
+            ApplyPendingRemoteArchive();
+        }
+    }
+
     private void OnCategoryManagerPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
         if (e.PropertyName is nameof(SubcategoryManagerViewModel.IsDeleteConfirmVisible)
             or nameof(SubcategoryManagerViewModel.DeleteConfirmText))
         {
             RaiseDeleteConfirmState();
+        }
+
+        if (e.PropertyName is nameof(SubcategoryManagerViewModel.IsAddFormOpen)
+            && CategoryPage?.Manager.IsAddFormOpen != true)
+        {
+            ApplyPendingRemoteArchive();
         }
     }
 
@@ -2199,14 +2215,7 @@ public sealed class MainWindowViewModel : ViewModelBase
         await RunDriveSyncAsync(async cancellationToken =>
         {
             var saved = await _sync.SaveAndSyncAsync(_archive, overwriteRemote, cancellationToken).ConfigureAwait(true);
-            if (!ReferenceEquals(saved, _archive) && !HasUnsavedChanges)
-            {
-                ApplyRemoteArchive(saved);
-            }
-            else if (!ReferenceEquals(saved, _archive))
-            {
-                _pendingRemoteArchive = saved;
-            }
+            AcceptRemoteArchive(saved);
         }).ConfigureAwait(true);
     }
 
@@ -2227,13 +2236,7 @@ public sealed class MainWindowViewModel : ViewModelBase
                 return;
             }
 
-            if (HasUnsavedChanges)
-            {
-                _pendingRemoteArchive = merged;
-                return;
-            }
-
-            ApplyRemoteArchive(merged);
+            AcceptRemoteArchive(merged);
         }).ConfigureAwait(true);
     }
 
@@ -2278,16 +2281,49 @@ public sealed class MainWindowViewModel : ViewModelBase
 
     internal Task FlushPendingDriveSaveAsync() => FlushSaveSyncAsync();
 
+    private void AcceptRemoteArchive(BudgetArchive remote)
+    {
+        if (ReferenceEquals(remote, _archive))
+        {
+            return;
+        }
+
+        if (ShouldDeferRemoteArchive())
+        {
+            _pendingRemoteArchive = remote;
+            return;
+        }
+
+        ApplyRemoteArchive(ReconcileRemoteArchive(remote));
+    }
+
+    private bool ShouldDeferRemoteArchive()
+        => HasUnsavedChanges
+            || CategoryPage?.Editor.IsOpen == true
+            || CategoryPage?.Manager.IsAddFormOpen == true;
+
+    private BudgetArchive ReconcileRemoteArchive(BudgetArchive remote)
+    {
+        var localDocument = BudgetStore.ToDocument(_archive);
+        var remoteDocument = BudgetStore.ToDocument(remote);
+        if (BudgetMerge.SameContent(localDocument, remoteDocument))
+        {
+            return remote;
+        }
+
+        return BudgetStore.ApplyDocument(BudgetMerge.Merge(localDocument, remoteDocument));
+    }
+
     private void ApplyPendingRemoteArchive()
     {
-        if (_pendingRemoteArchive is null || HasUnsavedChanges)
+        if (_pendingRemoteArchive is null || ShouldDeferRemoteArchive())
         {
             return;
         }
 
         var pending = _pendingRemoteArchive;
         _pendingRemoteArchive = null;
-        ApplyRemoteArchive(pending);
+        ApplyRemoteArchive(ReconcileRemoteArchive(pending));
     }
 
     private void RefreshDriveState()

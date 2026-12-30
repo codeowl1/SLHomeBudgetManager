@@ -91,6 +91,11 @@ internal static class Program
             return AboutVerifier.Run();
         }
 
+        if (HasFlag(args, "--verify-edit-session"))
+        {
+            return EditSessionVerifier.Run();
+        }
+
         AppInstanceMutex.Acquire();
         BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
         return 0;

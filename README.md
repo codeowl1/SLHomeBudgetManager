@@ -176,6 +176,12 @@ Opening a category tab, a Dashboard drill-down into a category, or any other pag
 dotnet run --project src/SLHomeBudgetManager/SLHomeBudgetManager.csproj -- --verify-autofocus
 ```
 
+Edit item keeps the category list in place when the panel opens, saves, or cancels. **Previous** and **Next** commit the current item locally and open the neighbouring displayed item, including any active filter. A background Drive sync never closes an open add or edit panel; remote changes apply after the panel closes.
+
+```bash
+dotnet run --project src/SLHomeBudgetManager/SLHomeBudgetManager.csproj -- --verify-edit-session
+```
+
 Verify multi-year migration, cloning, trend math, and persistence:
 
 ```bash

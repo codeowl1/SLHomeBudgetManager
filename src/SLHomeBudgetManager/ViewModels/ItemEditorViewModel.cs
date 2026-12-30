@@ -283,6 +283,13 @@ public sealed class ItemEditorViewModel : ViewModelBase
         return CanSave && MoneyMath.TryParseAmount(AmountText, out amount);
     }
 
+    public bool TryValidate()
+    {
+        _showValidation = true;
+        RefreshPreview();
+        return CanSave;
+    }
+
     private void ConfigureSubcategories(BudgetCategory category, string? selectedId)
     {
         Subcategories.Clear();

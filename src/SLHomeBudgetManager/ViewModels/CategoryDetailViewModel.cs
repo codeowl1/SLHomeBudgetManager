@@ -53,6 +53,7 @@ public sealed class CategoryDetailViewModel : ViewModelBase
             _searchText = string.Empty;
         }
 
+        CategoryId = category.Id;
         Title = category.Name;
         Breadcrumb = "Dashboard  /  " + category.Name;
         NameColumnHeader = category.IsIncome ? "Source" : "Item";
@@ -63,6 +64,8 @@ public sealed class CategoryDetailViewModel : ViewModelBase
         GoBackCommand = new RelayCommand(GoBack);
         AddItemCommand = new RelayCommand(_ => BeginAdd(), _ => CanAddItem);
         EditItemCommand = new RelayCommand(BeginEdit);
+        PreviousItemCommand = new RelayCommand(_ => MoveEditedItem(-1), _ => CanGoToPreviousItem);
+        NextItemCommand = new RelayCommand(_ => MoveEditedItem(1), _ => CanGoToNextItem);
         RequestDeleteCommand = new RelayCommand(RequestDelete);
         ConfirmDeleteCommand = new RelayCommand(ConfirmDelete);
         CancelDeleteCommand = new RelayCommand(CancelDelete);
@@ -83,6 +86,8 @@ public sealed class CategoryDetailViewModel : ViewModelBase
         ApplySubcategoryMode();
         Refresh();
     }
+
+    public string CategoryId { get; }
 
     public string Title { get; }
 
@@ -193,6 +198,23 @@ public sealed class CategoryDetailViewModel : ViewModelBase
     public ICommand AddItemCommand { get; }
 
     public ICommand EditItemCommand { get; }
+
+    public ICommand PreviousItemCommand { get; }
+
+    public ICommand NextItemCommand { get; }
+
+    public bool ShowEditNavigation => Editor.IsOpen && Editor.IsEditing;
+
+    public bool CanGoToPreviousItem => ShowEditNavigation && FindDisplayedItemIndex(Editor.ItemId) > 0;
+
+    public bool CanGoToNextItem
+    {
+        get
+        {
+            var index = FindDisplayedItemIndex(Editor.ItemId);
+            return ShowEditNavigation && index >= 0 && index < CountDisplayedItems() - 1;
+        }
+    }
 
     public ICommand RequestDeleteCommand { get; }
 
@@ -531,6 +553,7 @@ public sealed class CategoryDetailViewModel : ViewModelBase
         Manager.Close();
         Editor.OpenEdit(_category, item, subcategory?.Id ?? item.SubcategoryId);
         StatusMessage = "Update the item details, then save.";
+        RaiseEditNavigation();
     }
 
     private void RequestDelete(object? parameter)
@@ -594,9 +617,70 @@ public sealed class CategoryDetailViewModel : ViewModelBase
 
     private void SaveEditor()
     {
-        if (!Editor.TryGetValues(out var name, out var amount, out var period, out var subcategoryId))
+        if (!TryCommitEditor(closeAfterSave: true))
         {
             return;
+        }
+    }
+
+    private void CancelEditor()
+    {
+        Editor.Close();
+        StatusMessage = "Add, edit, or delete items. Changes save automatically.";
+        RaiseAddItemState();
+        RaiseToolbarState();
+        RaiseEditNavigation();
+    }
+
+    private void MoveEditedItem(int delta)
+    {
+        if (!Editor.IsOpen || !Editor.IsEditing || Editor.ItemId is null)
+        {
+            return;
+        }
+
+        var displayed = CollectDisplayedItemIds();
+        var index = displayed.IndexOf(Editor.ItemId);
+        var targetIndex = index + delta;
+        if (index < 0 || targetIndex < 0 || targetIndex >= displayed.Count)
+        {
+            return;
+        }
+
+        if (Editor.IsDirty)
+        {
+            if (!TryCommitEditor(closeAfterSave: false))
+            {
+                return;
+            }
+
+            displayed = CollectDisplayedItemIds();
+            index = displayed.IndexOf(Editor.ItemId);
+            targetIndex = index + delta;
+            if (index < 0 || targetIndex < 0 || targetIndex >= displayed.Count)
+            {
+                RaiseEditNavigation();
+                return;
+            }
+        }
+
+        var nextId = displayed[targetIndex];
+        var item = _category.FindItem(nextId, out var subcategory);
+        if (item is null)
+        {
+            return;
+        }
+
+        Editor.OpenEdit(_category, item, subcategory?.Id ?? item.SubcategoryId);
+        StatusMessage = "Update the item details, then save.";
+        RaiseEditNavigation();
+    }
+
+    private bool TryCommitEditor(bool closeAfterSave)
+    {
+        if (!Editor.TryValidate() || !Editor.TryGetValues(out var name, out var amount, out var period, out var subcategoryId))
+        {
+            return false;
         }
 
         if (Editor.IsEditing && Editor.ItemId is not null)
@@ -604,7 +688,7 @@ public sealed class CategoryDetailViewModel : ViewModelBase
             if (!_category.UpdateItem(Editor.ItemId, name, amount, period, subcategoryId))
             {
                 StatusMessage = "Could not update that item.";
-                return;
+                return false;
             }
 
             StatusMessage = "Updated \"" + name + "\".";
@@ -615,18 +699,16 @@ public sealed class CategoryDetailViewModel : ViewModelBase
             StatusMessage = "Added \"" + name + "\".";
         }
 
-        Editor.Close();
+        if (closeAfterSave)
+        {
+            Editor.Close();
+        }
+
         _onBudgetChanged();
         Refresh();
         RaiseAddItemState();
-    }
-
-    private void CancelEditor()
-    {
-        Editor.Close();
-        StatusMessage = "Add, edit, or delete items. Changes save automatically.";
-        RaiseAddItemState();
-        RaiseToolbarState();
+        RaiseEditNavigation();
+        return true;
     }
 
     private void OnEditorPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
@@ -635,8 +717,55 @@ public sealed class CategoryDetailViewModel : ViewModelBase
         {
             RaiseAddItemState();
             RaiseToolbarState();
+            RaiseEditNavigation();
         }
     }
+
+    private void RaiseEditNavigation()
+    {
+        OnPropertyChanged(nameof(ShowEditNavigation));
+        OnPropertyChanged(nameof(CanGoToPreviousItem));
+        OnPropertyChanged(nameof(CanGoToNextItem));
+        RaiseCommand(PreviousItemCommand);
+        RaiseCommand(NextItemCommand);
+    }
+
+    private List<string> CollectDisplayedItemIds()
+    {
+        var ids = new List<string>();
+        if (VisibleLines.Count > 0)
+        {
+            for (var i = 0; i < VisibleLines.Count; i++)
+            {
+                ids.Add(VisibleLines[i].Id);
+            }
+
+            return ids;
+        }
+
+        for (var s = 0; s < VisibleSections.Count; s++)
+        {
+            var lines = VisibleSections[s].Lines;
+            for (var i = 0; i < lines.Count; i++)
+            {
+                ids.Add(lines[i].Id);
+            }
+        }
+
+        return ids;
+    }
+
+    private int FindDisplayedItemIndex(string? itemId)
+    {
+        if (string.IsNullOrWhiteSpace(itemId))
+        {
+            return -1;
+        }
+
+        return CollectDisplayedItemIds().IndexOf(itemId);
+    }
+
+    private int CountDisplayedItems() => CollectDisplayedItemIds().Count;
 
     private void OnManagerPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
@@ -797,6 +926,7 @@ public sealed class CategoryDetailViewModel : ViewModelBase
             ApplyPendingDeleteHighlight();
             ApplySelectionToVisibleRows();
             RefreshSelectionState();
+            RaiseEditNavigation();
             return;
         }
 
@@ -810,6 +940,7 @@ public sealed class CategoryDetailViewModel : ViewModelBase
         ApplyPendingDeleteHighlight();
         ApplySelectionToVisibleRows();
         RefreshSelectionState();
+        RaiseEditNavigation();
     }
 
     private SubcategorySectionViewModel CreateUncategorizedSection(IReadOnlyList<BudgetLineViewModel> lines)

@@ -20,6 +20,17 @@ internal static class ScreenshotRunner
         var outputDir = ReadOption(args, "--out") ?? Path.Combine(AppContext.BaseDirectory, "screenshots");
         Directory.CreateDirectory(outputDir);
 
+        if (HasFlag(args, "--delete-next-shots"))
+        {
+            AppBuilder.Configure<App>()
+                .UseSkia()
+                .UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false })
+                .WithInterFont()
+                .SetupWithoutStarting();
+            CaptureDeleteNextShots(outputDir);
+            return 0;
+        }
+
         AppBuilder.Configure<App>()
             .UseSkia()
             .UseHeadless(new AvaloniaHeadlessPlatformOptions
@@ -1090,6 +1101,72 @@ internal static class ScreenshotRunner
         var path = Path.Combine(outputDir, fileName);
         frame.Save(path);
         Console.WriteLine("Wrote " + path);
+    }
+
+    private static void CaptureDeleteNextShots(string outputDir)
+    {
+        CaptureDeleteNextShot(outputDir, "delete_next_form.png", confirm: false);
+        CaptureDeleteNextShot(outputDir, "delete_next_confirm.png", confirm: true);
+    }
+
+    private static void CaptureDeleteNextShot(string outputDir, string fileName, bool confirm)
+    {
+        var window = App.CreateMainWindow("living-expenses", checkForUpdatesOnStartup: false);
+        window.Width = 1440;
+        window.Height = 980;
+        window.WindowState = WindowState.Normal;
+        window.Show();
+        Pump();
+        Pump();
+
+        if (window.DataContext is MainWindowViewModel vm && vm.CategoryPage is not null)
+        {
+            var gasId = FindItemIdByName(vm.CategoryPage, "Gas");
+            if (gasId is not null)
+            {
+                vm.CategoryPage.EditItemCommand.Execute(gasId);
+                Pump();
+                if (confirm)
+                {
+                    vm.CategoryPage.DeleteAndNextCommand.Execute(null);
+                }
+            }
+        }
+
+        Pump();
+        Pump();
+        SaveFrame(window, outputDir, fileName, "living-expenses");
+        window.Close();
+    }
+
+    private static string? FindItemIdByName(CategoryDetailViewModel page, string name)
+    {
+        for (var s = 0; s < page.VisibleSections.Count; s++)
+        {
+            var lines = page.VisibleSections[s].Lines;
+            for (var i = 0; i < lines.Count; i++)
+            {
+                if (string.Equals(lines[i].Name, name, StringComparison.Ordinal))
+                {
+                    return lines[i].Id;
+                }
+            }
+        }
+
+        return null;
+    }
+
+    private static bool HasFlag(string[] args, string flag)
+    {
+        for (var i = 0; i < args.Length; i++)
+        {
+            if (string.Equals(args[i], flag, StringComparison.Ordinal))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private static string? ReadOption(string[] args, string name)

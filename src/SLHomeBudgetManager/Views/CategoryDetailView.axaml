@@ -147,7 +147,7 @@
             </ComboBox>
           </StackPanel>
         </Grid>
-        <Grid ColumnDefinitions="*,Auto,Auto,Auto,Auto" ColumnSpacing="8">
+        <Grid ColumnDefinitions="*,Auto,Auto,Auto,Auto,Auto,Auto" ColumnSpacing="8">
           <StackPanel Orientation="Horizontal" Spacing="18" VerticalAlignment="Center">
             <StackPanel>
               <TextBlock Text="Weekly" Classes="muted" />
@@ -171,6 +171,26 @@
                        VerticalAlignment="Center" />
           </StackPanel>
           <Button Grid.Column="1"
+                  Classes="delete-next-quiet"
+                  Command="{Binding DeleteAndNextCommand}"
+                  IsVisible="{Binding ShowDeleteAndNext}"
+                  VerticalAlignment="Center"
+                  ToolTip.Tip="Delete and go to next"
+                  AutomationProperties.Name="Delete and go to next">
+            <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+              <PathIcon Data="M6,19 C6,20.1 6.9,21 8,21 H16 C17.1,21 18,20.1 18,19 V7 H6 V19 Z M19,4 H15.5 L14.5,3 H9.5 L8.5,4 H5 V6 H19 V4 Z"
+                        Width="14"
+                        Height="14" />
+              <TextBlock Text="{Binding DeleteAndNextLabel}" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+          <Border Grid.Column="2"
+                  Width="1"
+                  Height="22"
+                  Background="#E4DDD0"
+                  VerticalAlignment="Center"
+                  IsVisible="{Binding ShowDeleteAndNext}" />
+          <Button Grid.Column="3"
                   Classes="ghost"
                   Content="Previous"
                   Command="{Binding PreviousItemCommand}"
@@ -178,7 +198,7 @@
                   IsVisible="{Binding ShowEditNavigation}"
                   VerticalAlignment="Center"
                   AutomationProperties.Name="Previous item" />
-          <Button Grid.Column="2"
+          <Button Grid.Column="4"
                   Classes="ghost"
                   Content="Next"
                   Command="{Binding NextItemCommand}"
@@ -186,8 +206,8 @@
                   IsVisible="{Binding ShowEditNavigation}"
                   VerticalAlignment="Center"
                   AutomationProperties.Name="Next item" />
-          <Button Grid.Column="3" Classes="ghost" Content="Cancel" Command="{Binding Editor.CancelCommand}" VerticalAlignment="Center" />
-          <Button Grid.Column="4" Classes="primary" Content="Save" Command="{Binding Editor.SaveCommand}" VerticalAlignment="Center" />
+          <Button Grid.Column="5" Classes="ghost" Content="Cancel" Command="{Binding Editor.CancelCommand}" VerticalAlignment="Center" />
+          <Button Grid.Column="6" Classes="primary" Content="Save" Command="{Binding Editor.SaveCommand}" VerticalAlignment="Center" />
         </Grid>
       </StackPanel>
     </Border>

@@ -901,6 +901,16 @@
     <Setter Property="Background" Value="#F7F3EB" />
   </Style>
 
+  <Style Selector="Border.item-row.editing">
+    <Setter Property="Background" Value="#E3EEF3" />
+    <Setter Property="BorderBrush" Value="#2F5566" />
+  </Style>
+
+  <Style Selector="Border.item-row.editing StackPanel.row-actions">
+    <Setter Property="Opacity" Value="1" />
+    <Setter Property="IsHitTestVisible" Value="True" />
+  </Style>
+
   <Style Selector="Border.item-row:focus-within StackPanel.row-actions">
     <Setter Property="Opacity" Value="1" />
     <Setter Property="IsHitTestVisible" Value="True" />

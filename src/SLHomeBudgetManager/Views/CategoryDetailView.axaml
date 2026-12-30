@@ -123,7 +123,7 @@
           </StackPanel>
           <StackPanel Grid.Column="1" Spacing="4">
             <TextBlock Text="Amount" Classes="muted" />
-            <TextBox Classes="search" Text="{Binding Editor.AmountText}" Watermark="0.00" MinWidth="0" />
+            <TextBox x:Name="EditorAmountBox" Classes="search" Text="{Binding Editor.AmountText}" Watermark="0.00" MinWidth="0" />
           </StackPanel>
           <StackPanel Grid.Column="2" Spacing="4">
             <TextBlock Text="Input period" Classes="muted" />

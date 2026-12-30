@@ -197,20 +197,23 @@ internal static class AutofocusVerifier
 
             page.EditItemCommand.Execute(firstId);
             PumpUntilSettled(window);
-            nameBox = FindTextBoxByWatermark(window, "Item name");
+            var amountBox = FindTextBoxByWatermark(window, "0.00");
             failures += Expect(page.Editor.IsEditing, "edit-item panel opens");
-            failures += Expect(IsFocused(nameBox), "edit-item panel focuses the item name field");
-            failures += Expect(IsFullySelected(nameBox), "edit-item selects the existing item name");
+            failures += Expect(IsFocused(amountBox), "edit-item panel focuses the amount field");
+            failures += Expect(!IsFocused(FindTextBoxByWatermark(window, "Item name")), "edit-item panel does not focus the item name field");
+            failures += Expect(IsFullySelected(amountBox), "edit-item selects the existing amount");
+            failures += Expect(!vm.HasUnsavedChanges, "focusing the edit-item amount does not mark the form dirty");
 
             page.EditItemCommand.Execute(secondId);
             PumpUntilSettled(window);
-            nameBox = FindTextBoxByWatermark(window, "Item name");
+            amountBox = FindTextBoxByWatermark(window, "0.00");
             failures += Expect(page.Editor.ItemId == secondId, "switching edit targets the second item");
-            failures += Expect(IsFocused(nameBox), "switching from one edited item to another refocuses the name field");
-            failures += Expect(IsFullySelected(nameBox), "switching edited items selects the new item name");
+            failures += Expect(IsFocused(amountBox), "switching from one edited item to another refocuses the amount field");
+            failures += Expect(IsFullySelected(amountBox), "switching edited items selects the new amount");
             failures += Expect(
-                nameBox is not null && string.Equals(nameBox.Text, page.Editor.Name, StringComparison.Ordinal),
-                "switched edit field shows the second item name");
+                amountBox is not null && string.Equals(amountBox.Text, page.Editor.AmountText, StringComparison.Ordinal),
+                "switched edit field shows the second item amount");
+            failures += Expect(!vm.HasUnsavedChanges, "switching edited items and focusing amount does not mark the form dirty");
         }
         finally
         {

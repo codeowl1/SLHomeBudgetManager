@@ -185,8 +185,15 @@ public partial class CategoryDetailView : UserControl
         var selectAll = false;
         if (viewModel.Editor.IsOpen)
         {
-            target = EditorNameBox;
-            selectAll = viewModel.Editor.IsEditing;
+            if (viewModel.Editor.IsEditing)
+            {
+                target = EditorAmountBox;
+                selectAll = true;
+            }
+            else
+            {
+                target = EditorNameBox;
+            }
         }
         else if (viewModel.Manager.IsAddFormOpen)
         {

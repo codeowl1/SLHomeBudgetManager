@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
+using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -31,6 +32,7 @@ internal static class EditSessionVerifier
             failures += VerifyScrollStaysPut();
             failures += VerifyPreviousNextNavigation();
             failures += VerifyEditedRowHighlight();
+            failures += VerifyItemRowHoverHighlight();
             failures += VerifyOpenFormSurvivesBackgroundSync(tempDir);
         }
         catch (Exception ex)
@@ -300,6 +302,65 @@ internal static class EditSessionVerifier
         finally
         {
             income.Close();
+        }
+
+        return failures;
+    }
+
+    private static int VerifyItemRowHoverHighlight()
+    {
+        var failures = 0;
+        var window = OpenLivingExpenses();
+        try
+        {
+            var page = RequireCategory(RequireViewModel(window));
+            var ids = CollectDisplayedItemIds(page);
+            failures += Expect(ids.Count >= 2, "living expenses has rows for the hover highlight");
+            if (ids.Count < 2)
+            {
+                return failures;
+            }
+
+            var row = FindItemRow(window, ids[0]);
+            var neighbour = FindItemRow(window, ids[1]);
+            var header = FindSubcategoryHeader(window);
+            failures += Expect(row is not null && neighbour is not null, "hover test finds two item rows");
+            if (row is null || neighbour is null)
+            {
+                return failures;
+            }
+
+            var heightBefore = row.Bounds.Height;
+            var before = DescribeBackground(row);
+            failures += Expect(IsTransparentOrCard(row), "item rows start without a hover fill");
+            Hover(window, row);
+            failures += Expect(row.IsPointerOver, "headless pointer hover activates the item row");
+            failures += Expect(RowHasHoverFill(row), "hovering an item row changes the rendered background");
+            failures += Expect(!RowHasHoverFill(neighbour), "hovering one row does not fill its neighbour");
+            failures += Expect(Math.Abs(row.Bounds.Height - heightBefore) < 0.5, "the hover fill does not change row height");
+            failures += Expect(before != DescribeBackground(row), "the rendered hover background differs from the idle background");
+
+            if (header is not null)
+            {
+                var headerBefore = DescribeBackground(header);
+                Hover(window, header);
+                failures += Expect(DescribeBackground(header) == headerBefore, "hovering a subcategory header does not apply the item-row fill");
+            }
+
+            page.EditItemCommand.Execute(ids[0]);
+            Pump(window);
+            row = FindItemRow(window, ids[0]);
+            failures += Expect(row is not null && RowHasEditFill(row), "the edited row keeps the edit fill before hover");
+            if (row is not null)
+            {
+                Hover(window, row);
+                failures += Expect(RowHasEditFill(row), "hovering the edited row keeps the edit highlight");
+                failures += Expect(!RowHasHoverFill(row), "hover does not replace the edit highlight");
+            }
+        }
+        finally
+        {
+            window.Close();
         }
 
         return failures;
@@ -662,6 +723,56 @@ internal static class EditSessionVerifier
                 && border.Classes.Contains("item-row")
                 && border.Tag is string id
                 && id == itemId)
+            {
+                return border;
+            }
+        }
+
+        return null;
+    }
+
+    private static void Hover(MainWindow window, Control target)
+    {
+        var origin = target.TranslatePoint(new Point(0, 0), window)
+            ?? throw new InvalidOperationException("Could not map the hover target into window coordinates.");
+        var point = new Point(
+            origin.X + Math.Max(24, target.Bounds.Width * 0.35),
+            origin.Y + (target.Bounds.Height / 2));
+        window.MouseMove(point, RawInputModifiers.None);
+        Pump(window);
+        Thread.Sleep(80);
+        Pump(window);
+    }
+
+    private static string DescribeBackground(Border row)
+        => row.Background is ISolidColorBrush brush ? brush.Color.ToString() : row.Background?.GetType().Name ?? "null";
+
+    private static bool IsTransparentOrCard(Border row)
+    {
+        if (row.Background is not ISolidColorBrush brush)
+        {
+            return row.Background is null;
+        }
+
+        return brush.Color.A == 0
+            || (brush.Color.R == 0xFF && brush.Color.G == 0xFC && brush.Color.B == 0xF8);
+    }
+
+    private static bool RowHasHoverFill(Border? row)
+        => row?.Background is ISolidColorBrush brush
+            && brush.Color.A == 255
+            && brush.Color.R == 0xF7
+            && brush.Color.G == 0xF3
+            && brush.Color.B == 0xEB;
+
+    private static Border? FindSubcategoryHeader(MainWindow window)
+    {
+        foreach (var visual in window.GetVisualDescendants())
+        {
+            if (visual is Border border
+                && border.Classes.Contains("subcategory-header")
+                && border.IsEffectivelyVisible
+                && border.Bounds.Height > 0)
             {
                 return border;
             }

@@ -906,7 +906,15 @@
     <Setter Property="Background" Value="#F7F3EB" />
   </Style>
 
+  <Style Selector="Border.item-row:pointerover">
+    <Setter Property="Background" Value="#F7F3EB" />
+  </Style>
+
   <Style Selector="Border.item-row.editing">
+    <Setter Property="Background" Value="#DCE8F7" />
+  </Style>
+
+  <Style Selector="Border.item-row.editing:pointerover">
     <Setter Property="Background" Value="#DCE8F7" />
   </Style>
 

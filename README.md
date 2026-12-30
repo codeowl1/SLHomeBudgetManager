@@ -102,7 +102,7 @@ On Windows, **Download & Install** starts the verified installer and then shuts 
 1. Checks out the full history (`fetch-depth: 0`) so `git rev-list --count HEAD` is exact
 2. Computes `VERSION="0.1.$(git rev-list --count HEAD)"`
 3. Installs the .NET 11 SDK from `global.json`
-4. Publishes the Native AOT `win-x64` binary with `-p:Version=$VERSION`, injecting Google Drive client ID, client secret, API key, and project number from GitHub Actions secrets/variables when those values are set
+4. Publishes the Native AOT `win-x64` binary with `-p:Version=$VERSION`, injecting Google Drive client ID and client secret from GitHub Actions secrets when those values are set
 5. Compiles the Inno Setup installer (`iscc` on `windows-latest`, with a `choco install innosetup` fallback)
 6. Writes `SHA256SUMS.txt` for the installer
 7. Creates a GitHub Release tagged `v$VERSION` with generated notes, attaching the installer and checksum file

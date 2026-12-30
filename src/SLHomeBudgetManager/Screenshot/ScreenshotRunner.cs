@@ -265,6 +265,13 @@ internal static class ScreenshotRunner
                 vm.ShowPreviewDriveChoice();
             }
         });
+        Capture(outputDir, "dashboard", "drive-interactive-wait.png", 1440, 980, window =>
+        {
+            if (window.DataContext is MainWindowViewModel vm)
+            {
+                vm.ShowPreviewDriveInteractiveWait();
+            }
+        });
         Capture(outputDir, "dashboard", "restore-backup-modal.png", 1440, 980, window =>
         {
             if (window.DataContext is MainWindowViewModel vm)

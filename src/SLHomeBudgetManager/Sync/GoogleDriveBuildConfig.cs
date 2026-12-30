@@ -10,19 +10,9 @@ internal static class GoogleDriveBuildConfig
         Environment.GetEnvironmentVariable("GOOGLE_DRIVE_CLIENT_SECRET"),
         GeneratedGoogleDriveConfig.ClientSecret);
 
-    public static string ApiKey => FirstNonEmpty(
-        Environment.GetEnvironmentVariable("GOOGLE_DRIVE_API_KEY"),
-        GeneratedGoogleDriveConfig.ApiKey);
-
-    public static string ProjectNumber => FirstNonEmpty(
-        Environment.GetEnvironmentVariable("GOOGLE_DRIVE_PROJECT_NUMBER"),
-        GeneratedGoogleDriveConfig.ProjectNumber);
-
     public static bool IsConfigured
         => !string.IsNullOrWhiteSpace(ClientId)
-            && !string.IsNullOrWhiteSpace(ClientSecret)
-            && !string.IsNullOrWhiteSpace(ApiKey)
-            && !string.IsNullOrWhiteSpace(ProjectNumber);
+            && !string.IsNullOrWhiteSpace(ClientSecret);
 
     private static string FirstNonEmpty(string? first, string? second)
     {

@@ -24,7 +24,8 @@ internal static class VerifierCatalog
         new("--verify-edit-session", EditSessionVerifier.Run),
         new("--verify-calculations", CalculationsVerifier.Run),
         new("--verify-years", YearsVerifier.Run),
-        new("--verify-migration", MigrationVerifier.Run)
+        new("--verify-migration", MigrationVerifier.Run),
+        new("--verify-drive-picker", DrivePickerVerifier.Run)
     ];
 
     public static readonly string[] RequiredFlags =
@@ -47,7 +48,8 @@ internal static class VerifierCatalog
         "--verify-edit-session",
         "--verify-calculations",
         "--verify-years",
-        "--verify-migration"
+        "--verify-migration",
+        "--verify-drive-picker"
     ];
 }
 

@@ -35,6 +35,21 @@ internal sealed class GoogleUserInfo
     public string? Email { get; set; }
 }
 
+internal sealed class DriveAboutResponse
+{
+    [JsonPropertyName("user")]
+    public DriveAboutUser? User { get; set; }
+}
+
+internal sealed class DriveAboutUser
+{
+    [JsonPropertyName("emailAddress")]
+    public string? EmailAddress { get; set; }
+
+    [JsonPropertyName("displayName")]
+    public string? DisplayName { get; set; }
+}
+
 internal sealed class DriveFileResponse
 {
     [JsonPropertyName("id")]
@@ -83,6 +98,8 @@ internal sealed class DriveCreateFileRequest
 [JsonSourceGenerationOptions(PropertyNameCaseInsensitive = true)]
 [JsonSerializable(typeof(GoogleTokenResponse))]
 [JsonSerializable(typeof(GoogleUserInfo))]
+[JsonSerializable(typeof(DriveAboutResponse))]
+[JsonSerializable(typeof(DriveAboutUser))]
 [JsonSerializable(typeof(DriveFileResponse))]
 [JsonSerializable(typeof(DrivePermissionRequest))]
 [JsonSerializable(typeof(DriveCreateFileRequest))]

@@ -36,6 +36,8 @@ internal sealed class DriveSyncCoordinator
 
     internal TimeSpan SyncTimeout { get; set; } = TimeSpan.FromSeconds(30);
 
+    internal TimeSpan InteractiveTimeout { get; set; } = TimeSpan.FromMinutes(5);
+
     public DriveSyncCoordinator(
         BudgetStore localStore,
         BudgetStore cacheStore,
@@ -114,6 +116,13 @@ internal sealed class DriveSyncCoordinator
         return source;
     }
 
+    public CancellationTokenSource CreateInteractiveTimeoutSource(CancellationToken cancellationToken = default)
+    {
+        var source = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        source.CancelAfter(InteractiveTimeout);
+        return source;
+    }
+
     public void AttachTransport(IDriveTransport transport, string refreshToken, string? email)
     {
         _transport = transport;
@@ -148,14 +157,15 @@ internal sealed class DriveSyncCoordinator
     {
         _oauth ??= new GoogleOAuthClient();
         var session = await _oauth.ConnectAsync(cancellationToken).ConfigureAwait(false);
-        _refreshToken = session.RefreshToken;
-        _accessToken = session.AccessToken;
-        _tokenStore.Save(session.RefreshToken);
-        _settings.AccountEmail = session.Email;
-        _settings.Save(_settingsPath);
-        _driveClient?.Dispose();
-        _driveClient = new GoogleDriveClient(GetAccessTokenAsync);
-        _transport = _driveClient;
+        ApplySession(session);
+    }
+
+    public async Task<string> PickSharedBudgetAsync(CancellationToken cancellationToken)
+    {
+        _oauth ??= new GoogleOAuthClient();
+        var picked = await _oauth.PickSharedFileAsync(cancellationToken).ConfigureAwait(false);
+        ApplySession(picked.Session);
+        return picked.FileId;
     }
 
     public async Task CreateSharedBudgetAsync(BudgetArchive archive, CancellationToken cancellationToken)
@@ -193,8 +203,7 @@ internal sealed class DriveSyncCoordinator
 
     public async Task OpenSharedBudgetAsync(CancellationToken cancellationToken)
     {
-        var token = await GetAccessTokenAsync(cancellationToken).ConfigureAwait(false);
-        var fileId = await GooglePickerHost.PickSharedFileAsync(token, cancellationToken).ConfigureAwait(false);
+        var fileId = await PickSharedBudgetAsync(cancellationToken).ConfigureAwait(false);
         await OpenSharedBudgetByIdAsync(fileId, cancellationToken).ConfigureAwait(false);
     }
 
@@ -503,6 +512,18 @@ internal sealed class DriveSyncCoordinator
 
     private static bool ArchivesMatch(BudgetArchive left, BudgetArchive right)
         => BudgetMerge.SameContent(BudgetStore.ToDocument(left), BudgetStore.ToDocument(right));
+
+    private void ApplySession(GoogleOAuthSession session)
+    {
+        _refreshToken = session.RefreshToken;
+        _accessToken = session.AccessToken;
+        _tokenStore.Save(session.RefreshToken);
+        _settings.AccountEmail = session.Email;
+        _settings.Save(_settingsPath);
+        _driveClient?.Dispose();
+        _driveClient = new GoogleDriveClient(GetAccessTokenAsync);
+        _transport = _driveClient;
+    }
 
     private IDriveTransport RequireTransport()
     {

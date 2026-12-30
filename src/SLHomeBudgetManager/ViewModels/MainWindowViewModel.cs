@@ -74,6 +74,9 @@ public sealed class MainWindowViewModel : ViewModelBase
     private bool _isDriveChoiceVisible;
     private bool _isShareVisible;
     private bool _isDriveBusy;
+    private bool _isDriveInteractiveWait;
+    private string _driveInteractiveWaitText = string.Empty;
+    private CancellationTokenSource? _driveInteractiveCts;
     private string _driveStatusText = string.Empty;
     private string _driveAccountEmail = string.Empty;
     private string _shareEmail = string.Empty;
@@ -182,6 +185,7 @@ public sealed class MainWindowViewModel : ViewModelBase
         CreateSharedBudgetCommand = new RelayCommand(_ => _ = CreateSharedBudgetAsync(), _ => !_isDriveBusy);
         OpenSharedBudgetCommand = new RelayCommand(_ => _ = OpenSharedBudgetAsync(), _ => !_isDriveBusy);
         CloseDriveChoiceCommand = new RelayCommand(CloseDriveChoice);
+        CancelDriveInteractiveCommand = new RelayCommand(_ => CancelDriveInteractive(), _ => _isDriveInteractiveWait);
         OpenShareCommand = new RelayCommand(OpenShare, _ => IsDriveConnected && !_isDriveBusy);
         CloseShareCommand = new RelayCommand(CloseShare);
         ConfirmShareCommand = new RelayCommand(_ => _ = ConfirmShareAsync(), _ => !_isDriveBusy);
@@ -368,6 +372,8 @@ public sealed class MainWindowViewModel : ViewModelBase
     public ICommand OpenSharedBudgetCommand { get; }
 
     public ICommand CloseDriveChoiceCommand { get; }
+
+    public ICommand CancelDriveInteractiveCommand { get; }
 
     public ICommand OpenShareCommand { get; }
 
@@ -846,6 +852,24 @@ public sealed class MainWindowViewModel : ViewModelBase
     public bool ShowDriveUnconfiguredMessage => !IsDriveBuildConfigured;
 
     public bool CanConnectGoogleDrive => IsDriveBuildConfigured && !_isDriveBusy;
+
+    public bool IsDriveInteractiveWait
+    {
+        get => _isDriveInteractiveWait;
+        private set
+        {
+            if (SetProperty(ref _isDriveInteractiveWait, value))
+            {
+                RaiseCommand(CancelDriveInteractiveCommand);
+            }
+        }
+    }
+
+    public string DriveInteractiveWaitText
+    {
+        get => _driveInteractiveWaitText;
+        private set => SetProperty(ref _driveInteractiveWaitText, value);
+    }
 
     public string? ConnectGoogleDriveTooltip => ShowDriveUnconfiguredMessage ? DriveUnconfiguredMessageText : null;
 
@@ -1907,6 +1931,16 @@ public sealed class MainWindowViewModel : ViewModelBase
         IsDriveChoiceVisible = true;
     }
 
+    internal void ShowPreviewDriveInteractiveWait()
+    {
+        ShowPreviewDriveDisconnected();
+        IsSettingsVisible = true;
+        SelectSettingsSection(SettingsSection.CloudSync);
+        IsDriveBusy = true;
+        IsDriveInteractiveWait = true;
+        DriveInteractiveWaitText = "Waiting for Google sign-in and file selection. You can cancel if you closed the browser.";
+    }
+
     internal Task PollDriveAsync() => SyncNowAsync();
 
     internal Task SyncNowAsync() => SyncNowCoreAsync();
@@ -2068,34 +2102,66 @@ public sealed class MainWindowViewModel : ViewModelBase
             return;
         }
 
+        DriveErrorText = string.Empty;
         if (_sync is null)
         {
+            if (_previewDriveConfigured)
+            {
+                IsDriveChoiceVisible = true;
+                SelectSettingsSection(SettingsSection.CloudSync);
+                IsSettingsVisible = true;
+                return;
+            }
+
             DriveErrorText = "Google Drive sync isn't configured in this build.";
             return;
         }
 
+        if (_sync.NeedsReconnect)
+        {
+            await ReconnectGoogleDriveAsync().ConfigureAwait(true);
+            return;
+        }
+
+        IsDriveChoiceVisible = true;
+        SelectSettingsSection(SettingsSection.CloudSync);
+        IsSettingsVisible = true;
+    }
+
+    private async Task ReconnectGoogleDriveAsync()
+    {
+        if (_sync is null)
+        {
+            return;
+        }
+
         IsDriveBusy = true;
-        DriveErrorText = string.Empty;
         DriveStatusText = "Syncing…";
         try
         {
-            using var timeout = _sync.CreateTimeoutSource();
-            await _sync.ConnectGoogleAsync(timeout.Token).ConfigureAwait(true);
+            using var interactive = BeginInteractiveWait("Waiting for Google sign-in. You can cancel if you closed the browser.");
+            await _sync.ConnectGoogleAsync(interactive.Token).ConfigureAwait(true);
+            _sync.RestoreSession();
             RefreshDriveState();
-            IsDriveChoiceVisible = true;
-            SelectSettingsSection(SettingsSection.CloudSync);
-            IsSettingsVisible = true;
+            if (_sync.IsConnected)
+            {
+                using var timeout = _sync.CreateTimeoutSource();
+                var merged = await _sync.SyncNowAsync(_archive, timeout.Token).ConfigureAwait(true);
+                if (merged is not null)
+                {
+                    AcceptRemoteArchive(merged);
+                }
+            }
         }
         catch (Exception ex)
         {
-            AppLog.Error("Drive sync: connect failed.", ex);
-            DriveErrorText = string.IsNullOrWhiteSpace(ex.Message)
-                ? "Could not connect Google Drive."
-                : ex.Message;
-            DriveStatusText = "Error";
+            AppLog.Error("Drive sync: reconnect failed.", ex);
+            DriveErrorText = InteractiveError(ex, "Could not reconnect Google Drive.");
+            DriveStatusText = "Reconnect";
         }
         finally
         {
+            EndInteractiveWait();
             IsDriveBusy = false;
         }
     }
@@ -2108,8 +2174,16 @@ public sealed class MainWindowViewModel : ViewModelBase
         }
 
         IsDriveBusy = true;
+        DriveErrorText = string.Empty;
         try
         {
+            if (!_sync.HasGoogleSession)
+            {
+                using var interactive = BeginInteractiveWait("Waiting for Google sign-in. You can cancel if you closed the browser.");
+                await _sync.ConnectGoogleAsync(interactive.Token).ConfigureAwait(true);
+                EndInteractiveWait();
+            }
+
             using var timeout = _sync.CreateTimeoutSource();
             await _sync.CreateSharedBudgetAsync(_archive, timeout.Token).ConfigureAwait(true);
             IsDriveChoiceVisible = false;
@@ -2118,11 +2192,12 @@ public sealed class MainWindowViewModel : ViewModelBase
         catch (Exception ex)
         {
             AppLog.Error("Drive sync: create shared budget failed.", ex);
-            DriveErrorText = ex.Message;
+            DriveErrorText = InteractiveError(ex, "Could not create the shared budget.");
             RefreshDriveState();
         }
         finally
         {
+            EndInteractiveWait();
             IsDriveBusy = false;
         }
     }
@@ -2135,10 +2210,18 @@ public sealed class MainWindowViewModel : ViewModelBase
         }
 
         IsDriveBusy = true;
+        DriveErrorText = string.Empty;
         try
         {
+            string fileId;
+            using (var interactive = BeginInteractiveWait("Waiting for Google sign-in and file selection. You can cancel if you closed the browser."))
+            {
+                fileId = await _sync.PickSharedBudgetAsync(interactive.Token).ConfigureAwait(true);
+            }
+
+            EndInteractiveWait();
             using var timeout = _sync.CreateTimeoutSource();
-            await _sync.OpenSharedBudgetAsync(timeout.Token).ConfigureAwait(true);
+            await _sync.OpenSharedBudgetByIdAsync(fileId, timeout.Token).ConfigureAwait(true);
             IsDriveChoiceVisible = false;
             ReplaceArchive(_sync.LoadActiveArchive());
             RefreshDriveState();
@@ -2146,13 +2229,47 @@ public sealed class MainWindowViewModel : ViewModelBase
         catch (Exception ex)
         {
             AppLog.Error("Drive sync: open shared budget failed.", ex);
-            DriveErrorText = ex.Message;
+            DriveErrorText = InteractiveError(ex, "Could not open the shared budget.");
             RefreshDriveState();
         }
         finally
         {
+            EndInteractiveWait();
             IsDriveBusy = false;
         }
+    }
+
+    private CancellationTokenSource BeginInteractiveWait(string message)
+    {
+        _driveInteractiveCts?.Dispose();
+        _driveInteractiveCts = _sync!.CreateInteractiveTimeoutSource();
+        DriveInteractiveWaitText = message;
+        IsDriveInteractiveWait = true;
+        IsDriveChoiceVisible = false;
+        SelectSettingsSection(SettingsSection.CloudSync);
+        IsSettingsVisible = true;
+        return _driveInteractiveCts;
+    }
+
+    private void EndInteractiveWait()
+    {
+        IsDriveInteractiveWait = false;
+        DriveInteractiveWaitText = string.Empty;
+        _driveInteractiveCts?.Dispose();
+        _driveInteractiveCts = null;
+    }
+
+    private void CancelDriveInteractive()
+        => _driveInteractiveCts?.Cancel();
+
+    private static string InteractiveError(Exception exception, string fallback)
+    {
+        if (exception is OperationCanceledException or TaskCanceledException)
+        {
+            return "Google sign-in was cancelled.";
+        }
+
+        return string.IsNullOrWhiteSpace(exception.Message) ? fallback : exception.Message;
     }
 
     private void CloseDriveChoice(object? parameter) => IsDriveChoiceVisible = false;
@@ -2384,6 +2501,7 @@ public sealed class MainWindowViewModel : ViewModelBase
         RaiseCommand(DisconnectGoogleDriveCommand);
         RaiseCommand(CreateSharedBudgetCommand);
         RaiseCommand(OpenSharedBudgetCommand);
+        RaiseCommand(CancelDriveInteractiveCommand);
         RaiseCommand(OpenShareCommand);
         RaiseCommand(ConfirmShareCommand);
         RaiseCommand(RetrySyncCommand);

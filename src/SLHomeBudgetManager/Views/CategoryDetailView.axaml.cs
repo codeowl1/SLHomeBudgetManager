@@ -1,3 +1,4 @@
+using System.Collections.Specialized;
 using System.ComponentModel;
 using Avalonia;
 using Avalonia.Controls;
@@ -19,6 +20,14 @@ public partial class CategoryDetailView : UserControl
     private bool _focusCompleted;
     private int _inputFocusAttempts;
     private bool _inputFocusCompleted;
+    private string? _scrollCategoryId;
+    private string? _scrollSearchText;
+    private double _preservedScrollOffset;
+    private double? _pendingScrollOffset;
+    private double? _pendingListTop;
+    private int _scrollRestoreAttempts;
+    private bool _restoringScroll;
+    private string? _pendingRevealItemId;
 
     public CategoryDetailView()
     {
@@ -26,6 +35,10 @@ public partial class CategoryDetailView : UserControl
         AttachedToVisualTree += OnAttachedToVisualTree;
         DetachedFromVisualTree += OnDetachedFromVisualTree;
         DataContextChanged += OnDataContextChanged;
+        if (ListScrollViewer is not null)
+        {
+            ListScrollViewer.ScrollChanged += OnListScrollChanged;
+        }
     }
 
     public bool ScrollSubcategoryIntoView(string subcategoryId)
@@ -39,6 +52,8 @@ public partial class CategoryDetailView : UserControl
         ScrollHeaderIntoView(header);
         return true;
     }
+
+    public double ListScrollOffset => ListScrollViewer?.Offset.Y ?? 0;
 
     public void ScrollItemList(double offsetY)
     {
@@ -59,6 +74,7 @@ public partial class CategoryDetailView : UserControl
         }
 
         scrollViewer.Offset = new Vector(scrollViewer.Offset.X, offsetY);
+        _preservedScrollOffset = offsetY;
     }
 
     public bool FocusSubcategoryHeader(bool holdHighlight = false)
@@ -128,6 +144,9 @@ public partial class CategoryDetailView : UserControl
         {
             _viewModel.Editor.PropertyChanged -= OnEditorPropertyChanged;
             _viewModel.Manager.PropertyChanged -= OnManagerPropertyChanged;
+            _viewModel.VisibleSections.CollectionChanged -= OnVisibleRowsChanged;
+            _viewModel.VisibleLines.CollectionChanged -= OnVisibleRowsChanged;
+            _viewModel.PropertyChanged -= OnCategoryPropertyChanged;
         }
 
         _viewModel = viewModel;
@@ -135,11 +154,30 @@ public partial class CategoryDetailView : UserControl
         {
             _viewModel.Editor.PropertyChanged += OnEditorPropertyChanged;
             _viewModel.Manager.PropertyChanged += OnManagerPropertyChanged;
+            _viewModel.VisibleSections.CollectionChanged += OnVisibleRowsChanged;
+            _viewModel.VisibleLines.CollectionChanged += OnVisibleRowsChanged;
+            _viewModel.PropertyChanged += OnCategoryPropertyChanged;
+            if (!string.Equals(_scrollCategoryId, _viewModel.CategoryId, StringComparison.Ordinal))
+            {
+                _scrollCategoryId = _viewModel.CategoryId;
+                _scrollSearchText = _viewModel.SearchText;
+                _preservedScrollOffset = 0;
+            }
+            else
+            {
+                ScheduleScrollRestore(_preservedScrollOffset, compensateListShift: false);
+            }
         }
     }
 
     private void OnEditorPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
+        if (e.PropertyName is nameof(ItemEditorViewModel.IsOpen))
+        {
+            CaptureListAnchor();
+            ScheduleScrollRestore(_preservedScrollOffset, compensateListShift: true);
+        }
+
         if (e.PropertyName is nameof(ItemEditorViewModel.IsOpen)
             or nameof(ItemEditorViewModel.IsEditing)
             or nameof(ItemEditorViewModel.OpenGeneration)
@@ -147,6 +185,187 @@ public partial class CategoryDetailView : UserControl
         {
             ScheduleInputFocus();
         }
+
+        if (e.PropertyName is nameof(ItemEditorViewModel.ItemId)
+            && _viewModel?.Editor.IsEditing == true
+            && !string.IsNullOrWhiteSpace(_viewModel.Editor.ItemId))
+        {
+            _pendingRevealItemId = _viewModel.Editor.ItemId;
+            ScheduleRevealEditedItem();
+        }
+    }
+
+    private void OnCategoryPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(CategoryDetailViewModel.SearchText) && _viewModel is not null)
+        {
+            _scrollSearchText = _viewModel.SearchText;
+            _preservedScrollOffset = 0;
+        }
+    }
+
+    private void OnVisibleRowsChanged(object? sender, NotifyCollectionChangedEventArgs e)
+    {
+        if (_viewModel is null)
+        {
+            return;
+        }
+
+        if (!string.Equals(_scrollSearchText, _viewModel.SearchText, StringComparison.Ordinal))
+        {
+            _scrollSearchText = _viewModel.SearchText;
+            _preservedScrollOffset = 0;
+            return;
+        }
+
+        if (_pendingListTop is not null)
+        {
+            ScheduleScrollRestore(_preservedScrollOffset, compensateListShift: true);
+            return;
+        }
+
+        ScheduleScrollRestore(_preservedScrollOffset, compensateListShift: false);
+    }
+
+    private void OnListScrollChanged(object? sender, ScrollChangedEventArgs e)
+    {
+        if (_restoringScroll || ListScrollViewer is null)
+        {
+            return;
+        }
+
+        _preservedScrollOffset = ListScrollViewer.Offset.Y;
+    }
+
+    private void CaptureListAnchor()
+    {
+        if (ListScrollViewer is null)
+        {
+            return;
+        }
+
+        _preservedScrollOffset = ListScrollViewer.Offset.Y;
+        _pendingScrollOffset = ListScrollViewer.Offset.Y;
+        _pendingListTop = ListScrollViewer.TranslatePoint(new Point(0, 0), this)?.Y;
+    }
+
+    private void ScheduleScrollRestore(double offset, bool compensateListShift)
+    {
+        if (!compensateListShift)
+        {
+            _pendingScrollOffset = offset;
+            _pendingListTop = null;
+        }
+
+        _scrollRestoreAttempts = 0;
+        Dispatcher.UIThread.Post(RestoreListScroll, DispatcherPriority.Loaded);
+        Dispatcher.UIThread.Post(RestoreListScroll, DispatcherPriority.Background);
+    }
+
+    private void RestoreListScroll()
+    {
+        var scrollViewer = ListScrollViewer;
+        if (scrollViewer is null || _pendingScrollOffset is null)
+        {
+            return;
+        }
+
+        var target = _pendingScrollOffset.Value;
+        if (_pendingListTop is double previousTop)
+        {
+            var currentTop = scrollViewer.TranslatePoint(new Point(0, 0), this)?.Y;
+            if (currentTop is double top)
+            {
+                target += top - previousTop;
+            }
+        }
+
+        var maxY = Math.Max(0, scrollViewer.Extent.Height - scrollViewer.Viewport.Height);
+        if (target < 0)
+        {
+            target = 0;
+        }
+        else if (target > maxY)
+        {
+            target = maxY;
+        }
+
+        _restoringScroll = true;
+        scrollViewer.Offset = new Vector(scrollViewer.Offset.X, target);
+        _preservedScrollOffset = target;
+        _restoringScroll = false;
+
+        _scrollRestoreAttempts++;
+        if (_scrollRestoreAttempts < 8)
+        {
+            Dispatcher.UIThread.Post(RestoreListScroll, DispatcherPriority.Background);
+            return;
+        }
+
+        _pendingScrollOffset = null;
+        _pendingListTop = null;
+        if (_pendingRevealItemId is not null)
+        {
+            RevealEditedItem();
+        }
+    }
+
+    private void ScheduleRevealEditedItem()
+    {
+        Dispatcher.UIThread.Post(RevealEditedItem, DispatcherPriority.Loaded);
+        Dispatcher.UIThread.Post(RevealEditedItem, DispatcherPriority.Background);
+    }
+
+    private void RevealEditedItem()
+    {
+        if (_pendingRevealItemId is null || ListScrollViewer is null)
+        {
+            return;
+        }
+
+        var row = FindItemRow(_pendingRevealItemId);
+        if (row is null)
+        {
+            return;
+        }
+
+        var position = row.TranslatePoint(new Point(0, 0), ListScrollViewer);
+        if (position is null)
+        {
+            return;
+        }
+
+        var top = position.Value.Y;
+        var bottom = top + row.Bounds.Height;
+        var viewport = ListScrollViewer.Viewport.Height;
+        var offset = ListScrollViewer.Offset.Y;
+        if (top < 0)
+        {
+            ScrollItemList(offset + top);
+        }
+        else if (bottom > viewport)
+        {
+            ScrollItemList(offset + (bottom - viewport));
+        }
+
+        _pendingRevealItemId = null;
+        _preservedScrollOffset = ListScrollViewer.Offset.Y;
+    }
+
+    private Border? FindItemRow(string itemId)
+    {
+        foreach (var visual in this.GetVisualDescendants())
+        {
+            if (visual is Border border
+                && border.Classes.Contains("item-row")
+                && border.Tag is string id
+                && string.Equals(id, itemId, StringComparison.Ordinal))
+            {
+                return border;
+            }
+        }
+
+        return null;
     }
 
     private void OnManagerPropertyChanged(object? sender, PropertyChangedEventArgs e)

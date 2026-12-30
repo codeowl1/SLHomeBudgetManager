@@ -56,15 +56,30 @@ internal static class ScreenshotRunner
                 vm.CategoryPage?.BeginAdd();
             }
         });
-        Capture(outputDir, "income", "edit-item.png", 1440, 980, window =>
+        Capture(outputDir, "living-expenses", "edit-item.png", 1440, 980, window =>
         {
             if (window.DataContext is MainWindowViewModel vm && vm.CategoryPage is not null)
             {
-                var first = vm.CategoryPage.VisibleLines.Count > 0 ? vm.CategoryPage.VisibleLines[0] : null;
-                if (first is not null)
+                string? itemId = null;
+                var seen = 0;
+                for (var s = 0; s < vm.CategoryPage.VisibleSections.Count && itemId is null; s++)
                 {
-                    vm.CategoryPage.EditItemCommand.Execute(first.Id);
-                    vm.CategoryPage.Editor.Name = first.Name;
+                    var lines = vm.CategoryPage.VisibleSections[s].Lines;
+                    for (var i = 0; i < lines.Count; i++)
+                    {
+                        if (seen == 4)
+                        {
+                            itemId = lines[i].Id;
+                            break;
+                        }
+
+                        seen++;
+                    }
+                }
+
+                if (itemId is not null)
+                {
+                    vm.CategoryPage.EditItemCommand.Execute(itemId);
                 }
             }
         });

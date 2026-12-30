@@ -116,9 +116,11 @@ The response `tag_name` is stripped of a leading `v` and compared with `System.V
 
 The Updates card at the bottom of the left sidebar shows **Installed: vX.Y.Z** and **Check for updates**. A manual check always reports status directly under the button: **Checking…**, then **Up to date** or a short error. When a newer release exists, that card expands in place with the available version, **Download & Install**, **Release Notes**, **View Release Page** (opens `html_url` in the system browser), and **Dismiss**. Release notes open in a scrollable overlay and use the GitHub `body` already returned by `/releases/latest`. Empty notes show **No release notes provided.** Escape, **Close**, or the dimmed backdrop dismiss the overlay.
 
-On Windows, **Download & Install** reads the installer (`SLHomeBudgetManager-Setup-*-win-x64.exe`) and `SHA256SUMS.txt` assets from the same `/releases/latest` payload, downloads the installer to `%TEMP%\SLHomeBudgetManager-Updates\`, verifies the SHA-256 hash, then launches the installer and shuts down the app so Setup can replace the executable. Download URLs must be HTTPS on `github.com`, `objects.githubusercontent.com`, or `release-assets.githubusercontent.com`. A failed hash check deletes the file and leaves the app running. On non-Windows machines, or when the Windows installer asset is missing, the app opens the release page instead.
+On Windows, **Download & Install** reads the installer (`SLHomeBudgetManager-Setup-*-win-x64.exe`) and `SHA256SUMS.txt` assets from the same `/releases/latest` payload, downloads the installer to `%TEMP%\SLHomeBudgetManager-Updates\`, verifies the SHA-256 hash, then launches the installer and shuts down the app so Setup can replace the executable. Download URLs must be HTTPS on `github.com`, `objects.githubusercontent.com`, or `release-assets.githubusercontent.com`. Before Setup starts, the app saves pending budget data on the UI thread. A failed download, hash check, or installer launch leaves the app running and shows a specific status under the Updates card, including a pointer to **Settings → Log**. On non-Windows machines, or when the Windows installer asset is missing, the app opens the release page instead.
 
-Verify parsing and comparison without launching the UI:
+Updater steps and errors, plus Drive sync errors, are written to a rolling log at `%LocalAppData%/SLHomeBudgetManager/logs/app.log` (about 1 MB, with one previous file kept as `app.log.1`). **Settings → Log** shows that log in a read-only view, with **Copy** and **Clear log**.
+
+Verify parsing, comparison, fake installer download, UI-thread flush, and the Settings Log tab:
 
 ```bash
 dotnet run --project src/SLHomeBudgetManager/SLHomeBudgetManager.csproj -- --verify-updates
@@ -182,7 +184,7 @@ dotnet run --project src/SLHomeBudgetManager/SLHomeBudgetManager.csproj -- --ver
 
 ## Backup and restore
 
-The **Settings** button in the left sidebar opens a centred modal. The **Backup** tab can save the complete multi-year budget store to a JSON file and restore from a previously saved backup.
+The **Settings** button in the left sidebar opens a centred modal with **Backup**, **Cloud Sync**, and **Log** tabs. The **Backup** tab can save the complete multi-year budget store to a JSON file and restore from a previously saved backup.
 
 - **Back up data** opens a save dialog with the suggested name `SLHomeBudget-Backup-yyyy-MM-dd.json` and writes pretty-printed JSON for `activeYear` plus every saved year, including categories, items, subcategories, and per-category subcategory toggles.
 - **Load backup** opens a JSON file, validates it first, and leaves the current budget untouched if the file is unreadable or missing required budget data. Multi-year backups restore every saved year. Single-year backup files from v0.1.13 remain supported and load as one yearly snapshot.
@@ -191,7 +193,7 @@ The **Settings** button in the left sidebar opens a centred modal. The **Backup*
 
 ## Google Drive sync
 
-**Settings → Cloud Sync** can connect a Google account and share one budget file. Setup steps for the Google Cloud project, OAuth client, Picker API key, and GitHub secrets are in [docs/google-drive-setup.md](docs/google-drive-setup.md).
+**Settings → Cloud Sync** can connect a Google account and share one budget file. Setup steps for the Google Cloud project, OAuth client, Picker API key, and GitHub secrets are in [docs/google-drive-setup.md](docs/google-drive-setup.md). Privacy details are in [PRIVACY.md](PRIVACY.md).
 
 - Disconnected, the app keeps using the local `budget.json`.
 - If this build has no Google credentials, **Cloud Sync** shows one muted line, `Google Drive sync isn't configured in this build.`, and **Connect Google Drive** stays disabled with that explanation as a tooltip.

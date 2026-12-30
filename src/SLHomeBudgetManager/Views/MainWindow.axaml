@@ -413,6 +413,17 @@
                             IsVisible="{Binding SettingsCloudSyncTab}" />
                   </StackPanel>
                 </Button>
+                <Button Classes="settings-tab"
+                        Classes.selected="{Binding SettingsLogTab}"
+                        Command="{Binding SelectLogTabCommand}"
+                        AutomationProperties.Name="Log">
+                  <StackPanel Spacing="6">
+                    <TextBlock Text="Log" />
+                    <Border Height="2"
+                            Background="#1C2830"
+                            IsVisible="{Binding SettingsLogTab}" />
+                  </StackPanel>
+                </Button>
               </StackPanel>
               <Border Height="1" Background="#E4DDD0" />
             </StackPanel>
@@ -508,6 +519,42 @@
                     IsVisible="{Binding DriveStatusIsError}"
                     HorizontalAlignment="Left" />
           </StackPanel>
+
+          <StackPanel Spacing="10" IsVisible="{Binding SettingsLogTab}">
+            <TextBlock Text="Updater steps, update errors, and Drive sync errors are stored on this computer."
+                       Classes="muted"
+                       TextWrapping="Wrap" />
+            <TextBox Text="{Binding LogText}"
+                     IsReadOnly="True"
+                     AcceptsReturn="True"
+                     TextWrapping="Wrap"
+                     FontFamily="Consolas, Courier New, monospace"
+                     FontSize="12"
+                     Height="240"
+                     Padding="10"
+                     Background="#F7F4EE"
+                     BorderBrush="#E4DDD0"
+                     BorderThickness="1"
+                     CornerRadius="10"
+                     ScrollViewer.VerticalScrollBarVisibility="Auto"
+                     ScrollViewer.HorizontalScrollBarVisibility="Auto"
+                     AutomationProperties.Name="Application log" />
+            <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+              <Button Classes="primary"
+                      Content="Copy"
+                      Command="{Binding CopyLogCommand}"
+                      HorizontalAlignment="Stretch"
+                      HorizontalContentAlignment="Center"
+                      AutomationProperties.Name="Copy log" />
+              <Button Grid.Column="1"
+                      Classes="ghost"
+                      Content="Clear log"
+                      Command="{Binding OpenClearLogCommand}"
+                      HorizontalAlignment="Stretch"
+                      HorizontalContentAlignment="Center"
+                      AutomationProperties.Name="Clear log" />
+            </Grid>
+          </StackPanel>
         </StackPanel>
       </Border>
     </Border>
@@ -592,6 +639,44 @@
             <Button Classes="primary"
                     Content="Share"
                     Command="{Binding ConfirmShareCommand}" />
+          </StackPanel>
+        </StackPanel>
+      </Border>
+    </Border>
+
+    <Border IsVisible="{Binding IsClearLogConfirmVisible}"
+            Background="#990E1519"
+            PointerPressed="OnClearLogConfirmBackdropPressed">
+      <Border Width="520"
+              MaxWidth="520"
+              Margin="32"
+              Background="#FFFCF8"
+              BorderBrush="#E4DDD0"
+              BorderThickness="1"
+              CornerRadius="16"
+              Padding="24"
+              HorizontalAlignment="Center"
+              VerticalAlignment="Center"
+              PointerPressed="OnClearLogConfirmModalPressed">
+        <StackPanel Spacing="14">
+          <StackPanel Classes="modal-header">
+            <TextBlock Text="Clear log"
+                       Classes="modal-title"
+                       TextWrapping="Wrap" />
+            <TextBlock Text="This empties the log stored on this computer. Budget data is not changed."
+                       Classes="muted"
+                       TextWrapping="Wrap" />
+          </StackPanel>
+          <StackPanel Orientation="Horizontal"
+                      HorizontalAlignment="Right"
+                      Spacing="8">
+            <Button Classes="ghost"
+                    Content="Cancel"
+                    IsCancel="True"
+                    Command="{Binding CancelClearLogCommand}" />
+            <Button Classes="danger"
+                    Content="Clear log"
+                    Command="{Binding ConfirmClearLogCommand}" />
           </StackPanel>
         </StackPanel>
       </Border>

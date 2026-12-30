@@ -62,7 +62,9 @@ public sealed class MainWindowViewModel : ViewModelBase
     private bool _bypassUnsavedGuard;
     private bool _windowCloseRequested;
     private bool _isSettingsVisible;
-    private bool _settingsBackupTab = true;
+    private SettingsSection _settingsSection = SettingsSection.Backup;
+    private bool _isClearLogConfirmVisible;
+    private string _logText = string.Empty;
     private bool _isDriveChoiceVisible;
     private bool _isShareVisible;
     private bool _isDriveBusy;
@@ -147,8 +149,13 @@ public sealed class MainWindowViewModel : ViewModelBase
         DontShowBulkAssignHintAgainCommand = new RelayCommand(_ => CategoryPage?.HideBulkAssignHintForever());
         OpenSettingsCommand = new RelayCommand(OpenSettings);
         CloseSettingsCommand = new RelayCommand(CloseSettings);
-        SelectBackupTabCommand = new RelayCommand(_ => SettingsBackupTab = true);
-        SelectCloudSyncTabCommand = new RelayCommand(_ => SettingsBackupTab = false);
+        SelectBackupTabCommand = new RelayCommand(_ => SelectSettingsSection(SettingsSection.Backup));
+        SelectCloudSyncTabCommand = new RelayCommand(_ => SelectSettingsSection(SettingsSection.CloudSync));
+        SelectLogTabCommand = new RelayCommand(_ => SelectSettingsSection(SettingsSection.Log));
+        CopyLogCommand = new RelayCommand(_ => CopyLogRequested?.Invoke(this, EventArgs.Empty), _ => true);
+        OpenClearLogCommand = new RelayCommand(_ => IsClearLogConfirmVisible = true);
+        CancelClearLogCommand = new RelayCommand(_ => IsClearLogConfirmVisible = false);
+        ConfirmClearLogCommand = new RelayCommand(_ => ConfirmClearLog());
         ConnectGoogleDriveCommand = new RelayCommand(_ => _ = ConnectGoogleDriveAsync(), _ => CanConnectGoogleDrive);
         DisconnectGoogleDriveCommand = new RelayCommand(DisconnectGoogleDrive, _ => IsDriveConnected && !_isDriveBusy);
         CreateSharedBudgetCommand = new RelayCommand(_ => _ = CreateSharedBudgetAsync(), _ => !_isDriveBusy);
@@ -292,6 +299,16 @@ public sealed class MainWindowViewModel : ViewModelBase
 
     public ICommand SelectCloudSyncTabCommand { get; }
 
+    public ICommand SelectLogTabCommand { get; }
+
+    public ICommand CopyLogCommand { get; }
+
+    public ICommand OpenClearLogCommand { get; }
+
+    public ICommand CancelClearLogCommand { get; }
+
+    public ICommand ConfirmClearLogCommand { get; }
+
     public ICommand ConnectGoogleDriveCommand { get; }
 
     public ICommand DisconnectGoogleDriveCommand { get; }
@@ -313,6 +330,8 @@ public sealed class MainWindowViewModel : ViewModelBase
     internal event EventHandler? ExportBackupRequested;
 
     internal event EventHandler? LoadBackupRequested;
+
+    internal event EventHandler? CopyLogRequested;
 
     internal event EventHandler? CloseWindowRequested;
 
@@ -603,19 +622,23 @@ public sealed class MainWindowViewModel : ViewModelBase
         private set => SetProperty(ref _isSettingsVisible, value);
     }
 
-    public bool SettingsBackupTab
+    public bool SettingsBackupTab => _settingsSection == SettingsSection.Backup;
+
+    public bool SettingsCloudSyncTab => _settingsSection == SettingsSection.CloudSync;
+
+    public bool SettingsLogTab => _settingsSection == SettingsSection.Log;
+
+    public string LogText
     {
-        get => _settingsBackupTab;
-        private set
-        {
-            if (SetProperty(ref _settingsBackupTab, value))
-            {
-                OnPropertyChanged(nameof(SettingsCloudSyncTab));
-            }
-        }
+        get => _logText;
+        private set => SetProperty(ref _logText, value);
     }
 
-    public bool SettingsCloudSyncTab => !SettingsBackupTab;
+    public bool IsClearLogConfirmVisible
+    {
+        get => _isClearLogConfirmVisible;
+        private set => SetProperty(ref _isClearLogConfirmVisible, value);
+    }
 
     public bool IsDriveChoiceVisible
     {
@@ -1101,8 +1124,9 @@ public sealed class MainWindowViewModel : ViewModelBase
             var result = await checker.CheckAsync().ConfigureAwait(true);
             ApplyUpdateResult(result, manual);
         }
-        catch (Exception)
+        catch (Exception ex)
         {
+            AppLog.Error("Update: check failed.", ex);
             if (manual)
             {
                 UpdateStatusText = "Could not check for updates";
@@ -1168,9 +1192,10 @@ public sealed class MainWindowViewModel : ViewModelBase
                 BrowserLauncher.Open(_updateReleaseUrl);
             }
         }
-        catch (Exception)
+        catch (Exception ex)
         {
-            UpdateStatusText = "Could not download or verify the installer.";
+            AppLog.Error("Update: Download & Install failed.", ex);
+            UpdateStatusText = UpdateInstaller.WithLogHint(UpdateInstaller.GenericFailureMessage);
         }
         finally
         {
@@ -1180,6 +1205,12 @@ public sealed class MainWindowViewModel : ViewModelBase
 
     private void FlushPendingState()
     {
+        if (!Dispatcher.UIThread.CheckAccess())
+        {
+            Dispatcher.UIThread.Invoke(FlushPendingState);
+            return;
+        }
+
         _snapshot.Recalculate();
         SaveArchive();
     }
@@ -1630,7 +1661,7 @@ public sealed class MainWindowViewModel : ViewModelBase
     {
         ShowPreviewDriveDisconnected();
         IsSettingsVisible = true;
-        SettingsBackupTab = false;
+        SelectSettingsSection(SettingsSection.CloudSync);
         IsDriveChoiceVisible = true;
     }
 
@@ -1639,7 +1670,7 @@ public sealed class MainWindowViewModel : ViewModelBase
     private void OpenSettings(object? parameter)
     {
         IsSettingsVisible = true;
-        SettingsBackupTab = true;
+        SelectSettingsSection(SettingsSection.Backup);
         RefreshDriveState();
     }
 
@@ -1648,6 +1679,43 @@ public sealed class MainWindowViewModel : ViewModelBase
         IsSettingsVisible = false;
         IsDriveChoiceVisible = false;
         IsShareVisible = false;
+        IsClearLogConfirmVisible = false;
+    }
+
+    private void SelectSettingsSection(SettingsSection section)
+    {
+        if (_settingsSection != section)
+        {
+            _settingsSection = section;
+            OnPropertyChanged(nameof(SettingsBackupTab));
+            OnPropertyChanged(nameof(SettingsCloudSyncTab));
+            OnPropertyChanged(nameof(SettingsLogTab));
+        }
+
+        if (section == SettingsSection.Log)
+        {
+            RefreshLogText();
+        }
+    }
+
+    private void RefreshLogText()
+    {
+        var text = AppLog.ReadAll();
+        LogText = string.IsNullOrWhiteSpace(text) ? "No log entries yet." : text;
+    }
+
+    internal void ShowPreviewLog(string text)
+    {
+        IsSettingsVisible = true;
+        SelectSettingsSection(SettingsSection.Log);
+        LogText = text;
+    }
+
+    private void ConfirmClearLog()
+    {
+        AppLog.Clear();
+        IsClearLogConfirmVisible = false;
+        RefreshLogText();
     }
 
     private async Task ConnectGoogleDriveAsync()
@@ -1671,11 +1739,12 @@ public sealed class MainWindowViewModel : ViewModelBase
             await _sync.ConnectGoogleAsync(CancellationToken.None).ConfigureAwait(true);
             RefreshDriveState();
             IsDriveChoiceVisible = true;
-            SettingsBackupTab = false;
+            SelectSettingsSection(SettingsSection.CloudSync);
             IsSettingsVisible = true;
         }
         catch (Exception ex)
         {
+            AppLog.Error("Drive sync: connect failed.", ex);
             DriveErrorText = string.IsNullOrWhiteSpace(ex.Message)
                 ? "Could not connect Google Drive."
                 : ex.Message;
@@ -1703,6 +1772,7 @@ public sealed class MainWindowViewModel : ViewModelBase
         }
         catch (Exception ex)
         {
+            AppLog.Error("Drive sync: create shared budget failed.", ex);
             DriveErrorText = ex.Message;
         }
         finally
@@ -1728,6 +1798,7 @@ public sealed class MainWindowViewModel : ViewModelBase
         }
         catch (Exception ex)
         {
+            AppLog.Error("Drive sync: open shared budget failed.", ex);
             DriveErrorText = ex.Message;
         }
         finally
@@ -1770,6 +1841,7 @@ public sealed class MainWindowViewModel : ViewModelBase
         }
         catch (Exception ex)
         {
+            AppLog.Error("Drive sync: share failed.", ex);
             ShareStatusText = ex.Message;
         }
         finally
@@ -1808,6 +1880,7 @@ public sealed class MainWindowViewModel : ViewModelBase
         }
         catch (Exception ex)
         {
+            AppLog.Error("Drive sync: save failed.", ex);
             DriveStatusText = "Error";
             DriveErrorText = ex.Message;
         }
@@ -1888,6 +1961,13 @@ public sealed class MainWindowViewModel : ViewModelBase
         RaiseCommand(OpenShareCommand);
         RaiseCommand(ConfirmShareCommand);
         RaiseCommand(RetrySyncCommand);
+    }
+
+    private enum SettingsSection
+    {
+        Backup,
+        CloudSync,
+        Log
     }
 
     public bool IsDriveBusy

@@ -135,6 +135,32 @@ internal static class ScreenshotRunner
                 vm.OpenSettingsCommand.Execute(null);
             }
         });
+        Capture(outputDir, "dashboard", "settings-log-tab.png", 1440, 980, window =>
+        {
+            if (window.DataContext is MainWindowViewModel vm)
+            {
+                vm.ShowPreviewLog(
+                    "2026-12-29 07:01:00.000 +00:00 INFO Update: starting install of SLHomeBudgetManager-Setup-0.1.23-win-x64.exe"
+                    + Environment.NewLine
+                    + "2026-12-29 07:01:01.120 +00:00 INFO Update: downloading installer."
+                    + Environment.NewLine
+                    + "2026-12-29 07:01:04.440 +00:00 INFO Update: verifying download."
+                    + Environment.NewLine
+                    + "2026-12-29 07:01:04.510 +00:00 ERROR Update: install failed."
+                    + Environment.NewLine
+                    + "System.InvalidOperationException: Call from invalid thread"
+                    + Environment.NewLine
+                    + "   at SLHomeBudgetManager.ViewModels.MainWindowViewModel.FlushPendingState()");
+            }
+        });
+        Capture(outputDir, "dashboard", "settings-log-clear-confirm.png", 1440, 980, window =>
+        {
+            if (window.DataContext is MainWindowViewModel vm)
+            {
+                vm.ShowPreviewLog("2026-12-29 07:01:00.000 +00:00 INFO Update: starting install.");
+                vm.OpenClearLogCommand.Execute(null);
+            }
+        });
         Capture(outputDir, "dashboard", "settings-cloud-sync-disconnected.png", 1440, 980, window =>
         {
             if (window.DataContext is MainWindowViewModel vm)

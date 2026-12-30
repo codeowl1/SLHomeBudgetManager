@@ -1,5 +1,6 @@
 using System.Net.Http.Headers;
 using System.Text.Json;
+using SLHomeBudgetManager.Data;
 
 namespace SLHomeBudgetManager.Updates;
 
@@ -86,26 +87,31 @@ internal sealed class UpdateChecker : IDisposable
             using var response = await _httpClient.SendAsync(request, cancellationToken).ConfigureAwait(false);
             if (!response.IsSuccessStatusCode)
             {
+                AppLog.Error("Update: check failed with HTTP " + (int)response.StatusCode + ".");
                 return new UpdateCheckResult { Status = UpdateCheckStatus.Unavailable };
             }
 
             var json = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
             return Evaluate(ParseReleaseJson(json), AppVersion.Current);
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException ex)
         {
+            AppLog.Error("Update: check timed out or was cancelled.", ex);
             return new UpdateCheckResult { Status = UpdateCheckStatus.Unavailable };
         }
-        catch (HttpRequestException)
+        catch (HttpRequestException ex)
         {
+            AppLog.Error("Update: check could not reach GitHub.", ex);
             return new UpdateCheckResult { Status = UpdateCheckStatus.Unavailable };
         }
-        catch (JsonException)
+        catch (JsonException ex)
         {
+            AppLog.Error("Update: check returned unreadable JSON.", ex);
             return new UpdateCheckResult { Status = UpdateCheckStatus.Unavailable };
         }
-        catch (IOException)
+        catch (IOException ex)
         {
+            AppLog.Error("Update: check failed while reading the response.", ex);
             return new UpdateCheckResult { Status = UpdateCheckStatus.Unavailable };
         }
     }

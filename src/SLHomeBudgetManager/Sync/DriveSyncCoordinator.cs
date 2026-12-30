@@ -200,16 +200,18 @@ internal sealed class DriveSyncCoordinator
             await PushAsync(merged, overwriteRemote: false, cancellationToken).ConfigureAwait(false);
             return merged;
         }
-        catch (HttpRequestException)
+        catch (HttpRequestException ex)
         {
             Status = DriveSyncStatus.Offline;
             LastError = "Offline";
+            AppLog.Error("Drive sync: poll failed because the network request failed.", ex);
             return null;
         }
         catch (Exception ex)
         {
             Status = DriveSyncStatus.Error;
             LastError = ex.Message;
+            AppLog.Error("Drive sync: poll failed.", ex);
             return null;
         }
     }
@@ -260,15 +262,17 @@ internal sealed class DriveSyncCoordinator
                 RememberUpload(archive, uploaded);
             }
         }
-        catch (HttpRequestException)
+        catch (HttpRequestException ex)
         {
             Status = DriveSyncStatus.Offline;
             LastError = "Offline";
+            AppLog.Error("Drive sync: upload failed because the network request failed.", ex);
         }
         catch (Exception ex)
         {
             Status = DriveSyncStatus.Error;
             LastError = ex.Message;
+            AppLog.Error("Drive sync: upload failed.", ex);
         }
 
         return archive;

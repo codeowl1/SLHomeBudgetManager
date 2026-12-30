@@ -38,6 +38,7 @@ public partial class MainWindow : Window
         {
             _viewModel.ExportBackupRequested -= OnExportBackupRequested;
             _viewModel.LoadBackupRequested -= OnLoadBackupRequested;
+            _viewModel.CopyLogRequested -= OnCopyLogRequested;
             _viewModel.PropertyChanged -= OnViewModelPropertyChanged;
             _viewModel.CloseWindowRequested -= OnCloseWindowRequested;
         }
@@ -47,6 +48,7 @@ public partial class MainWindow : Window
         {
             _viewModel.ExportBackupRequested += OnExportBackupRequested;
             _viewModel.LoadBackupRequested += OnLoadBackupRequested;
+            _viewModel.CopyLogRequested += OnCopyLogRequested;
             _viewModel.PropertyChanged += OnViewModelPropertyChanged;
             _viewModel.CloseWindowRequested += OnCloseWindowRequested;
         }
@@ -382,6 +384,13 @@ public partial class MainWindow : Window
             return;
         }
 
+        if (vm.IsClearLogConfirmVisible)
+        {
+            vm.CancelClearLogCommand.Execute(null);
+            e.Handled = true;
+            return;
+        }
+
         if (vm.IsRestoreConfirmVisible)
         {
             vm.CancelLoadBackupCommand.Execute(null);
@@ -711,6 +720,23 @@ public partial class MainWindow : Window
         }
     }
 
+    private async void OnCopyLogRequested(object? sender, EventArgs e)
+    {
+        if (DataContext is not MainWindowViewModel vm)
+        {
+            return;
+        }
+
+        var clipboard = Clipboard;
+        if (clipboard is null)
+        {
+            return;
+        }
+
+        var text = vm.LogText == "No log entries yet." ? string.Empty : vm.LogText;
+        await clipboard.SetTextAsync(text);
+    }
+
     private void OnSettingsBackdropPressed(object? sender, PointerPressedEventArgs e)
     {
         if (DataContext is MainWindowViewModel vm)
@@ -718,6 +744,20 @@ public partial class MainWindow : Window
             vm.CloseSettingsCommand.Execute(null);
             e.Handled = true;
         }
+    }
+
+    private void OnClearLogConfirmBackdropPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (DataContext is MainWindowViewModel vm)
+        {
+            vm.CancelClearLogCommand.Execute(null);
+            e.Handled = true;
+        }
+    }
+
+    private void OnClearLogConfirmModalPressed(object? sender, PointerPressedEventArgs e)
+    {
+        e.Handled = true;
     }
 
     private void OnSettingsModalPressed(object? sender, PointerPressedEventArgs e)

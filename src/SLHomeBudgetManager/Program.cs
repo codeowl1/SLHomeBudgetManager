@@ -16,84 +16,17 @@ internal static class Program
             return ScreenshotRunner.Run(args);
         }
 
-        if (HasFlag(args, "--verify-updates"))
+        if (HasFlag(args, "--verify-all"))
         {
-            return UpdateCheckVerifier.Run();
+            return VerifyAll.Run();
         }
 
-        if (HasFlag(args, "--verify-crud"))
+        for (var i = 0; i < VerifierCatalog.All.Length; i++)
         {
-            return CrudVerifier.Run();
-        }
-
-        if (HasFlag(args, "--verify-history"))
-        {
-            return HistoryVerifier.Run();
-        }
-
-        if (HasFlag(args, "--verify-backup"))
-        {
-            return BackupVerifier.Run();
-        }
-
-        if (HasFlag(args, "--verify-bulk-assign"))
-        {
-            return BulkAssignVerifier.Run();
-        }
-
-        if (HasFlag(args, "--verify-remaining-colour"))
-        {
-            return RemainingColourVerifier.Run();
-        }
-
-        if (HasFlag(args, "--verify-unsaved-changes"))
-        {
-            return UnsavedChangesVerifier.Run();
-        }
-
-        if (HasFlag(args, "--verify-autofocus"))
-        {
-            return AutofocusVerifier.Run();
-        }
-
-        if (HasFlag(args, "--verify-sync"))
-        {
-            return SyncVerifier.Run();
-        }
-
-        if (HasFlag(args, "--verify-cloud-sync"))
-        {
-            return CloudSyncVerifier.Run();
-        }
-
-        if (HasFlag(args, "--verify-reset"))
-        {
-            return ResetVerifier.Run();
-        }
-
-        if (HasFlag(args, "--verify-drive-session"))
-        {
-            return DriveSessionVerifier.Run();
-        }
-
-        if (HasFlag(args, "--verify-sync-convergence"))
-        {
-            return SyncConvergenceVerifier.Run();
-        }
-
-        if (HasFlag(args, "--verify-sync-status"))
-        {
-            return SyncStatusVerifier.Run();
-        }
-
-        if (HasFlag(args, "--verify-about"))
-        {
-            return AboutVerifier.Run();
-        }
-
-        if (HasFlag(args, "--verify-edit-session"))
-        {
-            return EditSessionVerifier.Run();
+            if (HasFlag(args, VerifierCatalog.All[i].Flag))
+            {
+                return VerifierCatalog.All[i].Run();
+            }
         }
 
         AppInstanceMutex.Acquire();

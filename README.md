@@ -25,6 +25,14 @@ dotnet build src/SLHomeBudgetManager/SLHomeBudgetManager.csproj
 
 The build must complete with 0 warnings and 0 errors.
 
+New features and bug fixes need regression coverage. Run every verifier with:
+
+```bash
+dotnet run --project src/SLHomeBudgetManager/SLHomeBudgetManager.csproj -- --verify-all
+```
+
+`--verify-all` prints a pass/fail summary and exits non-zero if any check fails. See [AGENTS.md](AGENTS.md).
+
 ## Automatic per-commit versioning
 
 Every build derives the product version from the Git commit count:

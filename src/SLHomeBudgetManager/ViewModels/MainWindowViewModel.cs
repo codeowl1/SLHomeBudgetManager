@@ -64,6 +64,11 @@ public sealed class MainWindowViewModel : ViewModelBase
     private bool _isSettingsVisible;
     private SettingsSection _settingsSection = SettingsSection.Backup;
     private bool _isClearLogConfirmVisible;
+    private bool _isResetConfirmVisible;
+    private BudgetResetKind _pendingResetKind;
+    private string _resetConfirmTitle = string.Empty;
+    private string _resetConfirmMessage = string.Empty;
+    private string _resetConfirmActionLabel = "Reset";
     private string _logText = string.Empty;
     private bool _isDriveChoiceVisible;
     private bool _isShareVisible;
@@ -152,6 +157,13 @@ public sealed class MainWindowViewModel : ViewModelBase
         SelectBackupTabCommand = new RelayCommand(_ => SelectSettingsSection(SettingsSection.Backup));
         SelectCloudSyncTabCommand = new RelayCommand(_ => SelectSettingsSection(SettingsSection.CloudSync));
         SelectLogTabCommand = new RelayCommand(_ => SelectSettingsSection(SettingsSection.Log));
+        SelectResetTabCommand = new RelayCommand(_ => SelectSettingsSection(SettingsSection.Reset));
+        OpenResetSampleCommand = new RelayCommand(_ => RequestReset(BudgetResetKind.Sample));
+        OpenClearItemsCommand = new RelayCommand(_ => RequestReset(BudgetResetKind.ClearItems));
+        OpenClearItemsAndSubcategoriesCommand = new RelayCommand(_ => RequestReset(BudgetResetKind.ClearItemsAndUserSubcategories));
+        CancelResetCommand = new RelayCommand(_ => CancelReset());
+        ConfirmResetCommand = new RelayCommand(_ => ConfirmReset());
+        BackupBeforeResetCommand = new RelayCommand(_ => RequestExportBackup());
         CopyLogCommand = new RelayCommand(_ => CopyLogRequested?.Invoke(this, EventArgs.Empty), _ => true);
         OpenClearLogCommand = new RelayCommand(_ => IsClearLogConfirmVisible = true);
         CancelClearLogCommand = new RelayCommand(_ => IsClearLogConfirmVisible = false);
@@ -300,6 +312,20 @@ public sealed class MainWindowViewModel : ViewModelBase
     public ICommand SelectCloudSyncTabCommand { get; }
 
     public ICommand SelectLogTabCommand { get; }
+
+    public ICommand SelectResetTabCommand { get; }
+
+    public ICommand OpenResetSampleCommand { get; }
+
+    public ICommand OpenClearItemsCommand { get; }
+
+    public ICommand OpenClearItemsAndSubcategoriesCommand { get; }
+
+    public ICommand CancelResetCommand { get; }
+
+    public ICommand ConfirmResetCommand { get; }
+
+    public ICommand BackupBeforeResetCommand { get; }
 
     public ICommand CopyLogCommand { get; }
 
@@ -627,6 +653,32 @@ public sealed class MainWindowViewModel : ViewModelBase
     public bool SettingsCloudSyncTab => _settingsSection == SettingsSection.CloudSync;
 
     public bool SettingsLogTab => _settingsSection == SettingsSection.Log;
+
+    public bool SettingsResetTab => _settingsSection == SettingsSection.Reset;
+
+    public bool IsResetConfirmVisible
+    {
+        get => _isResetConfirmVisible;
+        private set => SetProperty(ref _isResetConfirmVisible, value);
+    }
+
+    public string ResetConfirmTitle
+    {
+        get => _resetConfirmTitle;
+        private set => SetProperty(ref _resetConfirmTitle, value);
+    }
+
+    public string ResetConfirmMessage
+    {
+        get => _resetConfirmMessage;
+        private set => SetProperty(ref _resetConfirmMessage, value);
+    }
+
+    public string ResetConfirmActionLabel
+    {
+        get => _resetConfirmActionLabel;
+        private set => SetProperty(ref _resetConfirmActionLabel, value);
+    }
 
     public string LogText
     {
@@ -1680,6 +1732,7 @@ public sealed class MainWindowViewModel : ViewModelBase
         IsDriveChoiceVisible = false;
         IsShareVisible = false;
         IsClearLogConfirmVisible = false;
+        CancelReset();
     }
 
     private void SelectSettingsSection(SettingsSection section)
@@ -1690,6 +1743,7 @@ public sealed class MainWindowViewModel : ViewModelBase
             OnPropertyChanged(nameof(SettingsBackupTab));
             OnPropertyChanged(nameof(SettingsCloudSyncTab));
             OnPropertyChanged(nameof(SettingsLogTab));
+            OnPropertyChanged(nameof(SettingsResetTab));
         }
 
         if (section == SettingsSection.Log)
@@ -1716,6 +1770,95 @@ public sealed class MainWindowViewModel : ViewModelBase
         AppLog.Clear();
         IsClearLogConfirmVisible = false;
         RefreshLogText();
+    }
+
+    private void RequestReset(BudgetResetKind kind)
+    {
+        if (!TryLeaveUnsavedChanges(() => RequestReset(kind)))
+        {
+            return;
+        }
+
+        _pendingResetKind = kind;
+        if (kind == BudgetResetKind.Sample)
+        {
+            ResetConfirmTitle = "Reset to sample data";
+            ResetConfirmActionLabel = "Reset to sample data";
+            ResetConfirmMessage = BuildResetConfirmMessage(
+                "This wipes every year, item, subcategory, and budget setting, then restores the built-in sample data exactly as on first run.");
+        }
+        else if (kind == BudgetResetKind.ClearItems)
+        {
+            ResetConfirmTitle = "Clear items";
+            ResetConfirmActionLabel = "Clear items";
+            ResetConfirmMessage = BuildResetConfirmMessage(
+                "This deletes every item in every year. Years, subcategories, names, colours, and Subcategories toggles stay as they are now.");
+        }
+        else
+        {
+            ResetConfirmTitle = "Clear items and user-created subcategories";
+            ResetConfirmActionLabel = "Clear items and subcategories";
+            ResetConfirmMessage = BuildResetConfirmMessage(
+                "This deletes every item in every year, removes every user-created subcategory, and restores the default subcategories, names, colours, and toggles. Years stay.");
+        }
+
+        IsResetConfirmVisible = true;
+    }
+
+    private string BuildResetConfirmMessage(string action)
+    {
+        var message = action
+            + " This can't be undone. Back up data first if you want to keep a copy.";
+        if (IsDriveConnected)
+        {
+            message += " Google Drive sync is connected, so this will also replace the shared Drive copy.";
+        }
+
+        return message;
+    }
+
+    private void CancelReset()
+    {
+        IsResetConfirmVisible = false;
+        ResetConfirmTitle = string.Empty;
+        ResetConfirmMessage = string.Empty;
+    }
+
+    private void ConfirmReset()
+    {
+        if (!IsResetConfirmVisible)
+        {
+            return;
+        }
+
+        var kind = _pendingResetKind;
+        CancelReset();
+        var reset = BudgetReset.Create(_archive, kind);
+        ReplaceArchive(reset, overwriteRemote: false);
+        if (kind == BudgetResetKind.Sample)
+        {
+            AppLog.Info("Reset: restored built-in sample data.");
+        }
+        else if (kind == BudgetResetKind.ClearItems)
+        {
+            AppLog.Info("Reset: cleared every item and kept years and subcategories.");
+        }
+        else
+        {
+            AppLog.Info("Reset: cleared every item and restored factory subcategories.");
+        }
+    }
+
+    internal void ShowPreviewResetTab()
+    {
+        IsSettingsVisible = true;
+        SelectSettingsSection(SettingsSection.Reset);
+    }
+
+    internal void ShowPreviewResetConfirm(BudgetResetKind kind)
+    {
+        ShowPreviewResetTab();
+        RequestReset(kind);
     }
 
     private async Task ConnectGoogleDriveAsync()
@@ -1967,7 +2110,8 @@ public sealed class MainWindowViewModel : ViewModelBase
     {
         Backup,
         CloudSync,
-        Log
+        Log,
+        Reset
     }
 
     public bool IsDriveBusy

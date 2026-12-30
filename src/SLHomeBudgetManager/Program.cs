@@ -66,6 +66,11 @@ internal static class Program
             return CloudSyncVerifier.Run();
         }
 
+        if (HasFlag(args, "--verify-reset"))
+        {
+            return ResetVerifier.Run();
+        }
+
         AppInstanceMutex.Acquire();
         BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
         return 0;

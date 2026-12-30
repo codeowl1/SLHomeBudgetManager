@@ -897,8 +897,32 @@
     <Setter Property="IsHitTestVisible" Value="True" />
   </Style>
 
+  <Style Selector="Border.item-row">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderBrush" Value="#EFEAE0" />
+  </Style>
+
   <Style Selector="Border.item-row.selected">
     <Setter Property="Background" Value="#F7F3EB" />
+  </Style>
+
+  <Style Selector="Border.item-row.editing">
+    <Setter Property="Background" Value="#DCE8F7" />
+  </Style>
+
+  <Style Selector="Border.edit-outline">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderBrush" Value="#2F6FED" />
+    <Setter Property="BorderThickness" Value="1" />
+  </Style>
+
+  <Style Selector="Border.edit-accent">
+    <Setter Property="Background" Value="#1C2830" />
+  </Style>
+
+  <Style Selector="Border.item-row.editing StackPanel.row-actions">
+    <Setter Property="Opacity" Value="1" />
+    <Setter Property="IsHitTestVisible" Value="True" />
   </Style>
 
   <Style Selector="Border.item-row:focus-within StackPanel.row-actions">

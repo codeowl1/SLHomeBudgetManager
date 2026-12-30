@@ -9,6 +9,7 @@ public sealed class BudgetLineViewModel : ViewModelBase
     private bool _isPendingDelete;
     private bool _isSelectMode;
     private bool _isSelected;
+    private bool _isEditing;
 
     public BudgetLineViewModel(
         BudgetItem item,
@@ -91,6 +92,12 @@ public sealed class BudgetLineViewModel : ViewModelBase
     {
         get => _isSelected;
         set => SetProperty(ref _isSelected, value);
+    }
+
+    public bool IsEditing
+    {
+        get => _isEditing;
+        set => SetProperty(ref _isEditing, value);
     }
 
     public void ConfigureSelect(bool isSelectMode, bool isSelected, ICommand toggleSelectCommand)

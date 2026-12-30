@@ -728,6 +728,32 @@ public sealed class CategoryDetailViewModel : ViewModelBase
         OnPropertyChanged(nameof(CanGoToNextItem));
         RaiseCommand(PreviousItemCommand);
         RaiseCommand(NextItemCommand);
+        ApplyEditingHighlight();
+    }
+
+    private void ApplyEditingHighlight()
+    {
+        var editingId = Editor.IsOpen && Editor.IsEditing ? Editor.ItemId : null;
+        if (_category.SubcategoriesEnabled)
+        {
+            for (var s = 0; s < VisibleSections.Count; s++)
+            {
+                var lines = VisibleSections[s].Lines;
+                for (var i = 0; i < lines.Count; i++)
+                {
+                    lines[i].IsEditing = editingId is not null
+                        && string.Equals(lines[i].Id, editingId, StringComparison.Ordinal);
+                }
+            }
+
+            return;
+        }
+
+        for (var i = 0; i < VisibleLines.Count; i++)
+        {
+            VisibleLines[i].IsEditing = editingId is not null
+                && string.Equals(VisibleLines[i].Id, editingId, StringComparison.Ordinal);
+        }
     }
 
     private List<string> CollectDisplayedItemIds()

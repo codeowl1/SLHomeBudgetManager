@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
+using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using SLHomeBudgetManager.Models;
@@ -29,6 +30,7 @@ internal static class EditSessionVerifier
         {
             failures += VerifyScrollStaysPut();
             failures += VerifyPreviousNextNavigation();
+            failures += VerifyEditedRowHighlight();
             failures += VerifyOpenFormSurvivesBackgroundSync(tempDir);
         }
         catch (Exception ex)
@@ -209,6 +211,95 @@ internal static class EditSessionVerifier
         finally
         {
             window.Close();
+        }
+
+        return failures;
+    }
+
+    private static int VerifyEditedRowHighlight()
+    {
+        var failures = 0;
+        var window = OpenLivingExpenses();
+        try
+        {
+            var vm = RequireViewModel(window);
+            var page = RequireCategory(vm);
+            var ids = CollectDisplayedItemIds(page);
+            failures += Expect(ids.Count >= 3, "living expenses has items for the edit highlight");
+            failures += Expect(FindEditingRowIds(window).Count == 0, "no row is highlighted before editing");
+
+            var firstId = ids[1];
+            var row = FindItemRow(window, firstId);
+            var heightBefore = row?.Bounds.Height ?? 0;
+            page.EditItemCommand.Execute(firstId);
+            Pump(window);
+            row = FindItemRow(window, firstId);
+            failures += Expect(IsLineEditing(page, firstId), "editing marks the current item row");
+            failures += Expect(FindEditingRowIds(window).Count == 1 && FindEditingRowIds(window)[0] == firstId, "only the edited row is highlighted");
+            failures += Expect(row is not null && Math.Abs(row.Bounds.Height - heightBefore) < 0.5, "the edit highlight does not change row height");
+            failures += Expect(RowHasEditFill(row), "the highlighted row uses the soft blue edit fill");
+            failures += Expect(RowHasVisibleAccent(row), "the highlighted row shows a 4px left accent bar");
+            failures += Expect(RowHasVisibleOutline(row), "the highlighted row shows a visible outline");
+            failures += Expect(RowBackgroundIsReadable(row), "the highlighted row keeps readable dark text on a light fill");
+
+            page.NextItemCommand.Execute(null);
+            Pump(window);
+            failures += Expect(page.Editor.ItemId == ids[2], "next moves to the following item");
+            failures += Expect(!IsLineEditing(page, firstId) && IsLineEditing(page, ids[2]), "next moves the highlight to the new item");
+            failures += Expect(FindEditingRowIds(window).Count == 1 && FindEditingRowIds(window)[0] == ids[2], "only the newly edited row stays highlighted");
+
+            page.PreviousItemCommand.Execute(null);
+            Pump(window);
+            failures += Expect(IsLineEditing(page, firstId) && !IsLineEditing(page, ids[2]), "previous moves the highlight back");
+
+            page.Editor.CancelCommand.Execute(null);
+            Pump(window);
+            failures += Expect(FindEditingRowIds(window).Count == 0, "cancelling clears the edit highlight");
+            failures += Expect(!IsLineEditing(page, firstId), "cancelling clears the edited item flag");
+
+            page.EditItemCommand.Execute(firstId);
+            Pump(window);
+            page.Editor.SaveCommand.Execute(null);
+            Pump(window);
+            failures += Expect(FindEditingRowIds(window).Count == 0, "saving clears the edit highlight");
+
+            page.BeginAdd();
+            Pump(window);
+            failures += Expect(FindEditingRowIds(window).Count == 0, "add item does not highlight a list row");
+            page.Editor.CancelCommand.Execute(null);
+            Pump(window);
+        }
+        finally
+        {
+            window.Close();
+        }
+
+        var income = App.CreateMainWindow(SampleBudget.IncomeId, checkForUpdatesOnStartup: false);
+        income.Width = 1440;
+        income.Height = 700;
+        income.Show();
+        Pump(income);
+        try
+        {
+            var page = RequireCategory(RequireViewModel(income));
+            var ids = CollectDisplayedItemIds(page);
+            failures += Expect(ids.Count >= 2, "income has items for the flat-list highlight");
+            if (ids.Count >= 2)
+            {
+                page.EditItemCommand.Execute(ids[0]);
+                Pump(income);
+                failures += Expect(FindEditingRowIds(income).Count == 1 && FindEditingRowIds(income)[0] == ids[0], "flat income list highlights the edited row");
+                page.NextItemCommand.Execute(null);
+                Pump(income);
+                failures += Expect(FindEditingRowIds(income).Count == 1 && FindEditingRowIds(income)[0] == ids[1], "flat income list moves the highlight with next");
+                page.Editor.CancelCommand.Execute(null);
+                Pump(income);
+                failures += Expect(FindEditingRowIds(income).Count == 0, "flat income list clears the highlight on close");
+            }
+        }
+        finally
+        {
+            income.Close();
         }
 
         return failures;
@@ -516,6 +607,132 @@ internal static class EditSessionVerifier
         }
 
         return false;
+    }
+
+    private static bool IsLineEditing(CategoryDetailViewModel page, string itemId)
+    {
+        if (page.VisibleLines.Count > 0)
+        {
+            for (var i = 0; i < page.VisibleLines.Count; i++)
+            {
+                if (page.VisibleLines[i].Id == itemId)
+                {
+                    return page.VisibleLines[i].IsEditing;
+                }
+            }
+        }
+
+        for (var s = 0; s < page.VisibleSections.Count; s++)
+        {
+            var lines = page.VisibleSections[s].Lines;
+            for (var i = 0; i < lines.Count; i++)
+            {
+                if (lines[i].Id == itemId)
+                {
+                    return lines[i].IsEditing;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    private static List<string> FindEditingRowIds(MainWindow window)
+    {
+        var ids = new List<string>();
+        foreach (var visual in window.GetVisualDescendants())
+        {
+            if (visual is Border border
+                && border.Classes.Contains("item-row")
+                && border.Classes.Contains("editing")
+                && border.Tag is string id)
+            {
+                ids.Add(id);
+            }
+        }
+
+        return ids;
+    }
+
+    private static Border? FindItemRow(MainWindow window, string itemId)
+    {
+        foreach (var visual in window.GetVisualDescendants())
+        {
+            if (visual is Border border
+                && border.Classes.Contains("item-row")
+                && border.Tag is string id
+                && id == itemId)
+            {
+                return border;
+            }
+        }
+
+        return null;
+    }
+
+    private static bool RowHasEditFill(Border? row)
+        => row?.Background is ISolidColorBrush brush
+            && brush.Color.A == 255
+            && brush.Color.R == 0xDC
+            && brush.Color.G == 0xE8
+            && brush.Color.B == 0xF7;
+
+    private static bool RowHasVisibleAccent(Border? row)
+    {
+        if (row is null)
+        {
+            return false;
+        }
+
+        foreach (var visual in row.GetVisualDescendants())
+        {
+            if (visual is Border accent
+                && accent.Classes.Contains("edit-accent")
+                && accent.IsEffectivelyVisible
+                && Math.Abs(accent.Bounds.Width - 4) < 0.5
+                && accent.Background is ISolidColorBrush brush
+                && brush.Color.A == 255)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static bool RowHasVisibleOutline(Border? row)
+    {
+        if (row is null)
+        {
+            return false;
+        }
+
+        foreach (var visual in row.GetVisualDescendants())
+        {
+            if (visual is Border outline
+                && outline.Classes.Contains("edit-outline")
+                && outline.IsEffectivelyVisible
+                && outline.BorderThickness.Left >= 1
+                && outline.BorderBrush is ISolidColorBrush brush
+                && brush.Color.A == 255)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static bool RowBackgroundIsReadable(Border? row)
+    {
+        if (row?.Background is not ISolidColorBrush brush || brush.Color.A < 255)
+        {
+            return false;
+        }
+
+        var color = brush.Color;
+        var luminance = (0.2126 * color.R + 0.7152 * color.G + 0.0722 * color.B) / 255.0;
+        return luminance > 0.75;
     }
 
     private static Button? FindButton(MainWindow window, string automationName)

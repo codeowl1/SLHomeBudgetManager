@@ -76,6 +76,11 @@ internal static class Program
             return DriveSessionVerifier.Run();
         }
 
+        if (HasFlag(args, "--verify-sync-convergence"))
+        {
+            return SyncConvergenceVerifier.Run();
+        }
+
         AppInstanceMutex.Acquire();
         BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
         return 0;

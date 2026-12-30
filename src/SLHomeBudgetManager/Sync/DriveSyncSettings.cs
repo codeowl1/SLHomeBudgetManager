@@ -17,6 +17,8 @@ internal sealed class DriveSyncSettings
 
     public string? Version { get; set; }
 
+    public string? LastSyncedAt { get; set; }
+
     public static string DefaultPath
         => Path.Combine(TokenProtector.DefaultDirectory, "drive-sync.json");
 

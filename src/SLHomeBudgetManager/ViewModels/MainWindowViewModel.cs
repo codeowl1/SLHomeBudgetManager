@@ -78,6 +78,10 @@ public sealed class MainWindowViewModel : ViewModelBase
     private string _shareEmail = string.Empty;
     private string _shareStatusText = string.Empty;
     private string _driveErrorText = string.Empty;
+    private bool _isSyncRunning;
+    private DispatcherTimer? _saveSyncTimer;
+    private bool _pendingOverwriteRemote;
+    private readonly SemaphoreSlim _syncLock = new(1, 1);
 
     public MainWindowViewModel()
         : this(LoadDefaultArchive(out var store, out var sync), store, checkForUpdatesOnStartup: true, sync)
@@ -177,6 +181,7 @@ public sealed class MainWindowViewModel : ViewModelBase
         CloseShareCommand = new RelayCommand(CloseShare);
         ConfirmShareCommand = new RelayCommand(_ => _ = ConfirmShareAsync(), _ => !_isDriveBusy);
         RetrySyncCommand = new RelayCommand(_ => _ = RetrySyncAsync(), _ => IsDriveConnected && !_isDriveBusy);
+        SyncNowCommand = new RelayCommand(_ => _ = SyncNowAsync(), _ => CanSyncNow);
 
         NavItems =
         [
@@ -215,7 +220,7 @@ public sealed class MainWindowViewModel : ViewModelBase
         RefreshDriveState();
         if (_sync?.IsConnected == true)
         {
-            Dispatcher.UIThread.Post(() => _ = PollDriveAsync(), DispatcherPriority.Background);
+            Dispatcher.UIThread.Post(() => _ = SyncNowAsync(), DispatcherPriority.Background);
         }
     }
 
@@ -353,13 +358,13 @@ public sealed class MainWindowViewModel : ViewModelBase
 
     public ICommand RetrySyncCommand { get; }
 
+    public ICommand SyncNowCommand { get; }
+
     internal event EventHandler? ExportBackupRequested;
 
     internal event EventHandler? LoadBackupRequested;
 
     internal event EventHandler? CopyLogRequested;
-
-    internal event EventHandler? DriveSyncActiveChanged;
 
     internal event EventHandler? CloseWindowRequested;
 
@@ -716,6 +721,12 @@ public sealed class MainWindowViewModel : ViewModelBase
 
     public bool ShowDriveChoiceActions => HasGoogleSession && !IsDriveConnected && !NeedsDriveReconnect;
 
+    public bool ShowSyncNowButton => IsDriveConnected;
+
+    public bool ShowFullWidthSettingsButton => !ShowSyncNowButton;
+
+    public bool CanSyncNow => IsDriveConnected && !_isSyncRunning && !_isDriveBusy;
+
     public bool IsDriveSyncActive => IsDriveConnected;
 
     public string DriveAccountEmail
@@ -995,7 +1006,73 @@ public sealed class MainWindowViewModel : ViewModelBase
             _sync.RestoreSession();
         }
 
-        _ = SaveConnectedAsync(overwriteRemote);
+        _sync.SaveCache(_archive);
+        ScheduleSaveSync(overwriteRemote);
+    }
+
+    private void SaveCacheOnly()
+    {
+        if (_sync is null)
+        {
+            _store?.Save(_archive, stampLocalEdits: false);
+            return;
+        }
+
+        _sync.SaveCache(_archive, stampLocalEdits: false);
+    }
+
+    private void ScheduleSaveSync(bool overwriteRemote)
+    {
+        if (overwriteRemote)
+        {
+            _pendingOverwriteRemote = true;
+            StopSaveSyncTimer();
+            _ = SaveConnectedAsync(overwriteRemote: true);
+            return;
+        }
+
+        if (_saveSyncTimer is null)
+        {
+            _saveSyncTimer = new DispatcherTimer
+            {
+                Interval = TimeSpan.FromMilliseconds(450)
+            };
+            _saveSyncTimer.Tick += OnSaveSyncTimerTick;
+        }
+
+        _saveSyncTimer.Stop();
+        _saveSyncTimer.Start();
+    }
+
+    private void OnSaveSyncTimerTick(object? sender, EventArgs e)
+    {
+        StopSaveSyncTimer();
+        var overwrite = _pendingOverwriteRemote;
+        _pendingOverwriteRemote = false;
+        _ = SaveConnectedAsync(overwrite);
+    }
+
+    private void StopSaveSyncTimer()
+    {
+        if (_saveSyncTimer is null)
+        {
+            return;
+        }
+
+        _saveSyncTimer.Stop();
+    }
+
+    private async Task FlushSaveSyncAsync()
+    {
+        if (_saveSyncTimer is null || !_saveSyncTimer.IsEnabled)
+        {
+            return;
+        }
+
+        StopSaveSyncTimer();
+        var overwrite = _pendingOverwriteRemote;
+        _pendingOverwriteRemote = false;
+        await SaveConnectedAsync(overwrite).ConfigureAwait(true);
     }
 
     private void OpenStartFresh(object? parameter)
@@ -1021,6 +1098,7 @@ public sealed class MainWindowViewModel : ViewModelBase
     private void DismissSampleData(object? parameter)
     {
         _snapshot.DismissSampleData();
+        _archive.Touch();
         IsStartFreshVisible = false;
         RefreshSampleDataState();
         SaveArchive();
@@ -1159,6 +1237,37 @@ public sealed class MainWindowViewModel : ViewModelBase
         ApplyPendingRemoteArchive();
     }
 
+    private void ApplyRemoteArchive(BudgetArchive restored)
+    {
+        _archive = restored;
+        _snapshot = restored.ActiveSnapshot;
+        Dashboard = new DashboardViewModel(_snapshot, OpenCategoryCommand, OpenSubcategoryCommand, PeriodOptions);
+        OnPropertyChanged(nameof(Dashboard));
+        HistoryPage = new HistoryViewModel(_archive, OpenNewYearFromHistory);
+        RefreshYearOptions();
+        OnPropertyChanged(nameof(ActiveYearLabel));
+        OnPropertyChanged(nameof(CanDeleteActiveYear));
+        OnPropertyChanged(nameof(CopyYearOptionLabel));
+        RaiseCommand(OpenDeleteYearCommand);
+        RaiseCommand(ConfirmDeleteYearCommand);
+
+        var pageId = _currentPageId;
+        var focusSubcategoryId = _categoryPage?.FocusSubcategoryId;
+        if (string.Equals(pageId, DashboardPageId, StringComparison.Ordinal))
+        {
+            ShowDashboard();
+        }
+        else
+        {
+            ShowPage(pageId, focusSubcategoryId);
+        }
+
+        ApplyPeriodSelection();
+        RefreshSampleDataState();
+        SaveCacheOnly();
+        ApplyPendingRemoteArchive();
+    }
+
     private static string BuildRestoreConfirmMessage(string fileName, int yearCount, int itemCount)
         => "Load backup from " + fileName + "? This will replace your current budget with "
             + BudgetBackup.FormatYearItemSummary(yearCount, itemCount) + ".";
@@ -1276,6 +1385,11 @@ public sealed class MainWindowViewModel : ViewModelBase
 
         _snapshot.Recalculate();
         SaveArchive();
+        StopSaveSyncTimer();
+        if (_sync?.IsConnected == true)
+        {
+            _ = SaveConnectedAsync(overwriteRemote: false);
+        }
     }
 
     private void ApplyAvailableUpdate(GitHubRelease release, string? latestDisplay)
@@ -1728,7 +1842,9 @@ public sealed class MainWindowViewModel : ViewModelBase
         IsDriveChoiceVisible = true;
     }
 
-    internal Task PollDriveAsync() => PollDriveCoreAsync();
+    internal Task PollDriveAsync() => SyncNowAsync();
+
+    internal Task SyncNowAsync() => SyncNowCoreAsync();
 
     private void OpenSettings(object? parameter)
     {
@@ -2006,8 +2122,8 @@ public sealed class MainWindowViewModel : ViewModelBase
 
     private async Task RetrySyncAsync()
     {
-        await SaveConnectedAsync(overwriteRemote: false).ConfigureAwait(true);
-        await PollDriveCoreAsync().ConfigureAwait(true);
+        await FlushSaveSyncAsync().ConfigureAwait(true);
+        await SyncNowCoreAsync().ConfigureAwait(true);
     }
 
     private async Task SaveConnectedAsync(bool overwriteRemote)
@@ -2018,13 +2134,16 @@ public sealed class MainWindowViewModel : ViewModelBase
             return;
         }
 
+        await _syncLock.WaitAsync().ConfigureAwait(true);
+        _isSyncRunning = true;
         DriveStatusText = "Syncing…";
+        RaiseDriveState();
         try
         {
             var saved = await _sync.SaveAndSyncAsync(_archive, overwriteRemote, CancellationToken.None).ConfigureAwait(true);
             if (!ReferenceEquals(saved, _archive) && !HasUnsavedChanges)
             {
-                ReplaceArchive(saved);
+                ApplyRemoteArchive(saved);
             }
             else if (!ReferenceEquals(saved, _archive))
             {
@@ -2039,9 +2158,15 @@ public sealed class MainWindowViewModel : ViewModelBase
             DriveStatusText = "Error";
             DriveErrorText = ex.Message;
         }
+        finally
+        {
+            _isSyncRunning = false;
+            RaiseDriveState();
+            _syncLock.Release();
+        }
     }
 
-    private async Task PollDriveCoreAsync()
+    private async Task SyncNowCoreAsync()
     {
         if (_sync is null || !_sync.IsConnected)
         {
@@ -2049,20 +2174,34 @@ public sealed class MainWindowViewModel : ViewModelBase
             return;
         }
 
-        var merged = await _sync.PollAsync(_archive, CancellationToken.None).ConfigureAwait(true);
-        RefreshDriveState();
-        if (merged is null)
+        await FlushSaveSyncAsync().ConfigureAwait(true);
+        await _syncLock.WaitAsync().ConfigureAwait(true);
+        _isSyncRunning = true;
+        DriveStatusText = "Syncing…";
+        RaiseDriveState();
+        try
         {
-            return;
-        }
+            var merged = await _sync.SyncNowAsync(_archive, CancellationToken.None).ConfigureAwait(true);
+            RefreshDriveState();
+            if (merged is null)
+            {
+                return;
+            }
 
-        if (HasUnsavedChanges)
+            if (HasUnsavedChanges)
+            {
+                _pendingRemoteArchive = merged;
+                return;
+            }
+
+            ApplyRemoteArchive(merged);
+        }
+        finally
         {
-            _pendingRemoteArchive = merged;
-            return;
+            _isSyncRunning = false;
+            RefreshDriveState();
+            _syncLock.Release();
         }
-
-        ReplaceArchive(merged);
     }
 
     private void ApplyPendingRemoteArchive()
@@ -2074,7 +2213,7 @@ public sealed class MainWindowViewModel : ViewModelBase
 
         var pending = _pendingRemoteArchive;
         _pendingRemoteArchive = null;
-        ReplaceArchive(pending);
+        ApplyRemoteArchive(pending);
     }
 
     private void RefreshDriveState()
@@ -2100,13 +2239,17 @@ public sealed class MainWindowViewModel : ViewModelBase
         DriveStatusText = _sync?.IsConnected == true
             ? _sync.Status switch
             {
-                DriveSyncStatus.Synced => "Synced",
+                DriveSyncStatus.Synced => FormatLastSynced(_sync.LastSyncedAt),
                 DriveSyncStatus.Syncing => "Syncing…",
                 DriveSyncStatus.Offline => "Offline",
                 DriveSyncStatus.Error => "Error",
                 _ => string.Empty
             }
             : string.Empty;
+        if (_isSyncRunning && _sync?.IsConnected == true && _sync.Status != DriveSyncStatus.Error)
+        {
+            DriveStatusText = "Syncing…";
+        }
         RaiseDriveState();
     }
 
@@ -2118,8 +2261,10 @@ public sealed class MainWindowViewModel : ViewModelBase
         OnPropertyChanged(nameof(HasGoogleSession));
         OnPropertyChanged(nameof(ShowDriveChoiceActions));
         OnPropertyChanged(nameof(IsDriveSyncActive));
+        OnPropertyChanged(nameof(ShowSyncNowButton));
+        OnPropertyChanged(nameof(ShowFullWidthSettingsButton));
+        OnPropertyChanged(nameof(CanSyncNow));
         OnPropertyChanged(nameof(ShowSidebarSyncStatus));
-        DriveSyncActiveChanged?.Invoke(this, EventArgs.Empty);
         OnPropertyChanged(nameof(DriveStatusIsError));
         OnPropertyChanged(nameof(IsDriveBuildConfigured));
         OnPropertyChanged(nameof(ShowDriveUnconfiguredMessage));
@@ -2132,6 +2277,17 @@ public sealed class MainWindowViewModel : ViewModelBase
         RaiseCommand(OpenShareCommand);
         RaiseCommand(ConfirmShareCommand);
         RaiseCommand(RetrySyncCommand);
+        RaiseCommand(SyncNowCommand);
+    }
+
+    private static string FormatLastSynced(DateTimeOffset? lastSyncedAt)
+    {
+        if (lastSyncedAt is null)
+        {
+            return "Synced";
+        }
+
+        return "Last synced " + lastSyncedAt.Value.ToLocalTime().ToString("h:mm tt");
     }
 
     private enum SettingsSection

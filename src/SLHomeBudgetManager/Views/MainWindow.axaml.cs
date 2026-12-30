@@ -29,7 +29,6 @@ public partial class MainWindow : Window
         KeyDown += OnWindowKeyDown;
         DataContextChanged += OnDataContextChanged;
         Closing += OnWindowClosing;
-        Activated += OnWindowActivated;
     }
 
     private void OnDataContextChanged(object? sender, EventArgs e)
@@ -39,7 +38,6 @@ public partial class MainWindow : Window
             _viewModel.ExportBackupRequested -= OnExportBackupRequested;
             _viewModel.LoadBackupRequested -= OnLoadBackupRequested;
             _viewModel.CopyLogRequested -= OnCopyLogRequested;
-            _viewModel.DriveSyncActiveChanged -= OnDriveSyncActiveChanged;
             _viewModel.PropertyChanged -= OnViewModelPropertyChanged;
             _viewModel.CloseWindowRequested -= OnCloseWindowRequested;
         }
@@ -50,10 +48,8 @@ public partial class MainWindow : Window
             _viewModel.ExportBackupRequested += OnExportBackupRequested;
             _viewModel.LoadBackupRequested += OnLoadBackupRequested;
             _viewModel.CopyLogRequested += OnCopyLogRequested;
-            _viewModel.DriveSyncActiveChanged += OnDriveSyncActiveChanged;
             _viewModel.PropertyChanged += OnViewModelPropertyChanged;
             _viewModel.CloseWindowRequested += OnCloseWindowRequested;
-            SyncDriveTimer();
         }
 
         SyncBulkAssignHintOverlay();
@@ -694,65 +690,6 @@ public partial class MainWindow : Window
     private void OnUnsavedChangesModalPressed(object? sender, PointerPressedEventArgs e)
     {
         e.Handled = true;
-    }
-
-    private DispatcherTimer? _syncTimer;
-
-    private void OnWindowActivated(object? sender, EventArgs e)
-    {
-        SyncDriveTimer();
-        if (DataContext is MainWindowViewModel vm && vm.IsDriveSyncActive)
-        {
-            _ = vm.PollDriveAsync();
-        }
-    }
-
-    private void OnDriveSyncActiveChanged(object? sender, EventArgs e) => SyncDriveTimer();
-
-    private void SyncDriveTimer()
-    {
-        if (DataContext is MainWindowViewModel vm && vm.IsDriveSyncActive)
-        {
-            StartSyncTimer();
-            return;
-        }
-
-        StopSyncTimer();
-    }
-
-    private void StartSyncTimer()
-    {
-        if (_syncTimer is not null)
-        {
-            return;
-        }
-
-        _syncTimer = new DispatcherTimer
-        {
-            Interval = TimeSpan.FromSeconds(45)
-        };
-        _syncTimer.Tick += OnSyncTimerTick;
-        _syncTimer.Start();
-    }
-
-    private void StopSyncTimer()
-    {
-        if (_syncTimer is null)
-        {
-            return;
-        }
-
-        _syncTimer.Stop();
-        _syncTimer.Tick -= OnSyncTimerTick;
-        _syncTimer = null;
-    }
-
-    private void OnSyncTimerTick(object? sender, EventArgs e)
-    {
-        if (DataContext is MainWindowViewModel vm && vm.IsDriveSyncActive)
-        {
-            _ = vm.PollDriveAsync();
-        }
     }
 
     private async void OnCopyLogRequested(object? sender, EventArgs e)

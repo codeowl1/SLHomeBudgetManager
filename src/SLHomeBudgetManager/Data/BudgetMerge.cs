@@ -66,18 +66,25 @@ internal static class BudgetMerge
 
         var activeYear = merged.Years[merged.ActiveYear.Value.ToString(CultureInfo.InvariantCulture)];
         merged.Title = activeYear.Title;
-        merged.IsSampleData = activeYear.IsSampleData;
+        MergeDocumentSampleState(merged, local, remote, activeYear);
         merged.UpdatedAt = BudgetTimestamps.Format(
             BudgetTimestamps.IsNewer(remoteArchiveStamp, localArchiveStamp) ? remoteArchiveStamp : localArchiveStamp);
         CopyCategories(merged.Categories, activeYear.Categories);
         return merged;
     }
 
+    public static bool SameContent(BudgetDocument left, BudgetDocument right)
+        => string.Equals(CanonicalSerialize(left), CanonicalSerialize(right), StringComparison.Ordinal);
+
+    public static string CanonicalSerialize(BudgetDocument document)
+        => Serialize(CanonicalClone(document));
+
     public static BudgetDocument StampOverwrite(BudgetDocument document, DateTimeOffset stamp)
     {
         var formatted = BudgetTimestamps.Format(stamp);
         document.Version = BudgetStore.CurrentDocumentVersion;
         document.UpdatedAt = formatted;
+        document.SampleDataUpdatedAt = formatted;
         document.Tombstones = [];
         if (document.Years is not null)
         {
@@ -90,6 +97,7 @@ internal static class BudgetMerge
 
                 pair.Value.Id = pair.Key;
                 pair.Value.UpdatedAt = formatted;
+                pair.Value.SampleDataUpdatedAt = formatted;
                 StampCategories(pair.Value.Categories, formatted);
             }
         }
@@ -116,11 +124,16 @@ internal static class BudgetMerge
         var localStamp = BudgetTimestamps.Parse(local?.UpdatedAt);
         var remoteStamp = BudgetTimestamps.Parse(remote?.UpdatedAt);
         var winner = BudgetTimestamps.IsNewer(remoteStamp, localStamp) ? remote ?? local : local ?? remote;
+        var localSampleStamp = SampleStateStamp(local);
+        var remoteSampleStamp = SampleStateStamp(remote);
+        var sampleWinner = BudgetTimestamps.IsNewer(remoteSampleStamp, localSampleStamp) ? remote ?? local : local ?? remote;
         var merged = new BudgetYearDocument
         {
             Id = year.ToString(CultureInfo.InvariantCulture),
             Title = winner?.Title ?? "Budget Summary",
-            IsSampleData = winner?.IsSampleData ?? false,
+            IsSampleData = sampleWinner?.IsSampleData ?? false,
+            SampleDataUpdatedAt = BudgetTimestamps.Format(
+                BudgetTimestamps.IsNewer(remoteSampleStamp, localSampleStamp) ? remoteSampleStamp : localSampleStamp),
             UpdatedAt = BudgetTimestamps.Format(BudgetTimestamps.IsNewer(remoteStamp, localStamp) ? remoteStamp : localStamp)
         };
 
@@ -610,5 +623,116 @@ internal static class BudgetMerge
         {
             target.Add(source[i]);
         }
+    }
+
+    private static void MergeDocumentSampleState(
+        BudgetDocument merged,
+        BudgetDocument local,
+        BudgetDocument remote,
+        BudgetYearDocument activeYear)
+    {
+        var localStamp = DocumentSampleStateStamp(local);
+        var remoteStamp = DocumentSampleStateStamp(remote);
+        var remoteWins = BudgetTimestamps.IsNewer(remoteStamp, localStamp);
+        var documentSample = remoteWins ? remote.IsSampleData : local.IsSampleData;
+        var documentStamp = remoteWins ? remoteStamp : localStamp;
+        var yearStamp = SampleStateStamp(activeYear);
+        if (BudgetTimestamps.IsNewer(documentStamp, yearStamp))
+        {
+            activeYear.IsSampleData = documentSample;
+            activeYear.SampleDataUpdatedAt = BudgetTimestamps.Format(documentStamp);
+            merged.IsSampleData = documentSample;
+            merged.SampleDataUpdatedAt = BudgetTimestamps.Format(documentStamp);
+            return;
+        }
+
+        merged.IsSampleData = activeYear.IsSampleData;
+        merged.SampleDataUpdatedAt = activeYear.SampleDataUpdatedAt ?? BudgetTimestamps.Format(yearStamp);
+    }
+
+    private static DateTimeOffset SampleStateStamp(BudgetYearDocument? year)
+    {
+        if (year is null)
+        {
+            return BudgetTimestamps.Migrated;
+        }
+
+        return string.IsNullOrWhiteSpace(year.SampleDataUpdatedAt)
+            ? BudgetTimestamps.Parse(year.UpdatedAt)
+            : BudgetTimestamps.Parse(year.SampleDataUpdatedAt);
+    }
+
+    private static DateTimeOffset DocumentSampleStateStamp(BudgetDocument document)
+        => string.IsNullOrWhiteSpace(document.SampleDataUpdatedAt)
+            ? BudgetTimestamps.Parse(document.UpdatedAt)
+            : BudgetTimestamps.Parse(document.SampleDataUpdatedAt);
+
+    private static BudgetDocument CanonicalClone(BudgetDocument document)
+    {
+        var clone = CloneDocument(document);
+        clone.Version = BudgetStore.CurrentDocumentVersion;
+        if (clone.Years is not null)
+        {
+            var ordered = new Dictionary<string, BudgetYearDocument>(StringComparer.Ordinal);
+            var keys = new List<string>(clone.Years.Keys);
+            keys.Sort(StringComparer.Ordinal);
+            for (var i = 0; i < keys.Count; i++)
+            {
+                var year = clone.Years[keys[i]];
+                if (year is null)
+                {
+                    continue;
+                }
+
+                year.Id = keys[i];
+                SortYear(year);
+                ordered[keys[i]] = year;
+            }
+
+            clone.Years = ordered;
+        }
+
+        SortCategories(clone.Categories);
+        if (clone.Tombstones is not null)
+        {
+            clone.Tombstones.Sort(CompareTombstones);
+        }
+
+        return clone;
+    }
+
+    private static void SortYear(BudgetYearDocument year) => SortCategories(year.Categories);
+
+    private static void SortCategories(List<BudgetCategoryDocument> categories)
+    {
+        categories.Sort(static (left, right) => string.CompareOrdinal(left.Id, right.Id));
+        for (var i = 0; i < categories.Count; i++)
+        {
+            var category = categories[i];
+            category.Items.Sort(static (left, right) => string.CompareOrdinal(left.Id, right.Id));
+            category.Subcategories.Sort(static (left, right) => string.CompareOrdinal(left.Id, right.Id));
+            for (var s = 0; s < category.Subcategories.Count; s++)
+            {
+                category.Subcategories[s].Items.Sort(static (left, right) => string.CompareOrdinal(left.Id, right.Id));
+            }
+        }
+    }
+
+    private static int CompareTombstones(BudgetTombstoneDocument left, BudgetTombstoneDocument right)
+    {
+        var kind = string.CompareOrdinal(left.Kind, right.Kind);
+        if (kind != 0)
+        {
+            return kind;
+        }
+
+        var id = string.CompareOrdinal(left.Id, right.Id);
+        if (id != 0)
+        {
+            return id;
+        }
+
+        var year = (left.Year ?? 0).CompareTo(right.Year ?? 0);
+        return year != 0 ? year : string.CompareOrdinal(left.CategoryId, right.CategoryId);
     }
 }

@@ -6,7 +6,7 @@ namespace SLHomeBudgetManager.Data;
 
 public sealed class BudgetStore
 {
-    public const int CurrentDocumentVersion = 5;
+    public const int CurrentDocumentVersion = 6;
     private const int SubcategoryMetadataVersion = 3;
     private BudgetDocument? _lastDocument;
 
@@ -123,6 +123,7 @@ public sealed class BudgetStore
             Version = CurrentDocumentVersion,
             Title = active.Title,
             IsSampleData = active.IsSampleData,
+            SampleDataUpdatedAt = BudgetTimestamps.Format(active.SampleDataUpdatedAt),
             ActiveYear = archive.ActiveYear,
             UpdatedAt = BudgetTimestamps.Format(archive.UpdatedAt),
             Years = new Dictionary<string, BudgetYearDocument>(StringComparer.Ordinal),
@@ -187,6 +188,7 @@ public sealed class BudgetStore
             {
                 Title = document.Title,
                 IsSampleData = document.IsSampleData,
+                SampleDataUpdatedAt = document.SampleDataUpdatedAt,
                 Categories = document.Categories
             },
             document.Version);
@@ -282,6 +284,7 @@ public sealed class BudgetStore
         {
             Title = snapshot.Title,
             IsSampleData = snapshot.IsSampleData,
+            SampleDataUpdatedAt = BudgetTimestamps.Format(snapshot.SampleDataUpdatedAt),
             UpdatedAt = BudgetTimestamps.Format(snapshot.UpdatedAt)
         };
 
@@ -311,6 +314,10 @@ public sealed class BudgetStore
 
         snapshot.IsSampleData = document.IsSampleData;
         snapshot.SetUpdatedAt(BudgetTimestamps.Parse(document.UpdatedAt));
+        snapshot.SetSampleDataUpdatedAt(
+            string.IsNullOrWhiteSpace(document.SampleDataUpdatedAt)
+                ? BudgetTimestamps.Parse(document.UpdatedAt)
+                : BudgetTimestamps.Parse(document.SampleDataUpdatedAt));
         snapshot.Recalculate();
         return snapshot;
     }
@@ -581,6 +588,7 @@ public sealed class BudgetStore
     private static void ApplyArchiveMetadata(BudgetArchive archive, BudgetDocument document)
     {
         archive.SetUpdatedAt(BudgetTimestamps.Parse(document.UpdatedAt));
+        ApplyDocumentSampleState(archive, document);
         if (document.Tombstones is null)
         {
             return;
@@ -604,6 +612,19 @@ public sealed class BudgetStore
         }
 
         archive.ReplaceTombstones(tombstones);
+    }
+
+    private static void ApplyDocumentSampleState(BudgetArchive archive, BudgetDocument document)
+    {
+        var active = archive.ActiveSnapshot;
+        var documentStamp = string.IsNullOrWhiteSpace(document.SampleDataUpdatedAt)
+            ? BudgetTimestamps.Parse(document.UpdatedAt)
+            : BudgetTimestamps.Parse(document.SampleDataUpdatedAt);
+        if (BudgetTimestamps.IsNewer(documentStamp, active.SampleDataUpdatedAt))
+        {
+            active.IsSampleData = document.IsSampleData;
+            active.SetSampleDataUpdatedAt(documentStamp);
+        }
     }
 
     private static List<BudgetTombstoneDocument>? ToTombstoneDocuments(List<BudgetTombstone> tombstones)
@@ -684,6 +705,7 @@ public sealed class BudgetStore
             }
 
             snapshot.Touch(now);
+            snapshot.TouchSampleData(now);
             StampCategoryNow(snapshot.Income, now);
             for (var c = 0; c < snapshot.OutgoingCategories.Count; c++)
             {
@@ -723,6 +745,11 @@ public sealed class BudgetStore
             || !string.Equals(previousYear.Title, snapshot.Title, StringComparison.Ordinal))
         {
             snapshot.Touch(now);
+        }
+
+        if (previousYear is null || previousYear.IsSampleData != snapshot.IsSampleData)
+        {
+            snapshot.TouchSampleData(now);
         }
 
         StampCategoryEdits(archive, year, snapshot.Income, FindCategory(previousYear, snapshot.Income.Id), now);

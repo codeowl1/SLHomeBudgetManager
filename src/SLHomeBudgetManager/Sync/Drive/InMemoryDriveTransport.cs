@@ -6,6 +6,7 @@ internal sealed class InMemoryDriveTransport : IDriveTransport
     private int _nextId = 1;
     public bool Online { get; set; } = true;
     public List<string> SharedEmails { get; } = [];
+    public int UploadCount { get; private set; }
 
     public Task<DriveFileMetadata> CreateFolderAsync(string name, CancellationToken cancellationToken)
     {
@@ -63,6 +64,7 @@ internal sealed class InMemoryDriveTransport : IDriveTransport
         file.Json = json;
         file.Version++;
         file.ETag = "etag-" + file.Version;
+        UploadCount++;
         return Task.FromResult(ToMetadata(file));
     }
 

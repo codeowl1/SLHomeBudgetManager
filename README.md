@@ -214,10 +214,10 @@ dotnet run --project src/SLHomeBudgetManager/SLHomeBudgetManager.csproj -- --ver
 - **Connect Google Drive** uses the system browser, a loopback redirect, and PKCE. The app requests `drive.file` plus `openid email` so it can show the connected account.
 - After the first connect, choose **Create new shared budget** or **Open a budget shared with me**.
 - **Share with…** grants writer access and lets Google email the other person.
-- While connected, the active store is the Drive file, with a local cache for offline use. Saves merge concurrent item edits, and a small sync status appears under **Settings**.
+- While connected, the active store is the Drive file, with a local cache for offline use. The app syncs once on launch after restoring the saved session, pushes automatically after saves, and **Sync now** in the sidebar runs a full pull-merge-push. Saves merge concurrent item edits, and a small last-synced status appears under the sidebar buttons.
 - After an update or restart, the app restores the Drive transport from the saved refresh token and `drive-sync.json`, so sync resumes without connecting again.
 - If the saved connection is still marked connected but the refresh token is missing or revoked, Cloud Sync shows **Reconnect Google Drive** instead of a generic **Error**.
-- If Drive was never connected, the app does not poll, does not log a sync error, and shows no sync status under **Settings**.
+- If Drive was never connected, the app does not sync in the background, does not log a sync error, and shows no sync status under **Settings**.
 - **Disconnect** returns to the local file and keeps a copy of the latest data.
 
 Verify merge, tombstones, backup overwrite, and legacy ID migration without launching the UI:
@@ -226,7 +226,13 @@ Verify merge, tombstones, backup overwrite, and legacy ID migration without laun
 dotnet run --project src/SLHomeBudgetManager/SLHomeBudgetManager.csproj -- --verify-sync
 ```
 
-Verify that a restart restores the Drive session, a missing token asks to reconnect, and a never-connected poll stays quiet:
+Verify two devices converge after resets, Dismiss, Start Fresh, and Load backup, with no extra push once they match:
+
+```bash
+dotnet run --project src/SLHomeBudgetManager/SLHomeBudgetManager.csproj -- --verify-sync-convergence
+```
+
+Verify that a restart restores the Drive session, a missing token asks to reconnect, and a never-connected sync stays quiet:
 
 ```bash
 dotnet run --project src/SLHomeBudgetManager/SLHomeBudgetManager.csproj -- --verify-drive-session

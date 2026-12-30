@@ -31,6 +31,7 @@ internal sealed class DriveSyncCoordinator
     private GoogleOAuthClient? _oauth;
     private GoogleDriveClient? _driveClient;
     private Func<IDriveTransport>? _transportFactory;
+    private string? _lastUploadedJson;
 
     public DriveSyncCoordinator(
         BudgetStore localStore,
@@ -82,10 +83,26 @@ internal sealed class DriveSyncCoordinator
 
     public string? FolderId => _settings.FolderId;
 
+    public DateTimeOffset? LastSyncedAt
+        => string.IsNullOrWhiteSpace(_settings.LastSyncedAt)
+            ? null
+            : BudgetTimestamps.Parse(_settings.LastSyncedAt);
+
     public BudgetStore ActiveStore => IsConnected ? _cacheStore : _localStore;
 
     public BudgetArchive LoadActiveArchive()
         => ActiveStore.LoadOrSeed();
+
+    public void SaveCache(BudgetArchive archive, bool stampLocalEdits = true)
+    {
+        if (IsConnected)
+        {
+            _cacheStore.Save(archive, stampLocalEdits);
+            return;
+        }
+
+        _localStore.Save(archive, stampLocalEdits);
+    }
 
     public void AttachTransport(IDriveTransport transport, string refreshToken, string? email)
     {
@@ -144,6 +161,7 @@ internal sealed class DriveSyncCoordinator
         _settings.FileId = file.Id;
         _settings.ETag = file.ETag;
         _settings.Version = file.Version;
+        RememberSynced();
         _settings.Save(_settingsPath);
         Status = DriveSyncStatus.Synced;
         LastError = null;
@@ -171,6 +189,7 @@ internal sealed class DriveSyncCoordinator
         _settings.FileId = fileId;
         _settings.ETag = download.Metadata.ETag;
         _settings.Version = download.Metadata.Version;
+        RememberSynced();
         _settings.Save(_settingsPath);
         Status = DriveSyncStatus.Synced;
         LastError = null;
@@ -211,7 +230,10 @@ internal sealed class DriveSyncCoordinator
         return await PushAsync(archive, overwriteRemote, cancellationToken).ConfigureAwait(false);
     }
 
-    public async Task<BudgetArchive?> PollAsync(BudgetArchive current, CancellationToken cancellationToken)
+    public Task<BudgetArchive?> PollAsync(BudgetArchive current, CancellationToken cancellationToken)
+        => SyncNowAsync(current, cancellationToken);
+
+    public async Task<BudgetArchive?> SyncNowAsync(BudgetArchive current, CancellationToken cancellationToken)
     {
         if (!IsConnected)
         {
@@ -226,26 +248,22 @@ internal sealed class DriveSyncCoordinator
 
         try
         {
-            var transport = RequireTransport();
-            var metadata = await transport.GetMetadataAsync(_settings.FileId!, cancellationToken).ConfigureAwait(false);
-            if (string.Equals(metadata.Version, _settings.Version, StringComparison.Ordinal)
-                && string.Equals(metadata.ETag, _settings.ETag, StringComparison.Ordinal))
+            Status = DriveSyncStatus.Syncing;
+            var merged = await MergeRemoteAsync(current, cancellationToken).ConfigureAwait(false);
+            var pushed = await PushAsync(merged, overwriteRemote: false, cancellationToken).ConfigureAwait(false);
+            if (Status == DriveSyncStatus.Syncing)
             {
                 Status = DriveSyncStatus.Synced;
                 LastError = null;
-                return null;
             }
 
-            Status = DriveSyncStatus.Syncing;
-            var merged = await MergeRemoteAsync(current, cancellationToken).ConfigureAwait(false);
-            await PushAsync(merged, overwriteRemote: false, cancellationToken).ConfigureAwait(false);
-            return merged;
+            return ArchivesMatch(current, pushed) ? null : pushed;
         }
         catch (HttpRequestException ex)
         {
             Status = DriveSyncStatus.Offline;
             LastError = "Offline";
-            AppLog.Error("Drive sync: poll failed because the network request failed.", ex);
+            AppLog.Error("Drive sync: sync failed because the network request failed.", ex);
             return null;
         }
         catch (Exception ex)
@@ -258,7 +276,7 @@ internal sealed class DriveSyncCoordinator
 
             Status = DriveSyncStatus.Error;
             LastError = ex.Message;
-            AppLog.Error("Drive sync: poll failed.", ex);
+            AppLog.Error("Drive sync: sync failed.", ex);
             return null;
         }
     }
@@ -272,6 +290,7 @@ internal sealed class DriveSyncCoordinator
         _settings.ETag = null;
         _settings.Version = null;
         _settings.AccountEmail = null;
+        _settings.LastSyncedAt = null;
         _settings.Save(_settingsPath);
         _tokenStore.Clear();
         _refreshToken = null;
@@ -301,18 +320,41 @@ internal sealed class DriveSyncCoordinator
                 }
             }
 
+            if (!overwriteRemote)
+            {
+                var remote = await DownloadDocumentAsync(cancellationToken).ConfigureAwait(false);
+                if (remote.Document is not null && BudgetMerge.SameContent(BudgetStore.ToDocument(archive), remote.Document))
+                {
+                    RememberRemoteMetadata(remote.Metadata);
+                    RememberSynced();
+                    Status = DriveSyncStatus.Synced;
+                    LastError = null;
+                    _cacheStore.Save(archive, stampLocalEdits: false);
+                    return archive;
+                }
+            }
+
             var json = BudgetBackup.Serialize(archive);
             try
             {
                 var uploaded = await transport.UploadAsync(_settings.FileId!, json, overwriteRemote ? null : _settings.ETag, cancellationToken).ConfigureAwait(false);
-                RememberUpload(archive, uploaded);
+                RememberUpload(archive, uploaded, json);
             }
             catch (DrivePreconditionFailedException)
             {
                 archive = await MergeRemoteAsync(archive, cancellationToken).ConfigureAwait(false);
+                var remote = BudgetMerge.Deserialize((await transport.DownloadAsync(_settings.FileId!, cancellationToken).ConfigureAwait(false)).Json);
                 json = BudgetBackup.Serialize(archive);
+                if (remote is not null && BudgetMerge.SameContent(BudgetStore.ToDocument(archive), remote))
+                {
+                    RememberSynced();
+                    Status = DriveSyncStatus.Synced;
+                    LastError = null;
+                    return archive;
+                }
+
                 var uploaded = await transport.UploadAsync(_settings.FileId!, json, _settings.ETag, cancellationToken).ConfigureAwait(false);
-                RememberUpload(archive, uploaded);
+                RememberUpload(archive, uploaded, json);
             }
         }
         catch (HttpRequestException ex)
@@ -346,21 +388,42 @@ internal sealed class DriveSyncCoordinator
         var mergedDocument = BudgetMerge.Merge(localDocument, remoteDocument);
         var merged = BudgetStore.ApplyDocument(mergedDocument);
         _cacheStore.Save(merged, stampLocalEdits: false);
-        _settings.ETag = download.Metadata.ETag;
-        _settings.Version = download.Metadata.Version;
+        RememberRemoteMetadata(download.Metadata);
+        _lastUploadedJson = download.Json;
         _settings.Save(_settingsPath);
         return merged;
     }
 
-    private void RememberUpload(BudgetArchive archive, DriveFileMetadata metadata)
+    private async Task<(BudgetDocument? Document, DriveFileMetadata Metadata)> DownloadDocumentAsync(CancellationToken cancellationToken)
+    {
+        var transport = RequireTransport();
+        var download = await transport.DownloadAsync(_settings.FileId!, cancellationToken).ConfigureAwait(false);
+        RememberRemoteMetadata(download.Metadata);
+        return (BudgetMerge.Deserialize(download.Json), download.Metadata);
+    }
+
+    private void RememberUpload(BudgetArchive archive, DriveFileMetadata metadata, string json)
     {
         _cacheStore.Save(archive, stampLocalEdits: false);
-        _settings.ETag = metadata.ETag;
-        _settings.Version = metadata.Version;
+        RememberRemoteMetadata(metadata);
+        _lastUploadedJson = json;
+        RememberSynced();
         _settings.Save(_settingsPath);
         Status = DriveSyncStatus.Synced;
         LastError = null;
     }
+
+    private void RememberRemoteMetadata(DriveFileMetadata metadata)
+    {
+        _settings.ETag = metadata.ETag;
+        _settings.Version = metadata.Version;
+    }
+
+    private void RememberSynced()
+        => _settings.LastSyncedAt = BudgetTimestamps.Format(BudgetTimestamps.UtcNow);
+
+    private static bool ArchivesMatch(BudgetArchive left, BudgetArchive right)
+        => BudgetMerge.SameContent(BudgetStore.ToDocument(left), BudgetStore.ToDocument(right));
 
     private IDriveTransport RequireTransport()
     {

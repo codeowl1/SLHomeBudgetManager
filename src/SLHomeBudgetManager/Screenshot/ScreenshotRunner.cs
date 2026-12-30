@@ -126,7 +126,14 @@ internal static class ScreenshotRunner
         {
             if (window.DataContext is MainWindowViewModel vm)
             {
-                vm.ShowPreviewDriveConnected("scotty@example.com", "Synced");
+                vm.ShowPreviewDriveConnected("scotty@example.com", "Last synced 6:32 PM");
+            }
+        });
+        Capture(outputDir, "dashboard", "sidebar-sync-now.png", 1440, 980, window =>
+        {
+            if (window.DataContext is MainWindowViewModel vm)
+            {
+                vm.ShowPreviewDriveConnected("scotty@example.com", "Last synced 6:32 PM");
             }
         });
         Capture(outputDir, "dashboard", "settings-backup-tab.png", 1440, 980, window =>

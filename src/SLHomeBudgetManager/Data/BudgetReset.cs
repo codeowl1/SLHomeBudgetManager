@@ -160,6 +160,7 @@ internal static class BudgetReset
             }
 
             snapshot.Touch(now);
+            snapshot.TouchSampleData(now);
             StampCategory(snapshot.Income, now);
             for (var c = 0; c < snapshot.OutgoingCategories.Count; c++)
             {

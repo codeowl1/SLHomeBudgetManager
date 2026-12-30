@@ -8,6 +8,7 @@ public sealed class BudgetStore
 {
     public const int CurrentDocumentVersion = 6;
     private const int SubcategoryMetadataVersion = 3;
+    private readonly object _saveGate = new();
     private BudgetDocument? _lastDocument;
 
     public BudgetStore(string filePath)
@@ -70,24 +71,24 @@ public sealed class BudgetStore
 
     internal void Save(BudgetArchive archive, bool stampLocalEdits)
     {
-        var directory = Path.GetDirectoryName(FilePath);
-        if (!string.IsNullOrWhiteSpace(directory))
+        lock (_saveGate)
         {
-            Directory.CreateDirectory(directory);
-        }
+            var directory = Path.GetDirectoryName(FilePath);
+            if (!string.IsNullOrWhiteSpace(directory))
+            {
+                Directory.CreateDirectory(directory);
+            }
 
-        if (stampLocalEdits)
-        {
-            StampLocalEdits(archive, _lastDocument);
-        }
+            if (stampLocalEdits)
+            {
+                StampLocalEdits(archive, _lastDocument);
+            }
 
-        var document = ToDocument(archive);
-        var json = JsonSerializer.Serialize(document, BudgetJsonContext.Default.BudgetDocument);
-        var tempPath = FilePath + ".tmp";
-        File.WriteAllText(tempPath, json);
-        File.Copy(tempPath, FilePath, overwrite: true);
-        File.Delete(tempPath);
-        _lastDocument = document;
+            var document = ToDocument(archive);
+            var json = JsonSerializer.Serialize(document, BudgetJsonContext.Default.BudgetDocument);
+            WriteAtomically(json);
+            _lastDocument = document;
+        }
     }
 
     internal string ReadJson()
@@ -95,23 +96,46 @@ public sealed class BudgetStore
 
     internal void WriteJson(string json)
     {
-        var directory = Path.GetDirectoryName(FilePath);
-        if (!string.IsNullOrWhiteSpace(directory))
+        lock (_saveGate)
         {
-            Directory.CreateDirectory(directory);
-        }
+            var directory = Path.GetDirectoryName(FilePath);
+            if (!string.IsNullOrWhiteSpace(directory))
+            {
+                Directory.CreateDirectory(directory);
+            }
 
-        var tempPath = FilePath + ".tmp";
-        File.WriteAllText(tempPath, json);
-        File.Copy(tempPath, FilePath, overwrite: true);
-        File.Delete(tempPath);
+            WriteAtomically(json);
+            try
+            {
+                _lastDocument = JsonSerializer.Deserialize(json, BudgetJsonContext.Default.BudgetDocument);
+            }
+            catch (JsonException)
+            {
+                _lastDocument = null;
+            }
+        }
+    }
+
+    private void WriteAtomically(string json)
+    {
+        var tempPath = FilePath + "." + Guid.NewGuid().ToString("N") + ".tmp";
         try
         {
-            _lastDocument = JsonSerializer.Deserialize(json, BudgetJsonContext.Default.BudgetDocument);
+            File.WriteAllText(tempPath, json);
+            File.Copy(tempPath, FilePath, overwrite: true);
         }
-        catch (JsonException)
+        finally
         {
-            _lastDocument = null;
+            try
+            {
+                if (File.Exists(tempPath))
+                {
+                    File.Delete(tempPath);
+                }
+            }
+            catch (IOException)
+            {
+            }
         }
     }
 

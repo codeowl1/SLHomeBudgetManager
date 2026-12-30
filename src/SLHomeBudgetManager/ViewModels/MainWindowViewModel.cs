@@ -70,6 +70,7 @@ public sealed class MainWindowViewModel : ViewModelBase
     private string _resetConfirmMessage = string.Empty;
     private string _resetConfirmActionLabel = "Reset";
     private string _logText = string.Empty;
+    private string _logSaveStatusText = string.Empty;
     private bool _isDriveChoiceVisible;
     private bool _isShareVisible;
     private bool _isDriveBusy;
@@ -169,6 +170,7 @@ public sealed class MainWindowViewModel : ViewModelBase
         ConfirmResetCommand = new RelayCommand(_ => ConfirmReset());
         BackupBeforeResetCommand = new RelayCommand(_ => RequestExportBackup());
         CopyLogCommand = new RelayCommand(_ => CopyLogRequested?.Invoke(this, EventArgs.Empty), _ => true);
+        SaveLogCommand = new RelayCommand(_ => SaveLogRequested?.Invoke(this, EventArgs.Empty), _ => true);
         OpenClearLogCommand = new RelayCommand(_ => IsClearLogConfirmVisible = true);
         CancelClearLogCommand = new RelayCommand(_ => IsClearLogConfirmVisible = false);
         ConfirmClearLogCommand = new RelayCommand(_ => ConfirmClearLog());
@@ -334,6 +336,8 @@ public sealed class MainWindowViewModel : ViewModelBase
 
     public ICommand CopyLogCommand { get; }
 
+    public ICommand SaveLogCommand { get; }
+
     public ICommand OpenClearLogCommand { get; }
 
     public ICommand CancelClearLogCommand { get; }
@@ -365,6 +369,8 @@ public sealed class MainWindowViewModel : ViewModelBase
     internal event EventHandler? LoadBackupRequested;
 
     internal event EventHandler? CopyLogRequested;
+
+    internal event EventHandler? SaveLogRequested;
 
     internal event EventHandler? CloseWindowRequested;
 
@@ -692,6 +698,32 @@ public sealed class MainWindowViewModel : ViewModelBase
         get => _logText;
         private set => SetProperty(ref _logText, value);
     }
+
+    public string LogSaveStatusText
+    {
+        get => _logSaveStatusText;
+        private set
+        {
+            if (SetProperty(ref _logSaveStatusText, value))
+            {
+                OnPropertyChanged(nameof(HasLogSaveStatusText));
+            }
+        }
+    }
+
+    public bool HasLogSaveStatusText => !string.IsNullOrWhiteSpace(_logSaveStatusText);
+
+    internal string CreateLogSaveText()
+    {
+        var text = AppLog.ReadAll();
+        return text == "Could not read the log file." ? string.Empty : text;
+    }
+
+    internal void ReportLogSaved(string fileName)
+        => LogSaveStatusText = "Saved log to " + fileName + ".";
+
+    internal void ReportLogSaveError(string message)
+        => LogSaveStatusText = message;
 
     public bool IsClearLogConfirmVisible
     {
@@ -1876,6 +1908,7 @@ public sealed class MainWindowViewModel : ViewModelBase
         if (section == SettingsSection.Log)
         {
             RefreshLogText();
+            LogSaveStatusText = string.Empty;
         }
     }
 
@@ -2006,7 +2039,8 @@ public sealed class MainWindowViewModel : ViewModelBase
         DriveStatusText = "Syncing…";
         try
         {
-            await _sync.ConnectGoogleAsync(CancellationToken.None).ConfigureAwait(true);
+            using var timeout = _sync.CreateTimeoutSource();
+            await _sync.ConnectGoogleAsync(timeout.Token).ConfigureAwait(true);
             RefreshDriveState();
             IsDriveChoiceVisible = true;
             SelectSettingsSection(SettingsSection.CloudSync);
@@ -2036,7 +2070,8 @@ public sealed class MainWindowViewModel : ViewModelBase
         IsDriveBusy = true;
         try
         {
-            await _sync.CreateSharedBudgetAsync(_archive, CancellationToken.None).ConfigureAwait(true);
+            using var timeout = _sync.CreateTimeoutSource();
+            await _sync.CreateSharedBudgetAsync(_archive, timeout.Token).ConfigureAwait(true);
             IsDriveChoiceVisible = false;
             RefreshDriveState();
         }
@@ -2044,6 +2079,7 @@ public sealed class MainWindowViewModel : ViewModelBase
         {
             AppLog.Error("Drive sync: create shared budget failed.", ex);
             DriveErrorText = ex.Message;
+            RefreshDriveState();
         }
         finally
         {
@@ -2061,7 +2097,8 @@ public sealed class MainWindowViewModel : ViewModelBase
         IsDriveBusy = true;
         try
         {
-            await _sync.OpenSharedBudgetAsync(CancellationToken.None).ConfigureAwait(true);
+            using var timeout = _sync.CreateTimeoutSource();
+            await _sync.OpenSharedBudgetAsync(timeout.Token).ConfigureAwait(true);
             IsDriveChoiceVisible = false;
             ReplaceArchive(_sync.LoadActiveArchive());
             RefreshDriveState();
@@ -2070,6 +2107,7 @@ public sealed class MainWindowViewModel : ViewModelBase
         {
             AppLog.Error("Drive sync: open shared budget failed.", ex);
             DriveErrorText = ex.Message;
+            RefreshDriveState();
         }
         finally
         {
@@ -2134,13 +2172,9 @@ public sealed class MainWindowViewModel : ViewModelBase
             return;
         }
 
-        await _syncLock.WaitAsync().ConfigureAwait(true);
-        _isSyncRunning = true;
-        DriveStatusText = "Syncing…";
-        RaiseDriveState();
-        try
+        await RunDriveSyncAsync(async cancellationToken =>
         {
-            var saved = await _sync.SaveAndSyncAsync(_archive, overwriteRemote, CancellationToken.None).ConfigureAwait(true);
+            var saved = await _sync.SaveAndSyncAsync(_archive, overwriteRemote, cancellationToken).ConfigureAwait(true);
             if (!ReferenceEquals(saved, _archive) && !HasUnsavedChanges)
             {
                 ApplyRemoteArchive(saved);
@@ -2149,21 +2183,7 @@ public sealed class MainWindowViewModel : ViewModelBase
             {
                 _pendingRemoteArchive = saved;
             }
-
-            RefreshDriveState();
-        }
-        catch (Exception ex)
-        {
-            AppLog.Error("Drive sync: save failed.", ex);
-            DriveStatusText = "Error";
-            DriveErrorText = ex.Message;
-        }
-        finally
-        {
-            _isSyncRunning = false;
-            RaiseDriveState();
-            _syncLock.Release();
-        }
+        }).ConfigureAwait(true);
     }
 
     private async Task SyncNowCoreAsync()
@@ -2175,14 +2195,9 @@ public sealed class MainWindowViewModel : ViewModelBase
         }
 
         await FlushSaveSyncAsync().ConfigureAwait(true);
-        await _syncLock.WaitAsync().ConfigureAwait(true);
-        _isSyncRunning = true;
-        DriveStatusText = "Syncing…";
-        RaiseDriveState();
-        try
+        await RunDriveSyncAsync(async cancellationToken =>
         {
-            var merged = await _sync.SyncNowAsync(_archive, CancellationToken.None).ConfigureAwait(true);
-            RefreshDriveState();
+            var merged = await _sync.SyncNowAsync(_archive, cancellationToken).ConfigureAwait(true);
             if (merged is null)
             {
                 return;
@@ -2195,6 +2210,33 @@ public sealed class MainWindowViewModel : ViewModelBase
             }
 
             ApplyRemoteArchive(merged);
+        }).ConfigureAwait(true);
+    }
+
+    private async Task RunDriveSyncAsync(Func<CancellationToken, Task> work)
+    {
+        if (_sync is null)
+        {
+            return;
+        }
+
+        await _syncLock.WaitAsync().ConfigureAwait(true);
+        _isSyncRunning = true;
+        DriveStatusText = "Syncing…";
+        RaiseDriveState();
+        try
+        {
+            using var timeout = _sync.CreateTimeoutSource();
+            await work(timeout.Token).ConfigureAwait(true);
+        }
+        catch (Exception ex)
+        {
+            AppLog.Error("Drive sync: operation failed.", ex);
+            if (_sync.Status == DriveSyncStatus.Syncing || _sync.Status == DriveSyncStatus.Synced)
+            {
+                DriveStatusText = IsTimeout(ex) ? "Offline" : "Error";
+                DriveErrorText = IsTimeout(ex) ? string.Empty : ex.Message;
+            }
         }
         finally
         {
@@ -2203,6 +2245,14 @@ public sealed class MainWindowViewModel : ViewModelBase
             _syncLock.Release();
         }
     }
+
+    private static bool IsTimeout(Exception exception)
+        => exception is TimeoutException
+            || exception is OperationCanceledException
+            || exception is TaskCanceledException
+            || (exception.InnerException is not null && IsTimeout(exception.InnerException));
+
+    internal Task FlushPendingDriveSaveAsync() => FlushSaveSyncAsync();
 
     private void ApplyPendingRemoteArchive()
     {

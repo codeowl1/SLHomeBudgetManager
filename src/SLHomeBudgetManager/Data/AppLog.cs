@@ -38,6 +38,9 @@ internal static class AppLog
 
     public static void Error(string message, Exception? exception = null) => Write("ERROR", message, exception);
 
+    public static string SuggestedSaveFileName(DateTime? now = null)
+        => "SLHomeBudgetManager-log-" + (now ?? DateTime.Now).ToString("yyyy-MM-dd-HHmm") + ".txt";
+
     public static string ReadAll()
     {
         lock (Gate)

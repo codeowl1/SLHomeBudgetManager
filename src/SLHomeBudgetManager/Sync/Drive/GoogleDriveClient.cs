@@ -1,7 +1,9 @@
+using System.Diagnostics;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
+using SLHomeBudgetManager.Data;
 using SLHomeBudgetManager.Sync.OAuth;
 
 namespace SLHomeBudgetManager.Sync.Drive;
@@ -13,7 +15,7 @@ internal sealed class GoogleDriveClient : IDriveTransport, IDisposable
     private readonly Func<CancellationToken, Task<string>> _accessTokenFactory;
 
     public GoogleDriveClient(Func<CancellationToken, Task<string>> accessTokenFactory)
-        : this(new HttpClient { Timeout = TimeSpan.FromSeconds(30) }, accessTokenFactory, ownsClient: true)
+        : this(CreateHttpClient(), accessTokenFactory, ownsClient: true)
     {
     }
 
@@ -22,6 +24,24 @@ internal sealed class GoogleDriveClient : IDriveTransport, IDisposable
         _httpClient = httpClient;
         _accessTokenFactory = accessTokenFactory;
         _ownsClient = ownsClient;
+        _httpClient.DefaultRequestHeaders.ExpectContinue = false;
+    }
+
+    internal static HttpClient CreateHttpClient()
+    {
+        var handler = new SocketsHttpHandler
+        {
+            Expect100ContinueTimeout = TimeSpan.Zero,
+            PooledConnectionLifetime = TimeSpan.FromMinutes(5)
+        };
+        var client = new HttpClient(handler)
+        {
+            Timeout = TimeSpan.FromSeconds(30),
+            DefaultRequestVersion = HttpVersion.Version11,
+            DefaultVersionPolicy = HttpVersionPolicy.RequestVersionOrLower
+        };
+        client.DefaultRequestHeaders.ExpectContinue = false;
+        return client;
     }
 
     public async Task<DriveFileMetadata> CreateFolderAsync(string name, CancellationToken cancellationToken)
@@ -34,7 +54,7 @@ internal sealed class GoogleDriveClient : IDriveTransport, IDisposable
             },
             GoogleDriveJsonContext.Default.DriveCreateFileRequest);
         using var request = await CreateRequestAsync(HttpMethod.Post, "https://www.googleapis.com/drive/v3/files?fields=id,name,mimeType,version", cancellationToken).ConfigureAwait(false);
-        request.Content = new StringContent(payload, Encoding.UTF8, "application/json");
+        request.Content = CreateJsonContent(payload);
         return await SendMetadataAsync(request, cancellationToken).ConfigureAwait(false);
     }
 
@@ -58,10 +78,9 @@ internal sealed class GoogleDriveClient : IDriveTransport, IDisposable
             HttpMethod.Post,
             "https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name,mimeType,version",
             cancellationToken).ConfigureAwait(false);
-        request.Content = new StringContent(body, Encoding.UTF8);
-        request.Content.Headers.ContentType = new MediaTypeHeaderValue("multipart/related");
-        request.Content.Headers.ContentType.Parameters.Add(new NameValueHeaderValue("boundary", boundary));
-        return await SendMetadataAsync(request, cancellationToken).ConfigureAwait(false);
+        request.Content = CreateBytesContent(Encoding.UTF8.GetBytes(body), "multipart/related");
+        request.Content.Headers.ContentType!.Parameters.Add(new NameValueHeaderValue("boundary", boundary));
+        return await SendUploadAsync(request, "create", cancellationToken).ConfigureAwait(false);
     }
 
     public async Task<DriveDownload> DownloadAsync(string fileId, CancellationToken cancellationToken)
@@ -96,19 +115,22 @@ internal sealed class GoogleDriveClient : IDriveTransport, IDisposable
             HttpMethod.Patch,
             "https://www.googleapis.com/upload/drive/v3/files/" + Uri.EscapeDataString(fileId) + "?uploadType=media&fields=id,name,mimeType,version",
             cancellationToken).ConfigureAwait(false);
-        request.Content = new StringContent(json, Encoding.UTF8, "application/json");
-        if (!string.IsNullOrWhiteSpace(etag))
+        request.Content = CreateJsonContent(json);
+        if (IsHttpETag(etag))
         {
             request.Headers.TryAddWithoutValidation("If-Match", etag);
         }
 
+        var started = Stopwatch.StartNew();
         using var response = await _httpClient.SendAsync(request, cancellationToken).ConfigureAwait(false);
         if (response.StatusCode == HttpStatusCode.PreconditionFailed)
         {
             throw new DrivePreconditionFailedException();
         }
 
-        return await ReadMetadataAsync(response, cancellationToken).ConfigureAwait(false);
+        var metadata = await ReadMetadataAsync(response, cancellationToken).ConfigureAwait(false);
+        AppLog.Info("Drive sync: upload finished in " + started.ElapsedMilliseconds + " ms.");
+        return metadata;
     }
 
     public async Task ShareWriterAsync(string fileId, string email, CancellationToken cancellationToken)
@@ -120,7 +142,7 @@ internal sealed class GoogleDriveClient : IDriveTransport, IDisposable
             HttpMethod.Post,
             "https://www.googleapis.com/drive/v3/files/" + Uri.EscapeDataString(fileId) + "/permissions?sendNotificationEmail=true",
             cancellationToken).ConfigureAwait(false);
-        request.Content = new StringContent(payload, Encoding.UTF8, "application/json");
+        request.Content = CreateJsonContent(payload);
         using var response = await _httpClient.SendAsync(request, cancellationToken).ConfigureAwait(false);
         if (!response.IsSuccessStatusCode)
         {
@@ -136,11 +158,27 @@ internal sealed class GoogleDriveClient : IDriveTransport, IDisposable
         }
     }
 
+    internal static bool IsHttpETag(string? etag)
+    {
+        if (string.IsNullOrWhiteSpace(etag))
+        {
+            return false;
+        }
+
+        var value = etag.Trim();
+        return value.StartsWith('"') || value.StartsWith("W/\"", StringComparison.Ordinal);
+    }
+
     private async Task<HttpRequestMessage> CreateRequestAsync(HttpMethod method, string url, CancellationToken cancellationToken)
     {
         var token = await _accessTokenFactory(cancellationToken).ConfigureAwait(false);
-        var request = new HttpRequestMessage(method, url);
+        var request = new HttpRequestMessage(method, url)
+        {
+            Version = HttpVersion.Version11,
+            VersionPolicy = HttpVersionPolicy.RequestVersionOrLower
+        };
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        request.Headers.ExpectContinue = false;
         return request;
     }
 
@@ -148,6 +186,25 @@ internal sealed class GoogleDriveClient : IDriveTransport, IDisposable
     {
         using var response = await _httpClient.SendAsync(request, cancellationToken).ConfigureAwait(false);
         return await ReadMetadataAsync(response, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task<DriveFileMetadata> SendUploadAsync(HttpRequestMessage request, string action, CancellationToken cancellationToken)
+    {
+        var started = Stopwatch.StartNew();
+        var metadata = await SendMetadataAsync(request, cancellationToken).ConfigureAwait(false);
+        AppLog.Info("Drive sync: " + action + " upload finished in " + started.ElapsedMilliseconds + " ms.");
+        return metadata;
+    }
+
+    private static ByteArrayContent CreateJsonContent(string json)
+        => CreateBytesContent(Encoding.UTF8.GetBytes(json), "application/json");
+
+    private static ByteArrayContent CreateBytesContent(byte[] bytes, string mediaType)
+    {
+        var content = new ByteArrayContent(bytes);
+        content.Headers.ContentType = new MediaTypeHeaderValue(mediaType) { CharSet = "utf-8" };
+        content.Headers.ContentLength = bytes.Length;
+        return content;
     }
 
     private static async Task<DriveFileMetadata> ReadMetadataAsync(HttpResponseMessage response, CancellationToken cancellationToken)

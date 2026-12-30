@@ -32,6 +32,9 @@ internal sealed class DriveSyncCoordinator
     private GoogleDriveClient? _driveClient;
     private Func<IDriveTransport>? _transportFactory;
     private string? _lastUploadedJson;
+    private readonly SemaphoreSlim _syncGate = new(1, 1);
+
+    internal TimeSpan SyncTimeout { get; set; } = TimeSpan.FromSeconds(30);
 
     public DriveSyncCoordinator(
         BudgetStore localStore,
@@ -104,6 +107,13 @@ internal sealed class DriveSyncCoordinator
         _localStore.Save(archive, stampLocalEdits);
     }
 
+    public CancellationTokenSource CreateTimeoutSource(CancellationToken cancellationToken = default)
+    {
+        var source = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        source.CancelAfter(SyncTimeout);
+        return source;
+    }
+
     public void AttachTransport(IDriveTransport transport, string refreshToken, string? email)
     {
         _transport = transport;
@@ -151,20 +161,34 @@ internal sealed class DriveSyncCoordinator
     public async Task CreateSharedBudgetAsync(BudgetArchive archive, CancellationToken cancellationToken)
     {
         var transport = RequireTransport();
-        Status = DriveSyncStatus.Syncing;
-        var folder = await transport.CreateFolderAsync(FolderName, cancellationToken).ConfigureAwait(false);
-        var json = BudgetBackup.Serialize(archive);
-        var file = await transport.UploadNewFileAsync(folder.Id, FileName, json, cancellationToken).ConfigureAwait(false);
-        _cacheStore.Save(archive, stampLocalEdits: false);
-        _settings.Connected = true;
-        _settings.FolderId = folder.Id;
-        _settings.FileId = file.Id;
-        _settings.ETag = file.ETag;
-        _settings.Version = file.Version;
-        RememberSynced();
-        _settings.Save(_settingsPath);
-        Status = DriveSyncStatus.Synced;
-        LastError = null;
+        await _syncGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        BeginSync("create shared budget");
+        try
+        {
+            var folder = await transport.CreateFolderAsync(FolderName, cancellationToken).ConfigureAwait(false);
+            var json = BudgetBackup.Serialize(archive);
+            var file = await transport.UploadNewFileAsync(folder.Id, FileName, json, cancellationToken).ConfigureAwait(false);
+            _cacheStore.Save(archive, stampLocalEdits: false);
+            _settings.Connected = true;
+            _settings.FolderId = folder.Id;
+            _settings.FileId = file.Id;
+            _settings.ETag = file.ETag;
+            _settings.Version = file.Version;
+            RememberSynced();
+            _settings.Save(_settingsPath);
+            Status = DriveSyncStatus.Synced;
+            LastError = null;
+            AppLog.Info("Drive sync: finished create shared budget with status Synced.");
+        }
+        catch (Exception ex)
+        {
+            FailSync("create shared budget", ex);
+            throw;
+        }
+        finally
+        {
+            _syncGate.Release();
+        }
     }
 
     public async Task OpenSharedBudgetAsync(CancellationToken cancellationToken)
@@ -177,22 +201,36 @@ internal sealed class DriveSyncCoordinator
     public async Task OpenSharedBudgetByIdAsync(string fileId, CancellationToken cancellationToken)
     {
         var transport = RequireTransport();
-        Status = DriveSyncStatus.Syncing;
-        var download = await transport.DownloadAsync(fileId, cancellationToken).ConfigureAwait(false);
-        if (!BudgetBackup.TryParse(download.Json, out var archive, out var error) || archive is null)
+        await _syncGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        BeginSync("open shared budget");
+        try
         {
-            throw new InvalidOperationException(string.IsNullOrWhiteSpace(error) ? "The shared file is not a valid budget." : error);
-        }
+            var download = await transport.DownloadAsync(fileId, cancellationToken).ConfigureAwait(false);
+            if (!BudgetBackup.TryParse(download.Json, out var archive, out var error) || archive is null)
+            {
+                throw new InvalidOperationException(string.IsNullOrWhiteSpace(error) ? "The shared file is not a valid budget." : error);
+            }
 
-        _cacheStore.Save(archive, stampLocalEdits: false);
-        _settings.Connected = true;
-        _settings.FileId = fileId;
-        _settings.ETag = download.Metadata.ETag;
-        _settings.Version = download.Metadata.Version;
-        RememberSynced();
-        _settings.Save(_settingsPath);
-        Status = DriveSyncStatus.Synced;
-        LastError = null;
+            _cacheStore.Save(archive, stampLocalEdits: false);
+            _settings.Connected = true;
+            _settings.FileId = fileId;
+            _settings.ETag = download.Metadata.ETag;
+            _settings.Version = download.Metadata.Version;
+            RememberSynced();
+            _settings.Save(_settingsPath);
+            Status = DriveSyncStatus.Synced;
+            LastError = null;
+            AppLog.Info("Drive sync: finished open shared budget with status Synced.");
+        }
+        catch (Exception ex)
+        {
+            FailSync("open shared budget", ex);
+            throw;
+        }
+        finally
+        {
+            _syncGate.Release();
+        }
     }
 
     public async Task ShareAsync(string email, CancellationToken cancellationToken)
@@ -220,14 +258,30 @@ internal sealed class DriveSyncCoordinator
             return archive;
         }
 
-        if (overwriteRemote)
+        await _syncGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        BeginSync(overwriteRemote ? "overwrite save" : "save");
+        try
         {
-            var stamped = BudgetMerge.StampOverwrite(BudgetStore.ToDocument(archive), BudgetTimestamps.UtcNow);
-            archive = BudgetStore.ApplyDocument(stamped);
-        }
+            if (overwriteRemote)
+            {
+                var stamped = BudgetMerge.StampOverwrite(BudgetStore.ToDocument(archive), BudgetTimestamps.UtcNow);
+                archive = BudgetStore.ApplyDocument(stamped);
+            }
 
-        _cacheStore.Save(archive, stampLocalEdits: !overwriteRemote);
-        return await PushAsync(archive, overwriteRemote, cancellationToken).ConfigureAwait(false);
+            _cacheStore.Save(archive, stampLocalEdits: !overwriteRemote);
+            archive = await PushAsync(archive, overwriteRemote, cancellationToken).ConfigureAwait(false);
+            FinishSync(overwriteRemote ? "overwrite save" : "save");
+            return archive;
+        }
+        catch (Exception ex)
+        {
+            FailSync(overwriteRemote ? "overwrite save" : "save", ex);
+            throw;
+        }
+        finally
+        {
+            _syncGate.Release();
+        }
     }
 
     public Task<BudgetArchive?> PollAsync(BudgetArchive current, CancellationToken cancellationToken)
@@ -246,38 +300,23 @@ internal sealed class DriveSyncCoordinator
             return null;
         }
 
+        await _syncGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        BeginSync("sync now");
         try
         {
-            Status = DriveSyncStatus.Syncing;
             var merged = await MergeRemoteAsync(current, cancellationToken).ConfigureAwait(false);
             var pushed = await PushAsync(merged, overwriteRemote: false, cancellationToken).ConfigureAwait(false);
-            if (Status == DriveSyncStatus.Syncing)
-            {
-                Status = DriveSyncStatus.Synced;
-                LastError = null;
-            }
-
+            FinishSync("sync now");
             return ArchivesMatch(current, pushed) ? null : pushed;
-        }
-        catch (HttpRequestException ex)
-        {
-            Status = DriveSyncStatus.Offline;
-            LastError = "Offline";
-            AppLog.Error("Drive sync: sync failed because the network request failed.", ex);
-            return null;
         }
         catch (Exception ex)
         {
-            if (IsReconnectFailure(ex))
-            {
-                MarkNeedsReconnect(ex);
-                return null;
-            }
-
-            Status = DriveSyncStatus.Error;
-            LastError = ex.Message;
-            AppLog.Error("Drive sync: sync failed.", ex);
+            FailSync("sync now", ex);
             return null;
+        }
+        finally
+        {
+            _syncGate.Release();
         }
     }
 
@@ -357,23 +396,9 @@ internal sealed class DriveSyncCoordinator
                 RememberUpload(archive, uploaded, json);
             }
         }
-        catch (HttpRequestException ex)
-        {
-            Status = DriveSyncStatus.Offline;
-            LastError = "Offline";
-            AppLog.Error("Drive sync: upload failed because the network request failed.", ex);
-        }
         catch (Exception ex)
         {
-            if (IsReconnectFailure(ex))
-            {
-                MarkNeedsReconnect(ex);
-                return archive;
-            }
-
-            Status = DriveSyncStatus.Error;
-            LastError = ex.Message;
-            AppLog.Error("Drive sync: upload failed.", ex);
+            FailSync("upload", ex);
         }
 
         return archive;
@@ -421,6 +446,60 @@ internal sealed class DriveSyncCoordinator
 
     private void RememberSynced()
         => _settings.LastSyncedAt = BudgetTimestamps.Format(BudgetTimestamps.UtcNow);
+
+    private void BeginSync(string action)
+    {
+        Status = DriveSyncStatus.Syncing;
+        LastError = null;
+        AppLog.Info("Drive sync: starting " + action + ".");
+    }
+
+    private void FinishSync(string action)
+    {
+        if (Status == DriveSyncStatus.Syncing)
+        {
+            Status = DriveSyncStatus.Synced;
+            LastError = null;
+            RememberSynced();
+            _settings.Save(_settingsPath);
+        }
+
+        AppLog.Info("Drive sync: finished " + action + " with status " + Status + ".");
+    }
+
+    private void FailSync(string action, Exception exception)
+    {
+        if (IsTimeout(exception))
+        {
+            Status = DriveSyncStatus.Offline;
+            LastError = "Offline";
+            AppLog.Error("Drive sync: " + action + " timed out.", exception);
+        }
+        else if (exception is HttpRequestException)
+        {
+            Status = DriveSyncStatus.Offline;
+            LastError = "Offline";
+            AppLog.Error("Drive sync: " + action + " failed because the network request failed.", exception);
+        }
+        else if (IsReconnectFailure(exception))
+        {
+            MarkNeedsReconnect(exception);
+        }
+        else
+        {
+            Status = DriveSyncStatus.Error;
+            LastError = exception.Message;
+            AppLog.Error("Drive sync: " + action + " failed.", exception);
+        }
+
+        AppLog.Info("Drive sync: finished " + action + " with status " + Status + ".");
+    }
+
+    private static bool IsTimeout(Exception exception)
+        => exception is TimeoutException
+            || exception is OperationCanceledException
+            || exception is TaskCanceledException
+            || (exception.InnerException is not null && IsTimeout(exception.InnerException));
 
     private static bool ArchivesMatch(BudgetArchive left, BudgetArchive right)
         => BudgetMerge.SameContent(BudgetStore.ToDocument(left), BudgetStore.ToDocument(right));

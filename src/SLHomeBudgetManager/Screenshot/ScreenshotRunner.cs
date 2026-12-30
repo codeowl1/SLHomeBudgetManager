@@ -143,6 +143,19 @@ internal static class ScreenshotRunner
                 vm.OpenSettingsCommand.Execute(null);
             }
         });
+        Capture(outputDir, "dashboard", "settings-log-save-as-file.png", 1440, 980, window =>
+        {
+            if (window.DataContext is MainWindowViewModel vm)
+            {
+                vm.ShowPreviewLog(
+                    "2026-12-30 17:52:55.208 +11:00 INFO Drive sync: starting save."
+                    + Environment.NewLine
+                    + "2026-12-30 17:52:56.010 +11:00 INFO Drive sync: upload finished in 812 ms."
+                    + Environment.NewLine
+                    + "2026-12-30 17:52:56.040 +11:00 INFO Drive sync: finished save with status Synced.");
+                vm.ReportLogSaved("SLHomeBudgetManager-log-2026-12-30-1757.txt");
+            }
+        });
         Capture(outputDir, "dashboard", "settings-log-tab.png", 1440, 980, window =>
         {
             if (window.DataContext is MainWindowViewModel vm)

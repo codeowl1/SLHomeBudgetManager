@@ -486,6 +486,27 @@
                     AutomationProperties.Name="Connect Google Drive"
                     HorizontalAlignment="Stretch"
                     HorizontalContentAlignment="Center" />
+            <StackPanel Spacing="8" IsVisible="{Binding NeedsDriveReconnect}">
+              <TextBlock Text="{Binding DriveAccountEmail}"
+                         FontWeight="SemiBold"
+                         Foreground="#1C2830"
+                         TextWrapping="Wrap" />
+              <TextBlock Text="Reconnect Google Drive to resume sync. The saved sign-in is missing or was revoked."
+                         Classes="muted"
+                         TextWrapping="Wrap" />
+              <Button Classes="primary"
+                      Content="Reconnect Google Drive"
+                      Command="{Binding ConnectGoogleDriveCommand}"
+                      IsEnabled="{Binding CanConnectGoogleDrive}"
+                      AutomationProperties.Name="Reconnect Google Drive"
+                      HorizontalAlignment="Stretch"
+                      HorizontalContentAlignment="Center" />
+              <Button Classes="ghost"
+                      Content="Disconnect"
+                      Command="{Binding DisconnectGoogleDriveCommand}"
+                      HorizontalAlignment="Stretch"
+                      HorizontalContentAlignment="Center" />
+            </StackPanel>
             <StackPanel Spacing="8" IsVisible="{Binding IsDriveConnected}">
               <TextBlock Text="{Binding DriveAccountEmail}"
                          FontWeight="SemiBold"

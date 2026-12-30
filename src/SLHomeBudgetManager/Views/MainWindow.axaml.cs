@@ -39,6 +39,7 @@ public partial class MainWindow : Window
             _viewModel.ExportBackupRequested -= OnExportBackupRequested;
             _viewModel.LoadBackupRequested -= OnLoadBackupRequested;
             _viewModel.CopyLogRequested -= OnCopyLogRequested;
+            _viewModel.DriveSyncActiveChanged -= OnDriveSyncActiveChanged;
             _viewModel.PropertyChanged -= OnViewModelPropertyChanged;
             _viewModel.CloseWindowRequested -= OnCloseWindowRequested;
         }
@@ -49,8 +50,10 @@ public partial class MainWindow : Window
             _viewModel.ExportBackupRequested += OnExportBackupRequested;
             _viewModel.LoadBackupRequested += OnLoadBackupRequested;
             _viewModel.CopyLogRequested += OnCopyLogRequested;
+            _viewModel.DriveSyncActiveChanged += OnDriveSyncActiveChanged;
             _viewModel.PropertyChanged += OnViewModelPropertyChanged;
             _viewModel.CloseWindowRequested += OnCloseWindowRequested;
+            SyncDriveTimer();
         }
 
         SyncBulkAssignHintOverlay();
@@ -697,11 +700,24 @@ public partial class MainWindow : Window
 
     private void OnWindowActivated(object? sender, EventArgs e)
     {
-        StartSyncTimer();
-        if (DataContext is MainWindowViewModel vm)
+        SyncDriveTimer();
+        if (DataContext is MainWindowViewModel vm && vm.IsDriveSyncActive)
         {
             _ = vm.PollDriveAsync();
         }
+    }
+
+    private void OnDriveSyncActiveChanged(object? sender, EventArgs e) => SyncDriveTimer();
+
+    private void SyncDriveTimer()
+    {
+        if (DataContext is MainWindowViewModel vm && vm.IsDriveSyncActive)
+        {
+            StartSyncTimer();
+            return;
+        }
+
+        StopSyncTimer();
     }
 
     private void StartSyncTimer()
@@ -719,9 +735,21 @@ public partial class MainWindow : Window
         _syncTimer.Start();
     }
 
+    private void StopSyncTimer()
+    {
+        if (_syncTimer is null)
+        {
+            return;
+        }
+
+        _syncTimer.Stop();
+        _syncTimer.Tick -= OnSyncTimerTick;
+        _syncTimer = null;
+    }
+
     private void OnSyncTimerTick(object? sender, EventArgs e)
     {
-        if (DataContext is MainWindowViewModel vm)
+        if (DataContext is MainWindowViewModel vm && vm.IsDriveSyncActive)
         {
             _ = vm.PollDriveAsync();
         }

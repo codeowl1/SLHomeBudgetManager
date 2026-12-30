@@ -163,6 +163,9 @@ public sealed class MainWindowViewModel : ViewModelBase
         SelectCloudSyncTabCommand = new RelayCommand(_ => SelectSettingsSection(SettingsSection.CloudSync));
         SelectLogTabCommand = new RelayCommand(_ => SelectSettingsSection(SettingsSection.Log));
         SelectResetTabCommand = new RelayCommand(_ => SelectSettingsSection(SettingsSection.Reset));
+        SelectAboutTabCommand = new RelayCommand(_ => SelectSettingsSection(SettingsSection.About));
+        OpenGitHubPageCommand = new RelayCommand(_ => BrowserLauncher.Open(GitHubPageUrl));
+        OpenReleasesPageCommand = new RelayCommand(_ => BrowserLauncher.Open(ReleasesPageUrl));
         OpenResetSampleCommand = new RelayCommand(_ => RequestReset(BudgetResetKind.Sample));
         OpenClearItemsCommand = new RelayCommand(_ => RequestReset(BudgetResetKind.ClearItems));
         OpenClearItemsAndSubcategoriesCommand = new RelayCommand(_ => RequestReset(BudgetResetKind.ClearItemsAndUserSubcategories));
@@ -226,7 +229,13 @@ public sealed class MainWindowViewModel : ViewModelBase
         }
     }
 
+    public string ProductName { get; } = "SL Home Budget Manager";
+    public const string GitHubPageUrl = "https://github.com/codeowl1/SLHomeBudgetManager";
+    public const string ReleasesPageUrl = "https://github.com/codeowl1/SLHomeBudgetManager/releases";
+
     public string AppVersionDisplay { get; } = "Installed: " + AppVersion.Display;
+
+    public string AboutVersionDisplay { get; } = AppVersion.Display;
 
     public ObservableCollection<NavItemViewModel> NavItems { get; }
 
@@ -321,6 +330,12 @@ public sealed class MainWindowViewModel : ViewModelBase
     public ICommand SelectLogTabCommand { get; }
 
     public ICommand SelectResetTabCommand { get; }
+
+    public ICommand SelectAboutTabCommand { get; }
+
+    public ICommand OpenGitHubPageCommand { get; }
+
+    public ICommand OpenReleasesPageCommand { get; }
 
     public ICommand OpenResetSampleCommand { get; }
 
@@ -668,6 +683,8 @@ public sealed class MainWindowViewModel : ViewModelBase
     public bool SettingsLogTab => _settingsSection == SettingsSection.Log;
 
     public bool SettingsResetTab => _settingsSection == SettingsSection.Reset;
+
+    public bool SettingsAboutTab => _settingsSection == SettingsSection.About;
 
     public bool IsResetConfirmVisible
     {
@@ -1903,6 +1920,7 @@ public sealed class MainWindowViewModel : ViewModelBase
             OnPropertyChanged(nameof(SettingsCloudSyncTab));
             OnPropertyChanged(nameof(SettingsLogTab));
             OnPropertyChanged(nameof(SettingsResetTab));
+            OnPropertyChanged(nameof(SettingsAboutTab));
         }
 
         if (section == SettingsSection.Log)
@@ -2013,6 +2031,12 @@ public sealed class MainWindowViewModel : ViewModelBase
     {
         IsSettingsVisible = true;
         SelectSettingsSection(SettingsSection.Reset);
+    }
+
+    internal void ShowPreviewAboutTab()
+    {
+        IsSettingsVisible = true;
+        SelectSettingsSection(SettingsSection.About);
     }
 
     internal void ShowPreviewResetConfirm(BudgetResetKind kind)
@@ -2345,7 +2369,8 @@ public sealed class MainWindowViewModel : ViewModelBase
         Backup,
         CloudSync,
         Log,
-        Reset
+        Reset,
+        About
     }
 
     public bool IsDriveBusy

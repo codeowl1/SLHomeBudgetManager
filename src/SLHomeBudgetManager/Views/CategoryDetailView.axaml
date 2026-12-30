@@ -455,11 +455,19 @@
                                   Classes.selected="{Binding IsSelected}"
                                   Classes.editing="{Binding IsEditing}"
                                   Tag="{Binding Id}"
-                                  Background="Transparent"
-                                  Padding="18,8"
-                                  BorderBrush="#EFEAE0"
+                                  Padding="0"
                                   BorderThickness="0,0,0,1">
-                            <Grid ColumnDefinitions="1.7*,0.85*,0.95*,0.9*,0.95*,Auto">
+                            <Panel>
+                              <Border Classes="edit-outline"
+                                      IsVisible="{Binding IsEditing}"
+                                      IsHitTestVisible="False" />
+                              <Border Classes="edit-accent"
+                                      IsVisible="{Binding IsEditing}"
+                                      Width="4"
+                                      HorizontalAlignment="Left"
+                                      VerticalAlignment="Stretch"
+                                      IsHitTestVisible="False" />
+                            <Grid Margin="18,8" ColumnDefinitions="1.7*,0.85*,0.95*,0.9*,0.95*,Auto">
                               <StackPanel Orientation="Horizontal" Spacing="10">
                                 <Button Classes="select-check"
                                         Classes.checked="{Binding IsSelected}"
@@ -512,6 +520,7 @@
                                 </StackPanel>
                               </Grid>
                             </Grid>
+                            </Panel>
                           </Border>
                         </DataTemplate>
                       </ItemsControl.ItemTemplate>
@@ -536,8 +545,18 @@
             <ItemsControl ItemsSource="{Binding VisibleLines}">
               <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="vm:BudgetLineViewModel">
-                  <Border Classes="item-row" Classes.editing="{Binding IsEditing}" Tag="{Binding Id}" Background="Transparent" Padding="18,10" BorderBrush="#EFEAE0" BorderThickness="0,1,0,0">
-                    <Grid ColumnDefinitions="1.7*,0.85*,0.95*,0.9*,0.95*,Auto">
+                  <Border Classes="item-row" Classes.editing="{Binding IsEditing}" Tag="{Binding Id}" Padding="0" BorderThickness="0,1,0,0">
+                    <Panel>
+                      <Border Classes="edit-outline"
+                              IsVisible="{Binding IsEditing}"
+                              IsHitTestVisible="False" />
+                      <Border Classes="edit-accent"
+                              IsVisible="{Binding IsEditing}"
+                              Width="4"
+                              HorizontalAlignment="Left"
+                              VerticalAlignment="Stretch"
+                              IsHitTestVisible="False" />
+                    <Grid Margin="18,10" ColumnDefinitions="1.7*,0.85*,0.95*,0.9*,0.95*,Auto">
                       <TextBlock Text="{Binding Name}" VerticalAlignment="Center" FontWeight="SemiBold" />
                       <TextBlock Grid.Column="1" Text="{Binding WeeklyText}" Classes="money" HorizontalAlignment="Right" VerticalAlignment="Center" />
                       <TextBlock Grid.Column="2" Text="{Binding FortnightlyText}" Classes="money" HorizontalAlignment="Right" VerticalAlignment="Center" />
@@ -566,6 +585,7 @@
                         </StackPanel>
                       </Grid>
                     </Grid>
+                    </Panel>
                   </Border>
                 </DataTemplate>
               </ItemsControl.ItemTemplate>

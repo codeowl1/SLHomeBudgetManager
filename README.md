@@ -215,12 +215,21 @@ dotnet run --project src/SLHomeBudgetManager/SLHomeBudgetManager.csproj -- --ver
 - After the first connect, choose **Create new shared budget** or **Open a budget shared with me**.
 - **Share with…** grants writer access and lets Google email the other person.
 - While connected, the active store is the Drive file, with a local cache for offline use. Saves merge concurrent item edits, and a small sync status appears under **Settings**.
+- After an update or restart, the app restores the Drive transport from the saved refresh token and `drive-sync.json`, so sync resumes without connecting again.
+- If the saved connection is still marked connected but the refresh token is missing or revoked, Cloud Sync shows **Reconnect Google Drive** instead of a generic **Error**.
+- If Drive was never connected, the app does not poll, does not log a sync error, and shows no sync status under **Settings**.
 - **Disconnect** returns to the local file and keeps a copy of the latest data.
 
 Verify merge, tombstones, backup overwrite, and legacy ID migration without launching the UI:
 
 ```bash
 dotnet run --project src/SLHomeBudgetManager/SLHomeBudgetManager.csproj -- --verify-sync
+```
+
+Verify that a restart restores the Drive session, a missing token asks to reconnect, and a never-connected poll stays quiet:
+
+```bash
+dotnet run --project src/SLHomeBudgetManager/SLHomeBudgetManager.csproj -- --verify-drive-session
 ```
 
 Verify the unconfigured Cloud Sync tab shows the muted message once, keeps **Connect Google Drive** disabled, and leaves configured connect behaviour unchanged:

@@ -169,7 +169,7 @@ public sealed class MainWindowViewModel : ViewModelBase
         CancelClearLogCommand = new RelayCommand(_ => IsClearLogConfirmVisible = false);
         ConfirmClearLogCommand = new RelayCommand(_ => ConfirmClearLog());
         ConnectGoogleDriveCommand = new RelayCommand(_ => _ = ConnectGoogleDriveAsync(), _ => CanConnectGoogleDrive);
-        DisconnectGoogleDriveCommand = new RelayCommand(DisconnectGoogleDrive, _ => IsDriveConnected && !_isDriveBusy);
+        DisconnectGoogleDriveCommand = new RelayCommand(DisconnectGoogleDrive, _ => (IsDriveConnected || NeedsDriveReconnect) && !_isDriveBusy);
         CreateSharedBudgetCommand = new RelayCommand(_ => _ = CreateSharedBudgetAsync(), _ => !_isDriveBusy);
         OpenSharedBudgetCommand = new RelayCommand(_ => _ = OpenSharedBudgetAsync(), _ => !_isDriveBusy);
         CloseDriveChoiceCommand = new RelayCommand(CloseDriveChoice);
@@ -358,6 +358,8 @@ public sealed class MainWindowViewModel : ViewModelBase
     internal event EventHandler? LoadBackupRequested;
 
     internal event EventHandler? CopyLogRequested;
+
+    internal event EventHandler? DriveSyncActiveChanged;
 
     internal event EventHandler? CloseWindowRequested;
 
@@ -706,11 +708,15 @@ public sealed class MainWindowViewModel : ViewModelBase
 
     public bool IsDriveConnected => _sync?.IsConnected == true || _previewDriveConnected;
 
-    public bool IsDriveDisconnected => !IsDriveConnected;
+    public bool NeedsDriveReconnect => _sync?.NeedsReconnect == true && !_previewDriveConnected;
+
+    public bool IsDriveDisconnected => !IsDriveConnected && !NeedsDriveReconnect;
 
     public bool HasGoogleSession => _sync?.HasGoogleSession == true || _previewDriveConnected;
 
-    public bool ShowDriveChoiceActions => HasGoogleSession && !IsDriveConnected;
+    public bool ShowDriveChoiceActions => HasGoogleSession && !IsDriveConnected && !NeedsDriveReconnect;
+
+    public bool IsDriveSyncActive => IsDriveConnected;
 
     public string DriveAccountEmail
     {
@@ -733,9 +739,9 @@ public sealed class MainWindowViewModel : ViewModelBase
 
     public bool HasDriveStatusText => !string.IsNullOrWhiteSpace(_driveStatusText);
 
-    public bool ShowSidebarSyncStatus => IsDriveConnected && HasDriveStatusText;
+    public bool ShowSidebarSyncStatus => (IsDriveConnected || NeedsDriveReconnect) && HasDriveStatusText;
 
-    public bool DriveStatusIsError => _sync?.Status == DriveSyncStatus.Error || _previewDriveError;
+    public bool DriveStatusIsError => (_sync?.IsConnected == true && _sync.Status == DriveSyncStatus.Error) || _previewDriveError;
 
     public string DriveErrorText
     {
@@ -982,6 +988,11 @@ public sealed class MainWindowViewModel : ViewModelBase
             _store?.Save(_archive);
             RefreshDriveState();
             return;
+        }
+
+        if (!_sync.HasTransport)
+        {
+            _sync.RestoreSession();
         }
 
         _ = SaveConnectedAsync(overwriteRemote);
@@ -2001,8 +2012,9 @@ public sealed class MainWindowViewModel : ViewModelBase
 
     private async Task SaveConnectedAsync(bool overwriteRemote)
     {
-        if (_sync is null)
+        if (_sync is null || !_sync.IsConnected)
         {
+            RefreshDriveState();
             return;
         }
 
@@ -2033,6 +2045,7 @@ public sealed class MainWindowViewModel : ViewModelBase
     {
         if (_sync is null || !_sync.IsConnected)
         {
+            RefreshDriveState();
             return;
         }
 
@@ -2073,25 +2086,40 @@ public sealed class MainWindowViewModel : ViewModelBase
         }
 
         DriveAccountEmail = _sync?.AccountEmail ?? string.Empty;
-        DriveErrorText = _sync?.Status == DriveSyncStatus.Error ? (_sync.LastError ?? "Sync error") : string.Empty;
-        DriveStatusText = _sync?.Status switch
+        if (_sync?.NeedsReconnect == true)
         {
-            DriveSyncStatus.Synced => "Synced",
-            DriveSyncStatus.Syncing => "Syncing…",
-            DriveSyncStatus.Offline => "Offline",
-            DriveSyncStatus.Error => "Error",
-            _ => string.Empty
-        };
+            DriveErrorText = "Reconnect Google Drive.";
+            DriveStatusText = "Reconnect";
+            RaiseDriveState();
+            return;
+        }
+
+        DriveErrorText = _sync?.IsConnected == true && _sync.Status == DriveSyncStatus.Error
+            ? (_sync.LastError ?? "Sync error")
+            : string.Empty;
+        DriveStatusText = _sync?.IsConnected == true
+            ? _sync.Status switch
+            {
+                DriveSyncStatus.Synced => "Synced",
+                DriveSyncStatus.Syncing => "Syncing…",
+                DriveSyncStatus.Offline => "Offline",
+                DriveSyncStatus.Error => "Error",
+                _ => string.Empty
+            }
+            : string.Empty;
         RaiseDriveState();
     }
 
     private void RaiseDriveState()
     {
         OnPropertyChanged(nameof(IsDriveConnected));
+        OnPropertyChanged(nameof(NeedsDriveReconnect));
         OnPropertyChanged(nameof(IsDriveDisconnected));
         OnPropertyChanged(nameof(HasGoogleSession));
         OnPropertyChanged(nameof(ShowDriveChoiceActions));
+        OnPropertyChanged(nameof(IsDriveSyncActive));
         OnPropertyChanged(nameof(ShowSidebarSyncStatus));
+        DriveSyncActiveChanged?.Invoke(this, EventArgs.Empty);
         OnPropertyChanged(nameof(DriveStatusIsError));
         OnPropertyChanged(nameof(IsDriveBuildConfigured));
         OnPropertyChanged(nameof(ShowDriveUnconfiguredMessage));

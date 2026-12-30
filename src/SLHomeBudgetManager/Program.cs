@@ -71,6 +71,11 @@ internal static class Program
             return ResetVerifier.Run();
         }
 
+        if (HasFlag(args, "--verify-drive-session"))
+        {
+            return DriveSessionVerifier.Run();
+        }
+
         AppInstanceMutex.Acquire();
         BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
         return 0;

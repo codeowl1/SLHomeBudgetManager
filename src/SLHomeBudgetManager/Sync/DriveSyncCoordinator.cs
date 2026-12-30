@@ -11,7 +11,8 @@ internal enum DriveSyncStatus
     Synced,
     Syncing,
     Offline,
-    Error
+    Error,
+    NeedsReconnect
 }
 
 internal sealed class DriveSyncCoordinator
@@ -29,6 +30,7 @@ internal sealed class DriveSyncCoordinator
     private string? _accessToken;
     private GoogleOAuthClient? _oauth;
     private GoogleDriveClient? _driveClient;
+    private Func<IDriveTransport>? _transportFactory;
 
     public DriveSyncCoordinator(
         BudgetStore localStore,
@@ -42,17 +44,19 @@ internal sealed class DriveSyncCoordinator
         _settingsPath = settingsPath;
         _settings = DriveSyncSettings.Load(settingsPath);
         _refreshToken = tokenStore.TryLoad();
-        Status = IsConnected ? DriveSyncStatus.Synced : DriveSyncStatus.Disconnected;
+        Status = DriveSyncStatus.Disconnected;
     }
 
     public static DriveSyncCoordinator CreateDefault(BudgetStore localStore)
     {
         var cachePath = Path.Combine(TokenProtector.DefaultDirectory, "drive-cache.json");
-        return new DriveSyncCoordinator(
+        var coordinator = new DriveSyncCoordinator(
             localStore,
             new BudgetStore(cachePath),
             DriveTokenStore.CreateDefault(),
             DriveSyncSettings.DefaultPath);
+        coordinator.RestoreSession();
+        return coordinator;
     }
 
     public DriveSyncStatus Status { get; private set; }
@@ -61,7 +65,16 @@ internal sealed class DriveSyncCoordinator
 
     public bool IsConnected => _settings.Connected && !string.IsNullOrWhiteSpace(_settings.FileId) && !string.IsNullOrWhiteSpace(_refreshToken);
 
+    public bool NeedsReconnect
+        => _settings.Connected
+            && !string.IsNullOrWhiteSpace(_settings.FileId)
+            && (string.IsNullOrWhiteSpace(_refreshToken) || Status == DriveSyncStatus.NeedsReconnect);
+
     public bool HasGoogleSession => !string.IsNullOrWhiteSpace(_refreshToken);
+
+    internal bool HasTransport => _transport is not null;
+
+    internal void UseTransportFactory(Func<IDriveTransport> factory) => _transportFactory = factory;
 
     public string? AccountEmail => _settings.AccountEmail;
 
@@ -80,6 +93,28 @@ internal sealed class DriveSyncCoordinator
         _refreshToken = refreshToken;
         _settings.AccountEmail = email;
         _tokenStore.Save(refreshToken);
+    }
+
+    public void RestoreSession()
+    {
+        if (!_settings.Connected || string.IsNullOrWhiteSpace(_settings.FileId))
+        {
+            Status = DriveSyncStatus.Disconnected;
+            LastError = null;
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(_refreshToken))
+        {
+            ClearTransport();
+            Status = DriveSyncStatus.NeedsReconnect;
+            LastError = "Reconnect Google Drive.";
+            return;
+        }
+
+        EnsureTransport();
+        Status = DriveSyncStatus.Synced;
+        LastError = null;
     }
 
     public async Task ConnectGoogleAsync(CancellationToken cancellationToken)
@@ -162,7 +197,7 @@ internal sealed class DriveSyncCoordinator
         if (!IsConnected)
         {
             _localStore.Save(archive);
-            Status = DriveSyncStatus.Disconnected;
+            Status = NeedsReconnect ? DriveSyncStatus.NeedsReconnect : DriveSyncStatus.Disconnected;
             return archive;
         }
 
@@ -180,6 +215,12 @@ internal sealed class DriveSyncCoordinator
     {
         if (!IsConnected)
         {
+            if (NeedsReconnect)
+            {
+                Status = DriveSyncStatus.NeedsReconnect;
+                LastError = "Reconnect Google Drive.";
+            }
+
             return null;
         }
 
@@ -209,6 +250,12 @@ internal sealed class DriveSyncCoordinator
         }
         catch (Exception ex)
         {
+            if (IsReconnectFailure(ex))
+            {
+                MarkNeedsReconnect(ex);
+                return null;
+            }
+
             Status = DriveSyncStatus.Error;
             LastError = ex.Message;
             AppLog.Error("Drive sync: poll failed.", ex);
@@ -229,12 +276,18 @@ internal sealed class DriveSyncCoordinator
         _tokenStore.Clear();
         _refreshToken = null;
         _accessToken = null;
+        ClearTransport();
         Status = DriveSyncStatus.Disconnected;
         LastError = null;
     }
 
     private async Task<BudgetArchive> PushAsync(BudgetArchive archive, bool overwriteRemote, CancellationToken cancellationToken)
     {
+        if (!IsConnected)
+        {
+            return archive;
+        }
+
         try
         {
             var transport = RequireTransport();
@@ -270,6 +323,12 @@ internal sealed class DriveSyncCoordinator
         }
         catch (Exception ex)
         {
+            if (IsReconnectFailure(ex))
+            {
+                MarkNeedsReconnect(ex);
+                return archive;
+            }
+
             Status = DriveSyncStatus.Error;
             LastError = ex.Message;
             AppLog.Error("Drive sync: upload failed.", ex);
@@ -304,7 +363,52 @@ internal sealed class DriveSyncCoordinator
     }
 
     private IDriveTransport RequireTransport()
-        => _transport ?? throw new InvalidOperationException("Google Drive is not connected.");
+    {
+        EnsureTransport();
+        return _transport ?? throw new InvalidOperationException("Google Drive is not connected.");
+    }
+
+    private void EnsureTransport()
+    {
+        if (_transport is not null || !IsConnected)
+        {
+            return;
+        }
+
+        if (_transportFactory is not null)
+        {
+            _transport = _transportFactory();
+            return;
+        }
+
+        _driveClient?.Dispose();
+        _driveClient = new GoogleDriveClient(GetAccessTokenAsync);
+        _transport = _driveClient;
+    }
+
+    private void ClearTransport()
+    {
+        _driveClient?.Dispose();
+        _driveClient = null;
+        _transport = null;
+    }
+
+    private void MarkNeedsReconnect(Exception exception)
+    {
+        ClearTransport();
+        Status = DriveSyncStatus.NeedsReconnect;
+        LastError = "Reconnect Google Drive.";
+        AppLog.Error("Drive sync: the saved Google Drive session needs to be reconnected.", exception);
+    }
+
+    private static bool IsReconnectFailure(Exception exception)
+    {
+        var message = exception.Message ?? string.Empty;
+        return message.Contains("refresh", StringComparison.OrdinalIgnoreCase)
+            || message.Contains("invalid_grant", StringComparison.OrdinalIgnoreCase)
+            || message.Contains("Reconnect Google Drive", StringComparison.OrdinalIgnoreCase)
+            || message.Contains("not connected", StringComparison.OrdinalIgnoreCase);
+    }
 
     private async Task<string> GetAccessTokenAsync(CancellationToken cancellationToken)
     {
@@ -315,11 +419,19 @@ internal sealed class DriveSyncCoordinator
 
         if (string.IsNullOrWhiteSpace(_refreshToken))
         {
-            throw new InvalidOperationException("Google Drive is not connected.");
+            throw new InvalidOperationException("Reconnect Google Drive.");
         }
 
         _oauth ??= new GoogleOAuthClient();
-        _accessToken = await _oauth.RefreshAccessTokenAsync(_refreshToken, cancellationToken).ConfigureAwait(false);
-        return _accessToken;
+        try
+        {
+            _accessToken = await _oauth.RefreshAccessTokenAsync(_refreshToken, cancellationToken).ConfigureAwait(false);
+            return _accessToken;
+        }
+        catch (Exception ex)
+        {
+            MarkNeedsReconnect(ex);
+            throw;
+        }
     }
 }

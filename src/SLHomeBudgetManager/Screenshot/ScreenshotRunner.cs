@@ -120,6 +120,7 @@ internal static class ScreenshotRunner
             }
         });
         Capture(outputDir, "dashboard", "sidebar-settings.png", 1440, 980);
+        Capture(outputDir, "dashboard", "sidebar-settings-disconnected.png", 1440, 980);
         Capture(outputDir, "dashboard", "sidebar-settings-min.png", 1180, 760);
         Capture(outputDir, "dashboard", "sidebar-settings-synced.png", 1440, 980, window =>
         {

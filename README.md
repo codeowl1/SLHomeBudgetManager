@@ -184,7 +184,7 @@ dotnet run --project src/SLHomeBudgetManager/SLHomeBudgetManager.csproj -- --ver
 
 ## Backup and restore
 
-The **Settings** button in the left sidebar opens a centred modal with **Backup**, **Cloud Sync**, **Log**, and **Reset** tabs. The **Backup** tab can save the complete multi-year budget store to a JSON file and restore from a previously saved backup.
+The **Settings** button in the left sidebar opens a centred modal with **Backup**, **Cloud Sync**, **Log**, **Reset**, and **About** tabs. The **Backup** tab can save the complete multi-year budget store to a JSON file and restore from a previously saved backup. The **About** tab shows the product name, installed version, and buttons that open the Website and Releases page.
 
 - **Back up data** opens a save dialog with the suggested name `SLHomeBudget-Backup-yyyy-MM-dd.json` and writes pretty-printed JSON for `activeYear` plus every saved year, including categories, items, subcategories, and per-category subcategory toggles.
 - **Load backup** opens a JSON file, validates it first, and leaves the current budget untouched if the file is unreadable or missing required budget data. Multi-year backups restore every saved year. Single-year backup files from v0.1.13 remain supported and load as one yearly snapshot.
@@ -198,6 +198,12 @@ The **Reset** tab has three actions. Each one asks for confirmation, suggests ba
 - **Clear items and user-created subcategories** deletes every item in every year, removes user-created subcategories, and restores the default subcategories, names, colours, and toggles. Years stay, and the sample-data banner stays hidden.
 
 If Google Drive sync is connected, the confirmation says the shared Drive copy will also change. Resets write tombstones and `updatedAt` stamps so other devices do not resurrect deleted items, years, or subcategories.
+
+Verify the About tab shows the product name, installed version, app icon, and GitHub buttons, and that all five Settings tabs fit on one row:
+
+```bash
+dotnet run --project src/SLHomeBudgetManager/SLHomeBudgetManager.csproj -- --verify-about
+```
 
 Verify sample reset, clear items, factory subcategory reset, unsaved-changes guards, and sync tombstones:
 

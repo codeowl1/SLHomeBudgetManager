@@ -464,6 +464,17 @@
                             IsVisible="{Binding SettingsResetTab}" />
                   </StackPanel>
                 </Button>
+                <Button Classes="settings-tab"
+                        Classes.selected="{Binding SettingsAboutTab}"
+                        Command="{Binding SelectAboutTabCommand}"
+                        AutomationProperties.Name="About">
+                  <StackPanel Spacing="6">
+                    <TextBlock Text="About" />
+                    <Border Height="2"
+                            Background="#1C2830"
+                            IsVisible="{Binding SettingsAboutTab}" />
+                  </StackPanel>
+                </Button>
               </StackPanel>
               <Border Height="1" Background="#E4DDD0" />
             </StackPanel>
@@ -676,6 +687,38 @@
                       HorizontalContentAlignment="Center"
                       AutomationProperties.Name="Clear items and user-created subcategories" />
             </StackPanel>
+          </StackPanel>
+
+          <StackPanel Spacing="14" IsVisible="{Binding SettingsAboutTab}">
+            <StackPanel Orientation="Horizontal" Spacing="14">
+              <Image Source="avares://SLHomeBudgetManager/Assets/app-icon.png"
+                     Width="48"
+                     Height="48"
+                     AutomationProperties.Name="App icon" />
+              <StackPanel Spacing="4" VerticalAlignment="Center">
+                <TextBlock Text="{Binding ProductName}"
+                           FontSize="18"
+                           FontWeight="SemiBold"
+                           Foreground="#1C2830" />
+                <TextBlock Text="{Binding AboutVersionDisplay}"
+                           Classes="muted" />
+              </StackPanel>
+            </StackPanel>
+            <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+              <Button Classes="primary"
+                      Content="Website"
+                      Command="{Binding OpenGitHubPageCommand}"
+                      HorizontalAlignment="Stretch"
+                      HorizontalContentAlignment="Center"
+                      AutomationProperties.Name="Website" />
+              <Button Grid.Column="1"
+                      Classes="ghost"
+                      Content="Releases"
+                      Command="{Binding OpenReleasesPageCommand}"
+                      HorizontalAlignment="Stretch"
+                      HorizontalContentAlignment="Center"
+                      AutomationProperties.Name="Releases" />
+            </Grid>
           </StackPanel>
         </StackPanel>
       </Border>

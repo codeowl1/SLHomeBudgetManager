@@ -182,6 +182,13 @@ internal static class ScreenshotRunner
                 vm.OpenClearLogCommand.Execute(null);
             }
         });
+        Capture(outputDir, "dashboard", "settings-about-tab.png", 1440, 980, window =>
+        {
+            if (window.DataContext is MainWindowViewModel vm)
+            {
+                vm.ShowPreviewAboutTab();
+            }
+        });
         Capture(outputDir, "dashboard", "settings-reset-tab.png", 1440, 980, window =>
         {
             if (window.DataContext is MainWindowViewModel vm)

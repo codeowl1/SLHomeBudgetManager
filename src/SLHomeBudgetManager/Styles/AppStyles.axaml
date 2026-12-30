@@ -227,7 +227,7 @@
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="BorderThickness" Value="0" />
     <Setter Property="Padding" Value="2,8,2,10" />
-    <Setter Property="Margin" Value="0,0,18,0" />
+    <Setter Property="Margin" Value="0,0,14,0" />
     <Setter Property="Foreground" Value="#6B7780" />
     <Setter Property="FontSize" Value="14" />
     <Setter Property="FontWeight" Value="SemiBold" />

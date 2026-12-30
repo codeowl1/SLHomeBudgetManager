@@ -86,6 +86,11 @@ internal static class Program
             return SyncStatusVerifier.Run();
         }
 
+        if (HasFlag(args, "--verify-about"))
+        {
+            return AboutVerifier.Run();
+        }
+
         AppInstanceMutex.Acquire();
         BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
         return 0;

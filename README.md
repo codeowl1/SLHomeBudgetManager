@@ -232,6 +232,12 @@ Verify two devices converge after resets, Dismiss, Start Fresh, and Load backup,
 dotnet run --project src/SLHomeBudgetManager/SLHomeBudgetManager.csproj -- --verify-sync-convergence
 ```
 
+Verify that Dismiss, save, Sync now, and a failing push all leave a settled sync status:
+
+```bash
+dotnet run --project src/SLHomeBudgetManager/SLHomeBudgetManager.csproj -- --verify-sync-status
+```
+
 Verify that a restart restores the Drive session, a missing token asks to reconnect, and a never-connected sync stays quiet:
 
 ```bash

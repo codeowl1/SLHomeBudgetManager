@@ -600,7 +600,7 @@
                      ScrollViewer.VerticalScrollBarVisibility="Auto"
                      ScrollViewer.HorizontalScrollBarVisibility="Auto"
                      AutomationProperties.Name="Application log" />
-            <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+            <Grid ColumnDefinitions="*,*,*" ColumnSpacing="8">
               <Button Classes="primary"
                       Content="Copy"
                       Command="{Binding CopyLogCommand}"
@@ -609,12 +609,23 @@
                       AutomationProperties.Name="Copy log" />
               <Button Grid.Column="1"
                       Classes="ghost"
+                      Content="Save as file…"
+                      Command="{Binding SaveLogCommand}"
+                      HorizontalAlignment="Stretch"
+                      HorizontalContentAlignment="Center"
+                      AutomationProperties.Name="Save log as file" />
+              <Button Grid.Column="2"
+                      Classes="ghost"
                       Content="Clear log"
                       Command="{Binding OpenClearLogCommand}"
                       HorizontalAlignment="Stretch"
                       HorizontalContentAlignment="Center"
                       AutomationProperties.Name="Clear log" />
             </Grid>
+            <TextBlock Text="{Binding LogSaveStatusText}"
+                       IsVisible="{Binding HasLogSaveStatusText}"
+                       Classes="muted"
+                       TextWrapping="Wrap" />
           </StackPanel>
 
           <StackPanel Spacing="14" IsVisible="{Binding SettingsResetTab}">

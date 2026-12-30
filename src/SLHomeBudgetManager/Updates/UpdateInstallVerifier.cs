@@ -233,6 +233,7 @@ internal static class UpdateInstallVerifier
             failures += Expect(!vm.SettingsBackupTab && !vm.SettingsCloudSyncTab, "selecting Log hides the other Settings tabs");
             failures += Expect(vm.LogText.Contains("sample log line", StringComparison.Ordinal), "Log tab shows the current log contents");
             failures += Expect(FindButton(window, "Copy log") is not null, "Log tab shows Copy");
+            failures += Expect(FindButton(window, "Save log as file") is not null, "Log tab shows Save as file");
             failures += Expect(FindButton(window, "Clear log") is not null, "Log tab shows Clear log");
             failures += Expect(FindLogBox(window) is not null, "Log tab shows a read-only log view");
 

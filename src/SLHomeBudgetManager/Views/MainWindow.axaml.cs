@@ -38,6 +38,7 @@ public partial class MainWindow : Window
             _viewModel.ExportBackupRequested -= OnExportBackupRequested;
             _viewModel.LoadBackupRequested -= OnLoadBackupRequested;
             _viewModel.CopyLogRequested -= OnCopyLogRequested;
+            _viewModel.SaveLogRequested -= OnSaveLogRequested;
             _viewModel.PropertyChanged -= OnViewModelPropertyChanged;
             _viewModel.CloseWindowRequested -= OnCloseWindowRequested;
         }
@@ -48,6 +49,7 @@ public partial class MainWindow : Window
             _viewModel.ExportBackupRequested += OnExportBackupRequested;
             _viewModel.LoadBackupRequested += OnLoadBackupRequested;
             _viewModel.CopyLogRequested += OnCopyLogRequested;
+            _viewModel.SaveLogRequested += OnSaveLogRequested;
             _viewModel.PropertyChanged += OnViewModelPropertyChanged;
             _viewModel.CloseWindowRequested += OnCloseWindowRequested;
         }
@@ -707,6 +709,58 @@ public partial class MainWindow : Window
 
         var text = vm.LogText == "No log entries yet." ? string.Empty : vm.LogText;
         await clipboard.SetTextAsync(text);
+    }
+
+    private async void OnSaveLogRequested(object? sender, EventArgs e)
+    {
+        await SaveLogAsync();
+    }
+
+    internal async Task SaveLogAsync()
+    {
+        if (DataContext is not MainWindowViewModel vm)
+        {
+            return;
+        }
+
+        try
+        {
+            var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+            {
+                Title = "Save log",
+                SuggestedFileName = AppLog.SuggestedSaveFileName(),
+                DefaultExtension = "txt",
+                FileTypeChoices =
+                [
+                    new FilePickerFileType("Text log")
+                    {
+                        Patterns = ["*.txt"],
+                        MimeTypes = ["text/plain"]
+                    }
+                ]
+            });
+
+            if (file is null)
+            {
+                return;
+            }
+
+            var text = vm.CreateLogSaveText();
+            await using var stream = await file.OpenWriteAsync();
+            if (stream.CanSeek)
+            {
+                stream.SetLength(0);
+            }
+
+            await using var writer = new StreamWriter(stream, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false), leaveOpen: true);
+            await writer.WriteAsync(text);
+            await writer.FlushAsync();
+            vm.ReportLogSaved(file.Name);
+        }
+        catch (Exception)
+        {
+            vm.ReportLogSaveError("Could not save the log file.");
+        }
     }
 
     private void OnSettingsBackdropPressed(object? sender, PointerPressedEventArgs e)

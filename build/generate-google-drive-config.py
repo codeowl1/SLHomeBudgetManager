@@ -12,8 +12,6 @@ from pathlib import Path
 KEYS = (
     ("GOOGLE_DRIVE_CLIENT_ID", "clientId", "ClientId"),
     ("GOOGLE_DRIVE_CLIENT_SECRET", "clientSecret", "ClientSecret"),
-    ("GOOGLE_DRIVE_API_KEY", "apiKey", "ApiKey"),
-    ("GOOGLE_DRIVE_PROJECT_NUMBER", "projectNumber", "ProjectNumber"),
 )
 
 

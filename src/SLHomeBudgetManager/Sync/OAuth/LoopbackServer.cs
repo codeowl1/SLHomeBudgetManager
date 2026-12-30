@@ -22,9 +22,35 @@ internal sealed class LoopbackServer : IDisposable
 
     public async Task<LoopbackRequest> WaitForRequestAsync(CancellationToken cancellationToken)
     {
+        var request = await TryWaitForRequestAsync(cancellationToken).ConfigureAwait(false);
+        return request ?? throw new IOException("The browser closed the loopback connection.");
+    }
+
+    public async Task<LoopbackRequest?> TryWaitForRequestAsync(CancellationToken cancellationToken)
+    {
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _cts.Token);
         var client = await _listener.AcceptTcpClientAsync(linked.Token).ConfigureAwait(false);
-        return await ReadRequestAsync(client, linked.Token).ConfigureAwait(false);
+        try
+        {
+            using var readTimeout = CancellationTokenSource.CreateLinkedTokenSource(linked.Token);
+            readTimeout.CancelAfter(TimeSpan.FromSeconds(5));
+            return await ReadRequestAsync(client, readTimeout.Token).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested && !_cts.IsCancellationRequested)
+        {
+            client.Dispose();
+            return null;
+        }
+        catch (IOException)
+        {
+            client.Dispose();
+            return null;
+        }
+        catch (SocketException)
+        {
+            client.Dispose();
+            return null;
+        }
     }
 
     public void Dispose()

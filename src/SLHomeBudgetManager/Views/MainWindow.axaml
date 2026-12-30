@@ -526,6 +526,17 @@
                     AutomationProperties.Name="Connect Google Drive"
                     HorizontalAlignment="Stretch"
                     HorizontalContentAlignment="Center" />
+            <StackPanel Spacing="8" IsVisible="{Binding IsDriveInteractiveWait}">
+              <TextBlock Text="{Binding DriveInteractiveWaitText}"
+                         Classes="muted"
+                         TextWrapping="Wrap" />
+              <Button Classes="ghost"
+                      Content="Cancel"
+                      Command="{Binding CancelDriveInteractiveCommand}"
+                      AutomationProperties.Name="Cancel Google Drive sign-in"
+                      HorizontalAlignment="Stretch"
+                      HorizontalContentAlignment="Center" />
+            </StackPanel>
             <StackPanel Spacing="8" IsVisible="{Binding NeedsDriveReconnect}">
               <TextBlock Text="{Binding DriveAccountEmail}"
                          FontWeight="SemiBold"
@@ -745,7 +756,7 @@
             <TextBlock Text="Choose a shared budget"
                        Classes="modal-title"
                        TextWrapping="Wrap" />
-            <TextBlock Text="Create a new shared file from this computer, or open a budget someone already shared with you."
+            <TextBlock Text="Create a new shared file from this computer, or open a budget someone already shared with you. Google sign-in starts after you choose."
                        Classes="muted"
                        TextWrapping="Wrap" />
           </StackPanel>

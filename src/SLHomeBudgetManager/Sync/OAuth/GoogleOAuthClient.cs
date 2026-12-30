@@ -14,10 +14,18 @@ internal sealed class GoogleOAuthSession
     public string? Email { get; init; }
 }
 
+internal sealed class GoogleOAuthPickResult
+{
+    public required GoogleOAuthSession Session { get; init; }
+
+    public required string FileId { get; init; }
+}
+
 internal sealed class GoogleOAuthClient : IDisposable
 {
     public const string DriveFileScope = "https://www.googleapis.com/auth/drive.file";
-    public const string Scope = "openid email " + DriveFileScope;
+    public const string Scope = GoogleOAuthProtocol.ConnectScope;
+    internal static readonly TimeSpan InteractiveTimeout = TimeSpan.FromMinutes(5);
 
     private readonly HttpClient _httpClient;
     private readonly bool _ownsClient;
@@ -35,56 +43,12 @@ internal sealed class GoogleOAuthClient : IDisposable
 
     public async Task<GoogleOAuthSession> ConnectAsync(CancellationToken cancellationToken)
     {
-        if (!GoogleDriveBuildConfig.IsConfigured)
-        {
-            throw new InvalidOperationException("Google Drive sync isn't configured in this build.");
-        }
-
-        using var server = new LoopbackServer();
-        var verifier = Pkce.CreateVerifier();
-        var challenge = Pkce.CreateChallenge(verifier);
-        var state = Pkce.CreateState();
-        var redirect = server.Origin + "/";
-        var authUrl = "https://accounts.google.com/o/oauth2/v2/auth"
-            + "?client_id=" + Uri.EscapeDataString(GoogleDriveBuildConfig.ClientId)
-            + "&redirect_uri=" + Uri.EscapeDataString(redirect)
-            + "&response_type=code"
-            + "&scope=" + Uri.EscapeDataString(Scope)
-            + "&code_challenge=" + Uri.EscapeDataString(challenge)
-            + "&code_challenge_method=S256"
-            + "&state=" + Uri.EscapeDataString(state)
-            + "&access_type=offline"
-            + "&prompt=consent";
-
-        BrowserLauncher.Open(authUrl);
-
-        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        timeout.CancelAfter(TimeSpan.FromMinutes(3));
-        using var request = await server.WaitForRequestAsync(timeout.Token).ConfigureAwait(false);
-        var error = request.QueryValue("error");
-        var code = request.QueryValue("code");
-        var returnedState = request.QueryValue("state");
-        if (!string.IsNullOrWhiteSpace(error) || string.IsNullOrWhiteSpace(code) || !string.Equals(returnedState, state, StringComparison.Ordinal))
-        {
-            await request.WriteHtmlAsync(ClosePage("Google sign-in was cancelled or failed. You can close this tab.")).ConfigureAwait(false);
-            throw new InvalidOperationException("Google sign-in was cancelled or failed.");
-        }
-
-        await request.WriteHtmlAsync(ClosePage("SL Home Budget Manager is connected. You can close this tab.")).ConfigureAwait(false);
-        var tokens = await ExchangeCodeAsync(code, verifier, redirect, timeout.Token).ConfigureAwait(false);
-        if (string.IsNullOrWhiteSpace(tokens.AccessToken) || string.IsNullOrWhiteSpace(tokens.RefreshToken))
-        {
-            throw new InvalidOperationException("Google did not return a refresh token.");
-        }
-
-        var email = ReadEmail(tokens.IdToken) ?? await FetchEmailAsync(tokens.AccessToken, timeout.Token).ConfigureAwait(false);
-        return new GoogleOAuthSession
-        {
-            AccessToken = tokens.AccessToken,
-            RefreshToken = tokens.RefreshToken,
-            Email = email
-        };
+        var result = await AuthorizeAsync(picker: false, cancellationToken).ConfigureAwait(false);
+        return result.Session;
     }
+
+    public Task<GoogleOAuthPickResult> PickSharedFileAsync(CancellationToken cancellationToken)
+        => AuthorizeAsync(picker: true, cancellationToken);
 
     public async Task<string> RefreshAccessTokenAsync(string refreshToken, CancellationToken cancellationToken)
     {
@@ -114,6 +78,104 @@ internal sealed class GoogleOAuthClient : IDisposable
         }
     }
 
+    private async Task<GoogleOAuthPickResult> AuthorizeAsync(bool picker, CancellationToken cancellationToken)
+    {
+        if (!GoogleDriveBuildConfig.IsConfigured)
+        {
+            throw new InvalidOperationException("Google Drive sync isn't configured in this build.");
+        }
+
+        using var server = new LoopbackServer();
+        var verifier = Pkce.CreateVerifier();
+        var challenge = Pkce.CreateChallenge(verifier);
+        var state = Pkce.CreateState();
+        var redirect = server.Origin + "/";
+        var authUrl = picker
+            ? GoogleOAuthProtocol.CreatePickerAuthorizeUrl(GoogleDriveBuildConfig.ClientId, redirect, challenge, state)
+            : GoogleOAuthProtocol.CreateConnectAuthorizeUrl(GoogleDriveBuildConfig.ClientId, redirect, challenge, state);
+
+        BrowserLauncher.Open(authUrl);
+
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        timeout.CancelAfter(InteractiveTimeout);
+        var callback = await WaitForCallbackAsync(server, state, picker, timeout.Token).ConfigureAwait(false);
+        using var network = CancellationTokenSource.CreateLinkedTokenSource(timeout.Token);
+        network.CancelAfter(TimeSpan.FromSeconds(30));
+        var tokens = await ExchangeCodeAsync(callback.Code!, verifier, redirect, network.Token).ConfigureAwait(false);
+        if (string.IsNullOrWhiteSpace(tokens.AccessToken) || string.IsNullOrWhiteSpace(tokens.RefreshToken))
+        {
+            throw new InvalidOperationException("Google did not return a refresh token.");
+        }
+
+        var email = ReadEmail(tokens.IdToken)
+            ?? await FetchEmailAsync(tokens.AccessToken, network.Token).ConfigureAwait(false);
+        var session = new GoogleOAuthSession
+        {
+            AccessToken = tokens.AccessToken,
+            RefreshToken = tokens.RefreshToken,
+            Email = email
+        };
+        return new GoogleOAuthPickResult
+        {
+            Session = session,
+            FileId = callback.FileId ?? string.Empty
+        };
+    }
+
+    internal static async Task<GoogleOAuthCallbackResult> WaitForCallbackAsync(
+        LoopbackServer server,
+        string expectedState,
+        bool requirePickedFile,
+        CancellationToken cancellationToken)
+    {
+        while (true)
+        {
+            LoopbackRequest? request;
+            try
+            {
+                request = await server.TryWaitForRequestAsync(cancellationToken).ConfigureAwait(false);
+            }
+            catch (IOException)
+            {
+                continue;
+            }
+
+            if (request is null)
+            {
+                continue;
+            }
+
+            using (request)
+            {
+                if (!GoogleOAuthProtocol.LooksLikeCallback(request.Path, request.Query))
+                {
+                    await request.WriteHtmlAsync("<p>Not found.</p>", 404).ConfigureAwait(false);
+                    continue;
+                }
+
+                var parsed = GoogleOAuthProtocol.ParseCallback(request.Query);
+                var result = GoogleOAuthProtocol.Evaluate(parsed, expectedState, requirePickedFile);
+                if (result.Kind == GoogleOAuthCallbackKind.Ignore)
+                {
+                    await request.WriteHtmlAsync("<p>Waiting for Google sign-in.</p>").ConfigureAwait(false);
+                    continue;
+                }
+
+                if (result.Kind != GoogleOAuthCallbackKind.Success)
+                {
+                    await request.WriteHtmlAsync(ClosePage(result.Message + " You can close this tab.")).ConfigureAwait(false);
+                    throw new InvalidOperationException(result.Message);
+                }
+
+                await request.WriteHtmlAsync(ClosePage(
+                    requirePickedFile
+                        ? "Budget selected. You can close this tab."
+                        : "SL Home Budget Manager is connected. You can close this tab.")).ConfigureAwait(false);
+                return result;
+            }
+        }
+    }
+
     private async Task<GoogleTokenResponse> ExchangeCodeAsync(
         string code,
         string verifier,
@@ -135,7 +197,18 @@ internal sealed class GoogleOAuthClient : IDisposable
             ?? new GoogleTokenResponse();
     }
 
-    private async Task<string?> FetchEmailAsync(string accessToken, CancellationToken cancellationToken)
+    internal async Task<string?> FetchEmailAsync(string accessToken, CancellationToken cancellationToken)
+    {
+        var userInfo = await FetchUserInfoEmailAsync(accessToken, cancellationToken).ConfigureAwait(false);
+        if (!string.IsNullOrWhiteSpace(userInfo))
+        {
+            return userInfo;
+        }
+
+        return await FetchDriveEmailAsync(accessToken, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task<string?> FetchUserInfoEmailAsync(string accessToken, CancellationToken cancellationToken)
     {
         using var request = new HttpRequestMessage(HttpMethod.Get, "https://www.googleapis.com/oauth2/v2/userinfo");
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
@@ -147,6 +220,22 @@ internal sealed class GoogleOAuthClient : IDisposable
 
         var json = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
         return JsonSerializer.Deserialize(json, GoogleDriveJsonContext.Default.GoogleUserInfo)?.Email;
+    }
+
+    private async Task<string?> FetchDriveEmailAsync(string accessToken, CancellationToken cancellationToken)
+    {
+        using var request = new HttpRequestMessage(
+            HttpMethod.Get,
+            "https://www.googleapis.com/drive/v3/about?fields=user(emailAddress,displayName)");
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
+        using var response = await _httpClient.SendAsync(request, cancellationToken).ConfigureAwait(false);
+        if (!response.IsSuccessStatusCode)
+        {
+            return null;
+        }
+
+        var json = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+        return JsonSerializer.Deserialize(json, GoogleDriveJsonContext.Default.DriveAboutResponse)?.User?.EmailAddress;
     }
 
     private static string? ReadEmail(string? idToken)

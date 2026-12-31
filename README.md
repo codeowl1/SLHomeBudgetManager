@@ -170,12 +170,18 @@ Verify bulk assign, filter-stable selection, persistence, year isolation, the hi
 dotnet run --project src/SLHomeBudgetManager/SLHomeBudgetManager.csproj -- --verify-bulk-assign
 ```
 
-Dashboard **Total Remaining** figures are colour-coded by sign after rounding to cents: green (`#1F8A4C`, matching Total Income) when positive, red (`#C23B3B`, matching Total Outgoing) when negative, and the normal dark money colour (`#1C2830`) when the displayed amount is zero. The orange **Total Remaining** labels stay unchanged. The headline amount follows the selected period, and the KPI sub-values plus the Source table row update when items change. The Budget Summary subtitle is also sign-aware: a surplus keeps `Weekly surplus $X · yearly surplus $Y. Income covers outgoing with a small buffer.`, a shortfall reads `Weekly shortfall $X · yearly shortfall $Y. Outgoing is higher than income.` with unsigned amounts, and a zero remaining reads `Income exactly covers outgoing.`
+Dashboard **Total Remaining** figures are colour-coded by sign after rounding to cents: green (`#1F8A4C`, matching Total Income) when positive, red (`#C23B3B`, matching Total Outgoing) when negative, and the normal dark money colour (`#1C2830`) when the displayed amount is zero. The orange **Total Remaining** labels stay unchanged. The headline amount follows the selected period, and the KPI sub-values plus the Source table row update when items change. Each hero card's small row always shows the three periods that are not selected, in the order Weekly, Fortnightly, Monthly, Yearly. The Budget Summary subtitle is also sign-aware: a surplus keeps `Weekly surplus $X · yearly surplus $Y. Income covers outgoing with a small buffer.`, a shortfall reads `Weekly shortfall $X · yearly shortfall $Y. Outgoing is higher than income.` with unsigned amounts, and a zero remaining reads `Income exactly covers outgoing.`
 
 Verify the remaining sign-to-colour mapping without launching the UI:
 
 ```bash
 dotnet run --project src/SLHomeBudgetManager/SLHomeBudgetManager.csproj -- --verify-remaining-colour
+```
+
+Verify the hero-card period labels, the three unselected small figures, and remaining colours for Weekly, Fortnightly, Monthly, and Yearly:
+
+```bash
+dotnet run --project src/SLHomeBudgetManager/SLHomeBudgetManager.csproj -- --verify-hero-periods
 ```
 
 Unsaved add/edit item panels, and a dirty Manage subcategories **New subcategory** form, ask before leaving, including **Back up data** and **Load backup**. **Check for updates** stays unguarded. Existing subcategory rename and recolour save immediately, so they do not prompt.

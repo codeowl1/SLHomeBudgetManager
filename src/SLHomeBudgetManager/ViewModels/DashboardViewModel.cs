@@ -77,6 +77,9 @@ public sealed class DashboardViewModel : ViewModelBase
         }
 
         LivingSubcategories = new ObservableCollection<SubcategoryCardViewModel>(cards);
+        IncomeSecondaryFigures = [];
+        OutgoingSecondaryFigures = [];
+        RemainingSecondaryFigures = [];
         OpenIncomeCommand = openCategoryCommand;
         OpenLivingCommand = openCategoryCommand;
         Refresh();
@@ -91,6 +94,33 @@ public sealed class DashboardViewModel : ViewModelBase
         OutgoingHero = Outgoing.AmountFor(period);
         RemainingHero = Remaining.AmountFor(period);
         RemainingHeroBrush = Remaining.AmountBrushFor(period);
+        ReplaceSecondaryFigures(IncomeSecondaryFigures, Income, colourRemaining: false);
+        ReplaceSecondaryFigures(OutgoingSecondaryFigures, Outgoing, colourRemaining: false);
+        ReplaceSecondaryFigures(RemainingSecondaryFigures, Remaining, colourRemaining: true);
+    }
+
+    public static BudgetPeriod[] OtherPeriods(BudgetPeriod selected)
+    {
+        var others = new BudgetPeriod[3];
+        var next = 0;
+        ReadOnlySpan<BudgetPeriod> order =
+        [
+            BudgetPeriod.Weekly,
+            BudgetPeriod.Fortnightly,
+            BudgetPeriod.Monthly,
+            BudgetPeriod.Yearly
+        ];
+        for (var i = 0; i < order.Length; i++)
+        {
+            if (order[i] == selected)
+            {
+                continue;
+            }
+
+            others[next++] = order[i];
+        }
+
+        return others;
     }
 
     public void Refresh()
@@ -147,6 +177,12 @@ public sealed class DashboardViewModel : ViewModelBase
     public SummaryMetricViewModel Outgoing { get; }
 
     public SummaryMetricViewModel Remaining { get; }
+
+    public ObservableCollection<HeroSecondaryFigureViewModel> IncomeSecondaryFigures { get; }
+
+    public ObservableCollection<HeroSecondaryFigureViewModel> OutgoingSecondaryFigures { get; }
+
+    public ObservableCollection<HeroSecondaryFigureViewModel> RemainingSecondaryFigures { get; }
 
     public PeriodTotalsRowViewModel IncomeRow { get; }
 
@@ -234,5 +270,23 @@ public sealed class DashboardViewModel : ViewModelBase
     {
         get => _remainingHeroBrush;
         private set => SetProperty(ref _remainingHeroBrush, value);
+    }
+
+    private void ReplaceSecondaryFigures(
+        ObservableCollection<HeroSecondaryFigureViewModel> figures,
+        SummaryMetricViewModel metric,
+        bool colourRemaining)
+    {
+        figures.Clear();
+        var others = OtherPeriods(_period);
+        for (var i = 0; i < others.Length; i++)
+        {
+            var period = others[i];
+            var amount = metric.AmountValueFor(period);
+            figures.Add(new HeroSecondaryFigureViewModel(
+                MoneyMath.FormatPeriod(period),
+                metric.AmountFor(period),
+                colourRemaining ? RemainingColour.BrushFor(amount) : RemainingColour.ZeroBrush));
+        }
     }
 }

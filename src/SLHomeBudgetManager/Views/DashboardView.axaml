@@ -39,20 +39,21 @@
             <TextBlock Text="{Binding Income.Caption}" Classes="muted" />
             <TextBlock Text="{Binding IncomeHero}" FontSize="28" Classes="money" />
             <TextBlock Text="{Binding HeroPeriodLabel}" Classes="muted" />
-            <Grid ColumnDefinitions="*,*,*" Margin="0,6,0,0">
-              <StackPanel>
-                <TextBlock Text="Fortnightly" Classes="muted" />
-                <TextBlock Text="{Binding Income.FortnightlyText}" Classes="money" />
-              </StackPanel>
-              <StackPanel Grid.Column="1">
-                <TextBlock Text="Monthly" Classes="muted" />
-                <TextBlock Text="{Binding Income.MonthlyText}" Classes="money" />
-              </StackPanel>
-              <StackPanel Grid.Column="2">
-                <TextBlock Text="Yearly" Classes="muted" />
-                <TextBlock Text="{Binding Income.YearlyText}" Classes="money" />
-              </StackPanel>
-            </Grid>
+            <ItemsControl ItemsSource="{Binding IncomeSecondaryFigures}" Margin="0,6,0,0">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <UniformGrid Columns="3" />
+                </ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:HeroSecondaryFigureViewModel">
+                  <StackPanel>
+                    <TextBlock Text="{Binding Label}" Classes="muted" />
+                    <TextBlock Text="{Binding AmountText}" Classes="money" />
+                  </StackPanel>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
           </StackPanel>
         </Border>
 
@@ -62,20 +63,21 @@
             <TextBlock Text="{Binding Outgoing.Caption}" Classes="muted" />
             <TextBlock Text="{Binding OutgoingHero}" FontSize="28" Classes="money" />
             <TextBlock Text="{Binding HeroPeriodLabel}" Classes="muted" />
-            <Grid ColumnDefinitions="*,*,*" Margin="0,6,0,0">
-              <StackPanel>
-                <TextBlock Text="Fortnightly" Classes="muted" />
-                <TextBlock Text="{Binding Outgoing.FortnightlyText}" Classes="money" />
-              </StackPanel>
-              <StackPanel Grid.Column="1">
-                <TextBlock Text="Monthly" Classes="muted" />
-                <TextBlock Text="{Binding Outgoing.MonthlyText}" Classes="money" />
-              </StackPanel>
-              <StackPanel Grid.Column="2">
-                <TextBlock Text="Yearly" Classes="muted" />
-                <TextBlock Text="{Binding Outgoing.YearlyText}" Classes="money" />
-              </StackPanel>
-            </Grid>
+            <ItemsControl ItemsSource="{Binding OutgoingSecondaryFigures}" Margin="0,6,0,0">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <UniformGrid Columns="3" />
+                </ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:HeroSecondaryFigureViewModel">
+                  <StackPanel>
+                    <TextBlock Text="{Binding Label}" Classes="muted" />
+                    <TextBlock Text="{Binding AmountText}" Classes="money" />
+                  </StackPanel>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
           </StackPanel>
         </Border>
 
@@ -85,20 +87,21 @@
             <TextBlock Text="{Binding Remaining.Caption}" Classes="muted" />
             <TextBlock Text="{Binding RemainingHero}" FontSize="28" Classes="money" Foreground="{Binding RemainingHeroBrush}" />
             <TextBlock Text="{Binding HeroPeriodLabel}" Classes="muted" />
-            <Grid ColumnDefinitions="*,*,*" Margin="0,6,0,0">
-              <StackPanel>
-                <TextBlock Text="Fortnightly" Classes="muted" />
-                <TextBlock Text="{Binding Remaining.FortnightlyText}" Classes="money" Foreground="{Binding Remaining.FortnightlyBrush}" />
-              </StackPanel>
-              <StackPanel Grid.Column="1">
-                <TextBlock Text="Monthly" Classes="muted" />
-                <TextBlock Text="{Binding Remaining.MonthlyText}" Classes="money" Foreground="{Binding Remaining.MonthlyBrush}" />
-              </StackPanel>
-              <StackPanel Grid.Column="2">
-                <TextBlock Text="Yearly" Classes="muted" />
-                <TextBlock Text="{Binding Remaining.YearlyText}" Classes="money" Foreground="{Binding Remaining.YearlyBrush}" />
-              </StackPanel>
-            </Grid>
+            <ItemsControl ItemsSource="{Binding RemainingSecondaryFigures}" Margin="0,6,0,0">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <UniformGrid Columns="3" />
+                </ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:HeroSecondaryFigureViewModel">
+                  <StackPanel>
+                    <TextBlock Text="{Binding Label}" Classes="muted" />
+                    <TextBlock Text="{Binding AmountText}" Classes="money" Foreground="{Binding AmountBrush}" />
+                  </StackPanel>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
           </StackPanel>
         </Border>
       </Grid>

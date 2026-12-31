@@ -6,7 +6,7 @@ Avalonia desktop app for a household budget. The app keeps a seven-tab structure
 
 Watch the 5-minute tour: a narrated tutorial of SL Home Budget Manager.
 
-[![Watch the 5-minute tour](https://img.youtube.com/vi/OI3gqyh4D3g/maxresdefault.jpg)](https://youtu.be/OI3gqyh4D3g)
+[![Watch the 5-minute tour](https://img.youtube.com/vi/on5O41CVRQY/maxresdefault.jpg)](https://youtu.be/on5O41CVRQY)
 
 ## Requirements
 

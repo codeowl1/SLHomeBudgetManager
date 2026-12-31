@@ -49,6 +49,7 @@ DisableDirPage=auto
 VersionInfoVersion={#MyAppVersion}.0
 VersionInfoProductName={#MyAppName}
 VersionInfoCompany={#MyAppPublisher}
+VersionInfoCopyright=Copyright (C) 2026 Scotty Laughton
 SetupLogging=yes
 AllowNoIcons=yes
 MinVersion=10.0

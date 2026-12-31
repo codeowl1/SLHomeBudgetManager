@@ -730,6 +730,21 @@
                       HorizontalContentAlignment="Center"
                       AutomationProperties.Name="Releases" />
             </Grid>
+            <StackPanel Spacing="6">
+              <TextBlock Text="{Binding AboutCopyright}"
+                         Classes="muted" />
+              <TextBlock Text="{Binding AboutLicenseNotice}"
+                         Classes="muted"
+                         TextWrapping="Wrap" />
+              <Button Classes="text-link"
+                      HorizontalAlignment="Left"
+                      Command="{Binding OpenLicenseCommand}"
+                      AutomationProperties.Name="View licence">
+                <TextBlock Text="View licence"
+                           Foreground="#5C6B73"
+                           TextDecorations="Underline" />
+              </Button>
+            </StackPanel>
           </StackPanel>
         </StackPanel>
       </Border>

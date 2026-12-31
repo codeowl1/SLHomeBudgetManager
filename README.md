@@ -2,6 +2,12 @@
 
 Avalonia desktop app for a household budget. The app keeps a seven-tab structure and colour identity, with softened fills so the figures stay readable. Items can be added, edited, and deleted on every category tab, and Living Expenses subcategories can be added, renamed, recoloured, or deleted when unused. Changes persist locally.
 
+## Tutorial
+
+Watch the 5-minute tour: a narrated tutorial of SL Home Budget Manager.
+
+[![Watch the 5-minute tour](https://img.youtube.com/vi/AWs6XZLYHuQ/maxresdefault.jpg)](https://youtu.be/AWs6XZLYHuQ)
+
 ## Requirements
 
 - .NET 11 SDK (`net11.0`)

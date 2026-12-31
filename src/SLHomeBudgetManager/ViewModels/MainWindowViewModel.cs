@@ -169,6 +169,7 @@ public sealed class MainWindowViewModel : ViewModelBase
         SelectAboutTabCommand = new RelayCommand(_ => SelectSettingsSection(SettingsSection.About));
         OpenGitHubPageCommand = new RelayCommand(_ => BrowserLauncher.Open(GitHubPageUrl));
         OpenReleasesPageCommand = new RelayCommand(_ => BrowserLauncher.Open(ReleasesPageUrl));
+        OpenLicenseCommand = new RelayCommand(_ => BrowserLauncher.Open(LicenseUrl));
         OpenResetSampleCommand = new RelayCommand(_ => RequestReset(BudgetResetKind.Sample));
         OpenClearItemsCommand = new RelayCommand(_ => RequestReset(BudgetResetKind.ClearItems));
         OpenClearItemsAndSubcategoriesCommand = new RelayCommand(_ => RequestReset(BudgetResetKind.ClearItemsAndUserSubcategories));
@@ -236,10 +237,16 @@ public sealed class MainWindowViewModel : ViewModelBase
     public string ProductName { get; } = "SL Home Budget Manager";
     public const string GitHubPageUrl = "https://github.com/codeowl1/SLHomeBudgetManager";
     public const string ReleasesPageUrl = "https://github.com/codeowl1/SLHomeBudgetManager/releases";
+    public const string LicenseUrl = "https://github.com/codeowl1/SLHomeBudgetManager/blob/main/LICENSE";
 
     public string AppVersionDisplay { get; } = "Installed: " + AppVersion.Display;
 
     public string AboutVersionDisplay { get; } = AppVersion.Display;
+
+    public string AboutCopyright { get; } = "Copyright (C) 2026 Scotty Laughton";
+
+    public string AboutLicenseNotice { get; } =
+        "SL Home Budget Manager is free software released under the GNU General Public License v3.0. It comes with ABSOLUTELY NO WARRANTY. You can redistribute and modify it under the terms of the GPL-3.0.";
 
     public ObservableCollection<NavItemViewModel> NavItems { get; }
 
@@ -340,6 +347,8 @@ public sealed class MainWindowViewModel : ViewModelBase
     public ICommand OpenGitHubPageCommand { get; }
 
     public ICommand OpenReleasesPageCommand { get; }
+
+    public ICommand OpenLicenseCommand { get; }
 
     public ICommand OpenResetSampleCommand { get; }
 

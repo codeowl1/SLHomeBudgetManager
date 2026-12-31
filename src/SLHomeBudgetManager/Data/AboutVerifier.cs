@@ -72,6 +72,16 @@ internal static class AboutVerifier
             failures += Expect(FindButton(window, "About") is not null, "Settings shows the About tab");
             failures += Expect(FindButton(window, "Website") is not null, "About tab shows Website");
             failures += Expect(FindButton(window, "Releases") is not null, "About tab shows Releases");
+            failures += Expect(vm.AboutCopyright == "Copyright (C) 2026 Scotty Laughton", "About tab uses the copyright line");
+            failures += Expect(FindVisibleText(window, "Copyright (C) 2026 Scotty Laughton"), "About tab shows the copyright line");
+            failures += Expect(
+                vm.AboutLicenseNotice == "SL Home Budget Manager is free software released under the GNU General Public License v3.0. It comes with ABSOLUTELY NO WARRANTY. You can redistribute and modify it under the terms of the GPL-3.0.",
+                "About tab uses the GPL-3.0 notice");
+            failures += Expect(FindVisibleText(window, vm.AboutLicenseNotice), "About tab shows the GPL-3.0 notice");
+            failures += Expect(FindButton(window, "View licence") is not null, "About tab shows View licence");
+            failures += Expect(
+                MainWindowViewModel.LicenseUrl == "https://github.com/codeowl1/SLHomeBudgetManager/blob/main/LICENSE",
+                "View licence opens the repository LICENSE file");
             failures += Expect(FindVisibleImage(window), "About tab shows the app icon");
             failures += Expect(TabsFitOnOneRow(window), "all five Settings tabs fit on one row");
             failures += Expect(MainWindowViewModel.GitHubPageUrl == "https://github.com/codeowl1/SLHomeBudgetManager", "Website button uses the repository URL");

@@ -1,5 +1,7 @@
 # SL Home Budget Manager
 
+[![License: GPL-3.0](https://img.shields.io/badge/License-GPL--3.0-blue.svg)](LICENSE)
+
 Avalonia desktop app for a household budget. The app keeps a seven-tab structure and colour identity, with softened fills so the figures stay readable. Items can be added, edited, and deleted on every category tab, and Living Expenses subcategories can be added, renamed, recoloured, or deleted when unused. Changes persist locally.
 
 ## Tutorial
@@ -210,7 +212,7 @@ dotnet run --project src/SLHomeBudgetManager/SLHomeBudgetManager.csproj -- --ver
 
 ## Backup and restore
 
-The **Settings** button in the left sidebar opens a centred modal with **Backup**, **Cloud Sync**, **Log**, **Reset**, and **About** tabs. The **Backup** tab can save the complete multi-year budget store to a JSON file and restore from a previously saved backup. The **About** tab shows the product name, installed version, and buttons that open the Website and Releases page.
+The **Settings** button in the left sidebar opens a centred modal with **Backup**, **Cloud Sync**, **Log**, **Reset**, and **About** tabs. The **Backup** tab can save the complete multi-year budget store to a JSON file and restore from a previously saved backup. The **About** tab shows the product name, installed version, buttons that open the Website and Releases page, the copyright line, the GPL-3.0 notice, and a **View licence** link.
 
 - **Back up data** opens a save dialog with the suggested name `SLHomeBudget-Backup-yyyy-MM-dd.json` and writes pretty-printed JSON for `activeYear` plus every saved year, including categories, items, subcategories, and per-category subcategory toggles.
 - **Load backup** opens a JSON file, validates it first, and leaves the current budget untouched if the file is unreadable or missing required budget data. Multi-year backups restore every saved year. Single-year backup files from v0.1.13 remain supported and load as one yearly snapshot.
@@ -225,7 +227,7 @@ The **Reset** tab has three actions. Each one asks for confirmation, suggests ba
 
 If Google Drive sync is connected, the confirmation says the shared Drive copy will also change. Resets write tombstones and `updatedAt` stamps so other devices do not resurrect deleted items, years, or subcategories.
 
-Verify the About tab shows the product name, installed version, app icon, and GitHub buttons, and that all five Settings tabs fit on one row:
+Verify the About tab shows the product name, installed version, app icon, GitHub buttons, copyright, GPL-3.0 notice, and View licence link, and that all five Settings tabs fit on one row:
 
 ```bash
 dotnet run --project src/SLHomeBudgetManager/SLHomeBudgetManager.csproj -- --verify-about
@@ -307,3 +309,7 @@ Sample seed totals:
 Living Expenses subcategory labels use the corrected spellings **Vehicles** and **Supplements**. Item names stay as they appear in the sheet.
 
 Each of the six category tabs has a **Subcategories** on/off toggle. Living Expenses starts with subcategories on and its eight default groups. Income, Debt, Savings, Charity, and Entertainment start with subcategories off and an empty group list. Turning the toggle off flattens that tab into a plain item list and hides the manage-subcategories button and subcategory picker, while keeping every item's saved subcategory assignment in `budget.json`. Turning it back on restores the colour groups. Older `budget.json` files without `subcategoriesEnabled` default Living Expenses to on and the other five categories to off.
+
+## License
+
+SL Home Budget Manager is free software licensed under the GNU General Public License v3.0. You can use, change and share it, but any modified versions you distribute must also be released under the GPL-3.0 with their source code. See [LICENSE](LICENSE).

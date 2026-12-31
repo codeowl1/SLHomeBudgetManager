@@ -17,6 +17,7 @@
     <RootNamespace>SLHomeBudgetManager</RootNamespace>
     <AssemblyName>SLHomeBudgetManager</AssemblyName>
     <ApplicationTitle>SL Home Budget Manager</ApplicationTitle>
+    <Copyright>Copyright (C) 2026 Scotty Laughton</Copyright>
     <NeutralLanguage>en-US</NeutralLanguage>
     <ApplicationIcon>Assets\app-icon.ico</ApplicationIcon>
   </PropertyGroup>
